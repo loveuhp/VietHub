@@ -1,5 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#007AFF" android:pathData="M0,0h108v108h-108z"/>
+    <!-- nền chuyển màu chàm -> xanh dương -> xanh ngọc, kiểu hiện đại -->
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="108" android:endY="108">
+                <item android:offset="0" android:color="#FF6A5CF0"/>
+                <item android:offset="0.55" android:color="#FF2F7BFF"/>
+                <item android:offset="1" android:color="#FF1FC8E8"/>
+            </gradient>
+        </aapt:attr>
+    </path>
 </vector>

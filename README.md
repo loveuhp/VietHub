@@ -1,4 +1,4 @@
-# VietHub by HuyArs 1.2 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
+# VietHub by HuyArs 1.3 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
 
 Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đẩy lên GitHub để Actions tự build APK.
 
@@ -13,6 +13,9 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 
 Lần đầu: mở VietHub -> chạm khung cam -> bật "VietHub" trong "Truy cập thông báo". Nếu Android 13+ chặn
 (cài ngoài CH Play): Cài đặt > Ứng dụng > VietHub > ⋮ > Cho phép cài đặt bị hạn chế.
+
+## Mới trong 1.3
+- Đổi logo ứng dụng sang phong cách hiện đại: nền chuyển màu chàm - xanh dương - xanh ngọc, chồng thẻ thông báo trắng kèm chấm đỏ; có bản biểu tượng đơn sắc (themed icon) cho Android 13+.
 
 ## Mới trong 1.2
 - Chọn ứng dụng để gom thông báo: màn mới liệt kê mọi ứng dụng đã cài (có biểu tượng, ô tìm kiếm, Bật / Tắt tất cả), hai chế độ “Tất cả ứng dụng” và “Chỉ ứng dụng chọn”.

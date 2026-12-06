@@ -1,9 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <!-- phong bì (hộp thư gộp) -->
-    <path android:fillColor="#FFFFFF"
-        android:pathData="M34,38h40a4,4 0 0 1 4,4v24a4,4 0 0 1 -4,4h-40a4,4 0 0 1 -4,-4v-24a4,4 0 0 1 4,-4z"/>
-    <path android:strokeColor="#007AFF" android:strokeWidth="4" android:strokeLineCap="round"
-        android:strokeLineJoin="round" android:pathData="M33,43L54,58L75,43"/>
+    <!-- chồng thẻ thông báo (hộp thư hợp nhất) -->
+    <path android:fillColor="#59FFFFFF" android:pathData="M47,28h14a7,7 0 0 1 7,7v0a7,7 0 0 1 -7,7h-14a7,7 0 0 1 -7,-7v-0a7,7 0 0 1 7,-7z"/>
+    <path android:fillColor="#99FFFFFF" android:pathData="M41,36h26a7,7 0 0 1 7,7v0a7,7 0 0 1 -7,7h-26a7,7 0 0 1 -7,-7v-0a7,7 0 0 1 7,-7z"/>
+    <path android:fillColor="#FFFFFFFF" android:pathData="M38,44h32a10,10 0 0 1 10,10v14a10,10 0 0 1 -10,10h-32a10,10 0 0 1 -10,-10v-14a10,10 0 0 1 10,-10z"/>
+    <!-- ảnh đại diện + hai dòng tin nhắn -->
+    <path android:fillColor="#FF2F7BFF" android:pathData="M34.5,61a5.5,5.5 0 1,0 11.0,0a5.5,5.5 0 1,0 -11.0,0z"/>
+    <path android:fillColor="#FF2F7BFF" android:pathData="M51,55.5h18a2,2 0 0 1 2,2v0a2,2 0 0 1 -2,2h-18a2,2 0 0 1 -2,-2v-0a2,2 0 0 1 2,-2z"/>
+    <path android:fillColor="#FFB4CCFF" android:pathData="M51,62.5h10a2,2 0 0 1 2,2v0a2,2 0 0 1 -2,2h-10a2,2 0 0 1 -2,-2v-0a2,2 0 0 1 2,-2z"/>
+    <!-- chấm thông báo -->
+    <path android:fillColor="#FFFF4D5E" android:strokeColor="#FFFFFFFF" android:strokeWidth="2.5" android:pathData="M71,45a8,8 0 1,0 16,0a8,8 0 1,0 -16,0z"/>
 </vector>
