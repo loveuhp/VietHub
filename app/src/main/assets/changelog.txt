@@ -1,0 +1,2 @@
+## Mới trong 1.1
+- Bản đầu tiên: gom thông báo, lọc, tìm kiếm, ghim, trả lời nhanh, sao lưu / khôi phục.

@@ -1,0 +1,154 @@
+package com.vikey.hub
+
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.Executors
+
+/** Kho thông báo đã gom: lưu file JSON trên máy, mới nhất ở đầu. Ghi file ở luồng nền. */
+object NotifStore {
+    class Item(
+        val id: Long, val key: String, val pkg: String, val app: String,
+        val title: String, val text: String, val time: Long,
+        var read: Boolean, var pinned: Boolean
+    )
+
+    private const val MAX = 3000
+    private val items = ArrayList<Item>()
+    private var loaded = false
+    private var nextId = 1L
+    private val io = Executors.newSingleThreadExecutor()
+    private val main = Handler(Looper.getMainLooper())
+    private val listeners = CopyOnWriteArrayList<() -> Unit>()
+    @Volatile private var saveQueued = false
+
+    fun listen(l: () -> Unit) { listeners.add(l) }
+    fun unlisten(l: () -> Unit) { listeners.remove(l) }
+
+    private fun file(ctx: Context) = File(File(ctx.filesDir, "hub").also { it.mkdirs() }, "items.json")
+
+    private fun parse(a: JSONArray): List<Item> {
+        val out = ArrayList<Item>()
+        for (i in 0 until a.length()) {
+            val o = a.getJSONObject(i)
+            out.add(Item(
+                o.getLong("id"), o.getString("key"), o.getString("pkg"), o.optString("app"),
+                o.optString("title"), o.optString("text"), o.getLong("time"),
+                o.optBoolean("read"), o.optBoolean("pinned")
+            ))
+        }
+        return out
+    }
+
+    private fun toJson(): JSONArray {
+        val a = JSONArray()
+        for (n in items) a.put(JSONObject()
+            .put("id", n.id).put("key", n.key).put("pkg", n.pkg).put("app", n.app)
+            .put("title", n.title).put("text", n.text).put("time", n.time)
+            .put("read", n.read).put("pinned", n.pinned))
+        return a
+    }
+
+    @Synchronized private fun load(ctx: Context) {
+        if (loaded) return
+        loaded = true
+        try { items.addAll(parse(JSONArray(file(ctx).readText()))) } catch (e: Exception) { }
+        nextId = (items.maxOfOrNull { it.id } ?: 0L) + 1
+    }
+
+    @Synchronized private fun save(ctx: Context) {
+        try {
+            val f = file(ctx)
+            val t = File(f.path + ".tmp")
+            t.writeText(toJson().toString())
+            t.renameTo(f)
+        } catch (e: Exception) { }
+    }
+
+    /** Lưu (gộp nhiều thay đổi liên tiếp thành một lần ghi) và báo cho giao diện vẽ lại. */
+    private fun changed(ctx: Context) {
+        val app = ctx.applicationContext
+        if (!saveQueued) {
+            saveQueued = true
+            io.execute {
+                try { Thread.sleep(400) } catch (e: InterruptedException) { }
+                saveQueued = false
+                save(app)
+            }
+        }
+        main.post { for (l in listeners) l() }
+    }
+
+    private fun trim(ctx: Context) {
+        val days = ctx.getSharedPreferences("hub", Context.MODE_PRIVATE).getInt("keepDays", 30)
+        if (days > 0) {
+            val cut = System.currentTimeMillis() - days * 86_400_000L
+            items.removeAll { !it.pinned && it.time < cut }
+        }
+        var i = items.size - 1
+        while (items.size > MAX && i >= 0) { if (!items[i].pinned) items.removeAt(i); i-- }
+    }
+
+    /** Thêm thông báo mới. Bỏ qua nếu y hệt thông báo gần nhất của cùng cuộc trò chuyện (app cập nhật lại). */
+    @Synchronized fun add(ctx: Context, key: String, pkg: String, app: String, title: String, text: String, time: Long) {
+        load(ctx)
+        val last = items.firstOrNull { it.key == key }
+        if (last != null && last.title == title && last.text == text) return
+        items.add(0, Item(nextId++, key, pkg, app, title, text, time, false, false))
+        trim(ctx)
+        changed(ctx)
+    }
+
+    /** Dọn thông báo quá hạn lưu giữ (gọi khi mở app). */
+    @Synchronized fun purge(ctx: Context) { load(ctx); trim(ctx); changed(ctx) }
+
+    @Synchronized fun snapshot(ctx: Context): List<Item> { load(ctx); return ArrayList(items) }
+
+    @Synchronized fun setRead(ctx: Context, id: Long, read: Boolean) {
+        load(ctx)
+        val n = items.firstOrNull { it.id == id } ?: return
+        if (n.read != read) { n.read = read; changed(ctx) }
+    }
+
+    /** Thông báo gốc bị gạt khỏi thanh trạng thái: coi như đã đọc. */
+    @Synchronized fun readKey(ctx: Context, key: String) {
+        load(ctx)
+        var ch = false
+        for (n in items) if (n.key == key && !n.read) { n.read = true; ch = true }
+        if (ch) changed(ctx)
+    }
+
+    @Synchronized fun readAll(ctx: Context, pkg: String?) {
+        load(ctx)
+        var ch = false
+        for (n in items) if (!n.read && (pkg == null || n.pkg == pkg)) { n.read = true; ch = true }
+        if (ch) changed(ctx)
+    }
+
+    @Synchronized fun togglePin(ctx: Context, id: Long) {
+        load(ctx)
+        items.firstOrNull { it.id == id }?.let { it.pinned = !it.pinned; changed(ctx) }
+    }
+
+    @Synchronized fun delete(ctx: Context, id: Long) {
+        load(ctx)
+        if (items.removeAll { it.id == id }) changed(ctx)
+    }
+
+    @Synchronized fun clear(ctx: Context) { load(ctx); items.clear(); changed(ctx) }
+
+    @Synchronized fun exportBytes(ctx: Context): ByteArray { load(ctx); return toJson().toString().toByteArray() }
+
+    /** Thay toàn bộ kho bằng dữ liệu từ file sao lưu (đã kiểm tra hợp lệ trước khi ghi đè). */
+    @Synchronized fun importBytes(ctx: Context, b: ByteArray) {
+        val list = parse(JSONArray(String(b)))
+        load(ctx)
+        items.clear(); items.addAll(list)
+        nextId = (items.maxOfOrNull { it.id } ?: 0L) + 1
+        changed(ctx)
+    }
+}

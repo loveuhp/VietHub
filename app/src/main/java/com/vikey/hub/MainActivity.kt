@@ -1,0 +1,329 @@
+package com.vikey.hub
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.app.Dialog
+import android.content.ComponentName
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
+import android.os.Bundle
+import android.provider.Settings
+import android.service.notification.NotificationListenerService
+import android.text.Editable
+import android.text.InputType
+import android.text.TextUtils
+import android.text.TextWatcher
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.Window
+import android.view.WindowManager
+import android.widget.BaseAdapter
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ListView
+import android.widget.TextView
+import android.widget.Toast
+
+/** Hộp thư hợp nhất: danh sách thông báo, lọc theo ứng dụng, tìm kiếm, trả lời nhanh. */
+class MainActivity : Activity() {
+    private lateinit var ui: Ui
+    private var builtDark = false
+    private lateinit var sub: TextView
+    private lateinit var banner: LinearLayout
+    private lateinit var chipRow: LinearLayout
+    private lateinit var list: ListView
+    private lateinit var empty: TextView
+
+    /** all | unread | pinned | pkg:<tên gói> */
+    private var filter = "all"
+    private var query = ""
+    private var shown: List<NotifStore.Item> = emptyList()
+    private val adapter = Adapter()
+    private val onChange: () -> Unit = { refresh() }
+
+    private val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
+    private val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
+
+    private fun px(v: Int) = ui.px(v)
+    private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
+
+    private fun tv(text: String, sp: Float, color: Int, bold: Boolean) = TextView(this).apply {
+        this.text = text; textSize = sp; setTextColor(color)
+        if (bold) setTypeface(null, Typeface.BOLD)
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b)
+        ui = Ui(this); builtDark = ui.dark
+        window.statusBarColor = ui.bg
+        window.navigationBarColor = ui.bg
+        window.decorView.systemUiVisibility = if (ui.dark) 0 else
+            View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        setContentView(build())
+        NotifStore.listen(onChange)
+        NotifStore.purge(this)
+    }
+
+    override fun onDestroy() { NotifStore.unlisten(onChange); super.onDestroy() }
+
+    override fun onResume() {
+        super.onResume()
+        if (Ui(this).dark != builtDark) { recreate(); return }
+        if (Perm.enabled(this)) try {
+            NotificationListenerService.requestRebind(ComponentName(this, HubListener::class.java))
+        } catch (e: Exception) { }
+        refresh()
+    }
+
+    private fun action(text: String, f: () -> Unit) = tv(text, 16f, ui.blue, false).apply {
+        setPadding(px(10), px(8), px(10), px(8)); setOnClickListener { f() }
+    }
+
+    private fun build(): View {
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(ui.bg) }
+
+        val head = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL; setPadding(px(20), px(12), px(10), px(4))
+        }
+        val titles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        titles.addView(tv("VietHub", 30f, ui.tx, true))
+        sub = tv("", 13f, ui.gray, false); titles.addView(sub)
+        head.addView(titles, LinearLayout.LayoutParams(0, WRAP, 1f))
+        head.addView(action("Đọc hết") { markAllRead() })
+        head.addView(action("⚙") { startActivity(Intent(this, SettingsActivity::class.java)) }.apply { textSize = 22f })
+        root.addView(head)
+
+        banner = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; background = ui.round(ui.orange, 12)
+            setPadding(px(16), px(12), px(16), px(12)); visibility = View.GONE
+            addView(tv("Chưa bật quyền đọc thông báo", 15f, Color.WHITE, true))
+            addView(tv("Chạm để bật “VietHub” trong danh sách. Nếu Android chặn (cài ngoài CH Play): " +
+                "Cài đặt > Ứng dụng > VietHub > ⋮ > Cho phép cài đặt bị hạn chế.", 12f, Color.WHITE, false))
+            setOnClickListener { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+        }
+        root.addView(banner, LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(px(16), px(8), px(16), px(4)) })
+
+        val search = EditText(this).apply {
+            hint = "Tìm thông báo"; textSize = 15f; setTextColor(ui.tx); setHintTextColor(ui.gray)
+            background = ui.round(ui.segBg, 10); setPadding(px(12), px(8), px(12), px(8)); setSingleLine(true)
+            addTextChangedListener(object : TextWatcher {
+                override fun afterTextChanged(s: Editable?) { query = s?.toString().orEmpty().trim(); refresh() }
+                override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
+                override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
+            })
+        }
+        root.addView(search, LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(px(16), px(8), px(16), px(4)) })
+
+        chipRow = LinearLayout(this).apply { setPadding(px(16), px(6), px(16), px(8)) }
+        root.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(chipRow) })
+
+        list = ListView(this).apply {
+            divider = null; dividerHeight = 0
+            selector = ColorDrawable(if (ui.dark) 0x22FFFFFF else 0x14000000)
+            adapter = this@MainActivity.adapter
+            setOnItemClickListener { _, _, pos, _ -> showDetail(shown[pos]) }
+            setOnItemLongClickListener { _, _, pos, _ -> showMenu(shown[pos]); true }
+        }
+        empty = tv("", 15f, ui.gray, false).apply { gravity = Gravity.CENTER; setPadding(px(32), 0, px(32), 0) }
+        val frame = FrameLayout(this).apply { background = ui.round(ui.cardBg, 14); clipToOutline = true }
+        frame.addView(list, FrameLayout.LayoutParams(MATCH, MATCH))
+        frame.addView(empty, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.CENTER))
+        root.addView(frame, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { setMargins(px(16), px(0), px(16), px(16)) })
+        return root
+    }
+
+    private fun chip(label: String, key: String, count: Int = 0): TextView {
+        val sel = filter == key
+        return tv(if (count > 0) "$label  $count" else label, 13.5f, if (sel) Color.WHITE else ui.tx, false).apply {
+            background = ui.round(if (sel) ui.blue else ui.segBg, 16)
+            setPadding(px(14), px(7), px(14), px(7))
+            setOnClickListener { filter = key; refresh() }
+            layoutParams = LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = px(8) }
+        }
+    }
+
+    private fun refresh() {
+        val all = NotifStore.snapshot(this)
+        val unread = all.count { !it.read }
+        sub.text = if (unread > 0) "$unread chưa đọc" else "Đã đọc hết"
+
+        val byApp = all.groupBy { it.pkg }
+        if (filter.startsWith("pkg:") && !byApp.containsKey(filter.substring(4))) filter = "all"
+        if (filter == "pinned" && all.none { it.pinned }) filter = "all"
+
+        val q = Fmt.fold(query)
+        shown = all.filter { n ->
+            val okFilter = when {
+                filter == "unread" -> !n.read
+                filter == "pinned" -> n.pinned
+                filter.startsWith("pkg:") -> n.pkg == filter.substring(4)
+                else -> true
+            }
+            okFilter && (q.isEmpty() || Fmt.fold(n.title + " " + n.text + " " + n.app).contains(q))
+        }.sortedByDescending { it.pinned }
+
+        chipRow.removeAllViews()
+        chipRow.addView(chip("Tất cả", "all"))
+        chipRow.addView(chip("Chưa đọc", "unread", unread))
+        if (all.any { it.pinned }) chipRow.addView(chip("Ghim", "pinned"))
+        for (e in byApp.entries.sortedByDescending { it.value.size }.take(12))
+            chipRow.addView(chip(e.value[0].app, "pkg:" + e.key, e.value.count { !it.read }))
+
+        val enabled = Perm.enabled(this)
+        banner.visibility = if (enabled) View.GONE else View.VISIBLE
+        empty.text = when {
+            !enabled -> "Bật quyền đọc thông báo để bắt đầu gom."
+            query.isNotEmpty() || filter != "all" -> "Không có thông báo phù hợp."
+            else -> "Chưa có thông báo nào.\nThông báo mới sẽ hiện ở đây."
+        }
+        empty.visibility = if (shown.isEmpty()) View.VISIBLE else View.GONE
+        adapter.notifyDataSetChanged()
+    }
+
+    private fun markAllRead() =
+        NotifStore.readAll(this, if (filter.startsWith("pkg:")) filter.substring(4) else null)
+
+    /** Chạm vào một thông báo: đánh dấu đã đọc, hiện chi tiết + ô trả lời nhanh. */
+    private fun showDetail(n: NotifStore.Item) {
+        NotifStore.setRead(this, n.id, true)
+        val dlg = Dialog(this)
+        dlg.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; background = ui.round(ui.cardBg, 20)
+            setPadding(px(20), px(18), px(20), px(12))
+        }
+        val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        top.addView(ImageView(this).apply { setImageDrawable(Icons.get(this@MainActivity, n.pkg)) }, LinearLayout.LayoutParams(px(32), px(32)))
+        top.addView(tv(n.app, 13f, ui.gray, true).apply { setPadding(px(10), 0, 0, 0) }, LinearLayout.LayoutParams(0, WRAP, 1f))
+        top.addView(tv(Fmt.time(n.time), 13f, ui.gray, false))
+        card.addView(top)
+        if (n.title.isNotBlank()) card.addView(tv(n.title, 18f, ui.tx, true).apply { setPadding(0, px(12), 0, 0) })
+        card.addView(tv(n.text, 15.5f, ui.tx, false).apply { setPadding(0, px(8), 0, px(4)); setTextIsSelectable(true) })
+
+        if (ReplyHub.canReply(n.key)) {
+            val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, px(10), 0, px(6)) }
+            val et = EditText(this).apply {
+                hint = "Trả lời nhanh…"; textSize = 15f; setTextColor(ui.tx); setHintTextColor(ui.gray)
+                background = ui.round(ui.segBg, 18); setPadding(px(14), px(9), px(14), px(9)); maxLines = 4
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            }
+            val send = tv("Gửi", 15f, ui.blue, true).apply { setPadding(px(14), px(8), px(4), px(8)) }
+            send.setOnClickListener {
+                val t = et.text.toString().trim()
+                if (t.isEmpty()) return@setOnClickListener
+                if (ReplyHub.reply(this, n.key, t)) { toast("Đã gửi"); dlg.dismiss() }
+                else toast("Không trả lời được, hãy mở ứng dụng")
+            }
+            row.addView(et, LinearLayout.LayoutParams(0, WRAP, 1f))
+            row.addView(send)
+            card.addView(row)
+        }
+
+        fun btn(t: String, c: Int, f: () -> Unit) = tv(t, 15f, c, true).apply {
+            gravity = Gravity.CENTER; setPadding(0, px(12), 0, px(6)); setOnClickListener { f() }
+        }
+        val bar = LinearLayout(this)
+        bar.addView(btn("Mở ứng dụng", ui.blue) {
+            dlg.dismiss(); if (!ReplyHub.open(this, n.key, n.pkg)) toast("Không mở được ứng dụng")
+        }, LinearLayout.LayoutParams(0, WRAP, 1f))
+        bar.addView(btn(if (n.pinned) "Bỏ ghim" else "Ghim", ui.blue) {
+            dlg.dismiss(); NotifStore.togglePin(this, n.id)
+        }, LinearLayout.LayoutParams(0, WRAP, 1f))
+        bar.addView(btn("Xoá", ui.red) { dlg.dismiss(); NotifStore.delete(this, n.id) }, LinearLayout.LayoutParams(0, WRAP, 1f))
+        card.addView(bar)
+
+        dlg.setContentView(FrameLayout(this).apply {
+            setPadding(px(12), px(12), px(12), px(12))
+            addView(card, FrameLayout.LayoutParams(MATCH, WRAP))
+        })
+        dlg.window?.apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            setGravity(Gravity.BOTTOM)
+            setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        }
+        dlg.show()
+    }
+
+    /** Giữ lâu một thông báo: menu nhanh. */
+    private fun showMenu(n: NotifStore.Item) {
+        val labels = arrayOf(
+            if (n.read) "Đánh dấu chưa đọc" else "Đánh dấu đã đọc",
+            if (n.pinned) "Bỏ ghim" else "Ghim",
+            "Xoá",
+            "Ngừng gom “${n.app}”"
+        )
+        val theme = if (ui.dark) AlertDialog.THEME_DEVICE_DEFAULT_DARK else AlertDialog.THEME_DEVICE_DEFAULT_LIGHT
+        AlertDialog.Builder(this, theme).setItems(labels) { _, which ->
+            when (which) {
+                0 -> NotifStore.setRead(this, n.id, !n.read)
+                1 -> NotifStore.togglePin(this, n.id)
+                2 -> NotifStore.delete(this, n.id)
+                3 -> {
+                    val p = getSharedPreferences("hub", MODE_PRIVATE)
+                    val set = HashSet(p.getStringSet("blocked", emptySet()) ?: emptySet())
+                    set.add(n.pkg)
+                    p.edit().putStringSet("blocked", set).apply()
+                    toast("Đã ngừng gom ${n.app}. Bật lại trong Cài đặt.")
+                }
+            }
+        }.show()
+    }
+
+    private inner class Holder {
+        val root = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
+        val dot = View(this@MainActivity)
+        val icon = ImageView(this@MainActivity)
+        val name = tv("", 12.5f, ui.gray, true)
+        val time = tv("", 12f, ui.gray, false)
+        val title = tv("", 15f, ui.tx, true)
+        val body = tv("", 14f, ui.gray, false)
+
+        init {
+            val row = LinearLayout(this@MainActivity).apply { setPadding(px(10), px(10), px(14), px(10)) }
+            dot.background = ui.circle(ui.blue)
+            row.addView(dot, LinearLayout.LayoutParams(px(8), px(8)).apply { topMargin = px(16); rightMargin = px(6) })
+            row.addView(icon, LinearLayout.LayoutParams(px(40), px(40)).apply { rightMargin = px(12) })
+            val col = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
+            val l1 = LinearLayout(this@MainActivity).apply { gravity = Gravity.CENTER_VERTICAL }
+            name.maxLines = 1; name.ellipsize = TextUtils.TruncateAt.END
+            title.maxLines = 1; title.ellipsize = TextUtils.TruncateAt.END
+            body.maxLines = 2; body.ellipsize = TextUtils.TruncateAt.END
+            l1.addView(name, LinearLayout.LayoutParams(0, WRAP, 1f)); l1.addView(time)
+            col.addView(l1); col.addView(title); col.addView(body)
+            row.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
+            root.addView(row)
+            root.addView(View(this@MainActivity).apply { setBackgroundColor(ui.sep) },
+                LinearLayout.LayoutParams(MATCH, 1).apply { leftMargin = px(70) })
+            root.tag = this
+        }
+    }
+
+    private inner class Adapter : BaseAdapter() {
+        override fun getCount() = shown.size
+        override fun getItem(i: Int): Any = shown[i]
+        override fun getItemId(i: Int) = shown[i].id
+
+        override fun getView(i: Int, cv: View?, parent: ViewGroup?): View {
+            val h = (cv?.tag as? Holder) ?: Holder()
+            val n = shown[i]
+            h.dot.visibility = if (n.read) View.INVISIBLE else View.VISIBLE
+            h.icon.setImageDrawable(Icons.get(this@MainActivity, n.pkg))
+            h.name.text = if (n.pinned) "📌 ${n.app}" else n.app
+            h.time.text = Fmt.time(n.time)
+            h.title.text = n.title
+            h.title.visibility = if (n.title.isBlank()) View.GONE else View.VISIBLE
+            h.title.setTypeface(null, if (n.read) Typeface.NORMAL else Typeface.BOLD)
+            h.body.text = n.text
+            h.body.visibility = if (n.text.isBlank()) View.GONE else View.VISIBLE
+            return h.root
+        }
+    }
+}

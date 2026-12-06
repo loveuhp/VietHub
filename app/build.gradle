@@ -1,0 +1,65 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+// ---- phiên bản: một nguồn duy nhất ở version.properties ----
+def verProps = new Properties()
+rootProject.file('version.properties').withInputStream { verProps.load(it) }
+
+android {
+    namespace 'com.vikey.hub'
+    compileSdk 34
+
+    // Khoá ký CỐ ĐỊNH (cùng khoá ở mọi lần build để cài đè được).
+    // Bắt buộc để cập nhật OTA cài đè được: nếu mỗi lần build lại sinh khoá "Android Debug"
+    // mới thì Android từ chối cài đè. Khai báo thẳng ở đây nên không phụ thuộc ~/.android/debug.keystore.
+    signingConfigs {
+        vikey {
+            storeFile file('viethub.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+    }
+
+    defaultConfig {
+        applicationId "com.vikey.hub"
+        minSdk 26
+        targetSdk 34
+        // Số phiên bản lấy từ version.properties (do tools/release.py tự nâng mỗi bản cập nhật).
+        // CI vẫn có thể ghi đè số build bằng -PverCode=N.
+        def build = (project.findProperty("verCode") ?: verProps.getProperty("BUILD")).toInteger()
+        versionCode build
+        versionName "${verProps.getProperty('VERSION')} (build ${build})"
+    }
+    buildTypes {
+        debug { signingConfig signingConfigs.vikey }
+        release { minifyEnabled false; signingConfig signingConfigs.vikey }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = '17' }
+}
+dependencies {
+    // không dùng thư viện ngoài: giao diện dựng bằng View thuần như VietKeyboard
+}
+
+// Chặn build nếu README.md chưa có mục "## Mới trong <phiên bản>": tức là quên chạy tools/release.py
+// (nâng phiên bản + changelog), dễ dẫn tới bản cập nhật trùng số build hoặc thiếu ghi chú.
+// Bỏ qua khi cần: -PskipVerify=true
+tasks.register('verifyVersion') {
+    def readme = rootProject.file('README.md')
+    def ver = verProps.getProperty('VERSION')
+    def skip = project.hasProperty('skipVerify')
+    doLast {
+        if (skip) return
+        def want = "## Mới trong ${ver}".toString()
+        def ok = readme.exists() && readme.readLines('UTF-8').any { it.trim() == want }
+        if (!ok) {
+            throw new GradleException("README.md chưa có mục '${want}'. Hãy ghi thay đổi vào changes/NEXT.md rồi chạy: python3 tools/release.py")
+        }
+    }
+}
+tasks.matching { it.name == 'preBuild' }.configureEach { dependsOn 'verifyVersion' }
