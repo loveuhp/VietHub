@@ -30,10 +30,11 @@ jobs:
       # 1. Tìm file zip vừa được upload (zip mới nhất ở thư mục gốc)
       - name: Tìm file zip mới
         id: zip
+        env:
+          BEFORE: ${{ github.event.before }}
         run: |
           set -euo pipefail
-          BEFORE="${{ github.event.before }}"
-          if [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ] \
+                    if [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ] \
              && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
             LIST=$(git diff --name-only --diff-filter=AM "$BEFORE" "$GITHUB_SHA" -- '*.zip' || true)
           else
@@ -52,10 +53,12 @@ jobs:
       # 2. Giải nén và chép đè mã nguồn (zip là nguồn chuẩn; .github và các file zip được giữ nguyên)
       - name: Giải nén và đồng bộ mã nguồn
         if: steps.zip.outputs.found == 'true'
+        env:
+          ZIP_NAME: ${{ steps.zip.outputs.name }}
         run: |
           set -euo pipefail
           TMP="$RUNNER_TEMP/src"; rm -rf "$TMP"; mkdir -p "$TMP"
-          unzip -q "${{ steps.zip.outputs.name }}" -d "$TMP"
+          unzip -q "$ZIP_NAME" -d "$TMP"
           GRADLE=$(find "$TMP" -name settings.gradle -not -path '*/build/*' | head -1)
           [ -n "$GRADLE" ] || { echo "::error::Zip không chứa dự án Android (không thấy settings.gradle)"; exit 1; }
           SRC=$(dirname "$GRADLE")
@@ -73,6 +76,8 @@ jobs:
       - name: Nâng phiên bản và thêm changelog
         if: steps.zip.outputs.found == 'true'
         id: ver
+        env:
+          ZIP_NAME: ${{ steps.zip.outputs.name }}
         run: |
           set -euo pipefail
           prop() { sed -n "s/^$1=//p" version.properties | tr -d '\r ' | head -1; }
@@ -102,6 +107,93 @@ jobs:
               if [ "$N" -gt 0 ]; then
                 NAMES=$(printf '%s\n' "$FILES" | xargs -n1 basename | head -6 | paste -sd',' - | sed 's/,/, /g')
                 [ "$N" -gt 6 ] && NAMES="$NAMES, ..."
-                NOTE="- Cập nhật mã nguồn từ ${{ steps.zip.outputs.name }}: thay đổi $N file ($NAMES)."
+                NOTE="- Cập nhật mã nguồn từ $ZIP_NAME: thay đổi $N file ($NAMES)."
               else
-                NOTE="- Dựng lại bản phát hành từ ${{ steps.zip.outputs.name }
+                NOTE="- Dựng lại bản phát hành từ $ZIP_NAME (không đổi mã nguồn)."
+              fi
+              mkdir -p changes
+              { cat changes/NEXT.md 2>/dev/null || true; echo "$NOTE"; } > "$RUNNER_TEMP/next.md"
+              mv "$RUNNER_TEMP/next.md" changes/NEXT.md
+              echo "Changelog tự động: $NOTE"
+            fi
+            BASE="$VER"; newer "$LAST_VER" "$BASE" && BASE="$LAST_VER"
+            NEWVER="${BASE%%.*}.$((10#${BASE#*.} + 1))"
+            NEWBLD=$(( (BLD > LAST_BLD ? BLD : LAST_BLD) + 1 ))
+            python3 tools/release.py --no-zip --set "$NEWVER" --build "$NEWBLD"
+            VER="$NEWVER"; BLD="$NEWBLD"
+          fi
+
+          # ghi chú phát hành = mục "## Mới trong <VER>" của README
+          tr -d '\r' < README.md | awk -v h="## Mới trong $VER" '$0==h{f=1;next} /^## /{f=0} f' > "$RUNNER_TEMP/notes.md"
+          [ -s "$RUNNER_TEMP/notes.md" ] || echo "- Bản dựng tự động." > "$RUNNER_TEMP/notes.md"
+          {
+            echo "version=$VER"; echo "build=$BLD"; echo "tag=v$VER-build$BLD"
+          } >> "$GITHUB_OUTPUT"
+          echo "==> Phát hành $VER (build $BLD)"
+
+      # 4. Build APK
+      - uses: actions/setup-java@v4
+        if: steps.zip.outputs.found == 'true'
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: android-actions/setup-android@v3
+        if: steps.zip.outputs.found == 'true'
+
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.zip.outputs.found == 'true'
+        with:
+          gradle-version: 8.7
+
+      - name: Build APK
+        if: steps.zip.outputs.found == 'true'
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - name: Đặt tên APK và đóng gói mã nguồn
+        if: steps.zip.outputs.found == 'true'
+        id: pack
+        env:
+          APP_VER: ${{ steps.ver.outputs.version }}
+          APP_BLD: ${{ steps.ver.outputs.build }}
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/dist"; mkdir -p "$OUT"
+          APK="$OUT/VietHub-v$APP_VER-build$APP_BLD.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$APK"
+          python3 tools/release.py --pack-only --out "$OUT"
+          echo "apk=$APK" >> "$GITHUB_OUTPUT"
+          echo "src=$OUT/VietHub-v$(echo "$APP_VER" | tr . _).zip" >> "$GITHUB_OUTPUT"
+
+      # 5. Commit lại kho (phiên bản, README, changelog đã nâng), xoá zip đã xử lý
+      - name: Commit phiên bản mới
+        if: steps.zip.outputs.found == 'true'
+        env:
+          ZIP_NAME: ${{ steps.zip.outputs.name }}
+          APP_VER: ${{ steps.ver.outputs.version }}
+          APP_BLD: ${{ steps.ver.outputs.build }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -qf -- "$ZIP_NAME"
+          git add -A -- . ':!app/build' ':!.gradle' ':!build'
+          git commit -m "VietHub $APP_VER (build $APP_BLD) [skip ci]"
+          git pull --rebase origin "$GITHUB_REF_NAME"
+          git push origin "HEAD:$GITHUB_REF_NAME"
+
+      # 6. Tạo GitHub Release kèm APK và zip mã nguồn mới
+      - name: Tạo Release
+        if: steps.zip.outputs.found == 'true'
+        env:
+          APP_VER: ${{ steps.ver.outputs.version }}
+          APP_BLD: ${{ steps.ver.outputs.build }}
+          APP_TAG: ${{ steps.ver.outputs.tag }}
+          APK_PATH: ${{ steps.pack.outputs.apk }}
+          SRC_ZIP: ${{ steps.pack.outputs.src }}
+        run: |
+          gh release create "$APP_TAG" \
+            "$APK_PATH" "$SRC_ZIP" \
+            --title "VietHub $APP_VER (build $APP_BLD)" \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            --target "$(git rev-parse HEAD)" --latest
