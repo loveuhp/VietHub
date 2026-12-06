@@ -72,8 +72,8 @@ jobs:
           echo "Các file thay đổi so với bản trước:"
           git diff --cached --name-status HEAD | head -40 || true
 
-      # 3. Nâng phiên bản + build, tự viết changelog nếu NEXT.md đang trống, tạo ghi chú phát hành
-      - name: Nâng phiên bản và thêm changelog
+      # 3. Chon phien ban (buoc ngan, tranh script dai)
+      - name: Chọn phiên bản
         if: steps.zip.outputs.found == 'true'
         id: ver
         env:
@@ -82,29 +82,105 @@ jobs:
           set -euo pipefail
           prop() { sed -n "s/^$1=//p" version.properties | tr -d '\r ' | head -1; }
           VER=$(prop VERSION); BLD=$(prop BUILD)
-
-          # bản phát hành gần nhất, tag dạng v<VERSION>-build<N>
-          LAST_TAG=$(gh release list --limit 1 --json tagName -q '.[0].tagName' 2>/dev/null || true)
-          LAST_VER=0; LAST_BLD=0
-          if [[ "$LAST_TAG" =~ ^v([0-9]+\.[0-9]+)-build([0-9]+)$ ]]; then
-            LAST_VER="${BASH_REMATCH[1]}"; LAST_BLD="${BASH_REMATCH[2]}"
-          fi
-          echo "Bản trước: $LAST_VER (build $LAST_BLD) | Trong zip: $VER (build $BLD)"
-          newer() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -1)" = "$1" ]; }  # $1 > $2
-
-          if tr -d '\r' < README.md | grep -qxF "## Mới trong $VER" && newer "$VER" "$LAST_VER"; then
-            echo "Zip đã chạy release.py sẵn: giữ phiên bản $VER."
-            if [ "$BLD" -le "$LAST_BLD" ]; then
-              BLD=$((LAST_BLD + 1)); sed -i "s/^BUILD=.*/BUILD=$BLD/" version.properties
-              echo "Số build không lớn hơn bản trước, nâng lên $BLD."
-            fi
+          TAG=$(gh release list --limit 1 --json tagName -q '.[0].tagName' 2>/dev/null || true)
+          LV=0; LB=0
+          if [[ "$TAG" =~ ^v([0-9]+\.[0-9]+)-build([0-9]+)$ ]]; then LV=${BASH_REMATCH[1]}; LB=${BASH_REMATCH[2]}; fi
+          echo "last=$LV/$LB zip=$VER/$BLD"
+          newer() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -1)" = "$1" ]; }
+          HAS=0; grep -qE "^## .* $VER\r?$" README.md && HAS=1
+          if [ "$HAS" = 1 ] && newer "$VER" "$LV"; then
+            [ "$BLD" -gt "$LB" ] || BLD=$((LB + 1))
           else
-            # changelog tự động từ danh sách file thay đổi, nếu changes/NEXT.md chưa có dòng nào
-            if ! grep -qE '^- ' changes/NEXT.md 2>/dev/null; then
-              FILES=$(git diff --cached --name-only HEAD -- . ':!*.zip' ':!README.md' ':!version.properties' \
-                      ':!changes' ':!app/src/main/assets/changelog.txt' || true)
-              N=$(printf '%s\n' "$FILES" | grep -c . || true)
-              if [ "$N" -gt 0 ]; then
-                NAMES=$(printf '%s\n' "$FILES" | xargs -n1 basename | head -6 | paste -sd',' - | sed 's/,/, /g')
-                [ "$N" -gt 6 ] && NAMES="$NAMES, ..."
-                NOTE="- Cập nhật mã nguồn từ $ZIP_NAME: thay đổi $N file 
+            grep -qE '^- ' changes/NEXT.md || echo "- Cập nhật mã nguồn từ $ZIP_NAME." >> changes/NEXT.md
+            BASE="$VER"; newer "$LV" "$BASE" && BASE="$LV"
+            VER="${BASE%%.*}.$((10#${BASE#*.} + 1))"
+            BLD=$(( (BLD > LB ? BLD : LB) + 1 ))
+            python3 tools/release.py --no-zip --set "$VER" --build "$BLD"
+          fi
+          sed -i "s/^BUILD=.*/BUILD=$BLD/" version.properties
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          echo "build=$BLD" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VER-build$BLD" >> "$GITHUB_OUTPUT"
+
+      - name: Ghi chú phát hành
+        if: steps.zip.outputs.found == 'true'
+        env:
+          APP_VER: ${{ steps.ver.outputs.version }}
+        run: |
+          tr -d '\r' < README.md | awk -v v="$APP_VER" '/^## /{f=($0 ~ (" " v "$"));next} f' > "$RUNNER_TEMP/notes.md"
+          [ -s "$RUNNER_TEMP/notes.md" ] || echo "- Bản dựng tự động." > "$RUNNER_TEMP/notes.md"
+          cat "$RUNNER_TEMP/notes.md"
+
+      # 4. Build APK
+      - uses: actions/setup-java@v4
+        if: steps.zip.outputs.found == 'true'
+        with:
+          distribution: temurin
+          java-version: 17
+
+      # Dùng sẵn Android SDK của runner (setup-android@v3 lỗi 'Failed to find package tools')
+      - name: Chuẩn bị Android SDK
+        if: steps.zip.outputs.found == 'true'
+        run: |
+          SM=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | sort -V | tail -1)
+          echo "sdkmanager: $SM"
+          yes | "$SM" --licenses > /dev/null 2>&1 || true
+          "$SM" --install "platforms;android-34" "build-tools;34.0.0" > /dev/null
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.zip.outputs.found == 'true'
+        with:
+          gradle-version: 8.7
+
+      - name: Build APK
+        if: steps.zip.outputs.found == 'true'
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - name: Đặt tên APK và đóng gói mã nguồn
+        if: steps.zip.outputs.found == 'true'
+        id: pack
+        env:
+          APP_VER: ${{ steps.ver.outputs.version }}
+          APP_BLD: ${{ steps.ver.outputs.build }}
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/dist"; mkdir -p "$OUT"
+          APK="$OUT/VietHub-v$APP_VER-build$APP_BLD.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$APK"
+          python3 tools/release.py --pack-only --out "$OUT"
+          echo "apk=$APK" >> "$GITHUB_OUTPUT"
+          echo "src=$OUT/VietHub-v$(echo "$APP_VER" | tr . _).zip" >> "$GITHUB_OUTPUT"
+
+      # 5. Commit lại kho (phiên bản, README, changelog đã nâng), xoá zip đã xử lý
+      - name: Commit phiên bản mới
+        if: steps.zip.outputs.found == 'true'
+        env:
+          ZIP_NAME: ${{ steps.zip.outputs.name }}
+          APP_VER: ${{ steps.ver.outputs.version }}
+          APP_BLD: ${{ steps.ver.outputs.build }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -qf -- "$ZIP_NAME"
+          git add -A -- . ':!*.zip'
+          git commit -m "VietHub $APP_VER (build $APP_BLD) [skip ci]"
+          git pull --rebase origin "$GITHUB_REF_NAME"
+          git push origin "HEAD:$GITHUB_REF_NAME"
+
+      # 6. Tạo GitHub Release kèm APK và zip mã nguồn mới
+      - name: Tạo Release
+        if: steps.zip.outputs.found == 'true'
+        env:
+          APP_VER: ${{ steps.ver.outputs.version }}
+          APP_BLD: ${{ steps.ver.outputs.build }}
+          APP_TAG: ${{ steps.ver.outputs.tag }}
+          APK_PATH: ${{ steps.pack.outputs.apk }}
+          SRC_ZIP: ${{ steps.pack.outputs.src }}
+        run: |
+          gh release create "$APP_TAG" \
+            "$APK_PATH" "$SRC_ZIP" \
+            --title "VietHub $APP_VER (build $APP_BLD)" \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            --target "$(git rev-parse HEAD)" --latest
