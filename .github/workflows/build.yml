@@ -138,8 +138,15 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - uses: android-actions/setup-android@v3
+      # Dùng sẵn Android SDK của runner (setup-android@v3 lỗi 'Failed to find package tools')
+      - name: Chuẩn bị Android SDK
         if: steps.zip.outputs.found == 'true'
+        run: |
+          SM=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | sort -V | tail -1)
+          echo "sdkmanager: $SM"
+          yes | "$SM" --licenses > /dev/null 2>&1 || true
+          "$SM" --install "platforms;android-34" "build-tools;34.0.0" > /dev/null
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
 
       - uses: gradle/actions/setup-gradle@v4
         if: steps.zip.outputs.found == 'true'
@@ -177,7 +184,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git rm -qf -- "$ZIP_NAME"
-          git add -A -- . ':!app/build' ':!.gradle' ':!build'
+          git add -A -- . ':!app/build' ':!.gradle' ':!build' ':!local.properties'
           git commit -m "VietHub $APP_VER (build $APP_BLD) [skip ci]"
           git pull --rebase origin "$GITHUB_REF_NAME"
           git push origin "HEAD:$GITHUB_REF_NAME"
