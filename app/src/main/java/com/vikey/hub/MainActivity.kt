@@ -69,6 +69,12 @@ class MainActivity : Activity() {
         setContentView(build())
         NotifStore.listen(onChange)
         NotifStore.purge(this)
+        // OTA: tự kiểm tra bản mới trên GitHub (nền, tối đa 6 giờ một lần)
+        Updater.autoCheck(this) { i ->
+            runOnUiThread {
+                if (!isFinishing) toast("Có bản mới VietHub ${i.version}. Vào Cài đặt > Cập nhật để cài.")
+            }
+        }
     }
 
     override fun onDestroy() { NotifStore.unlisten(onChange); super.onDestroy() }
@@ -267,11 +273,8 @@ class MainActivity : Activity() {
                 1 -> NotifStore.togglePin(this, n.id)
                 2 -> NotifStore.delete(this, n.id)
                 3 -> {
-                    val p = getSharedPreferences("hub", MODE_PRIVATE)
-                    val set = HashSet(p.getStringSet("blocked", emptySet()) ?: emptySet())
-                    set.add(n.pkg)
-                    p.edit().putStringSet("blocked", set).apply()
-                    toast("Đã ngừng gom ${n.app}. Bật lại trong Cài đặt.")
+                    AppFilter.setAllowed(this, n.pkg, false)
+                    toast("Đã ngừng gom ${n.app}. Bật lại trong Cài đặt > Chọn ứng dụng.")
                 }
             }
         }.show()

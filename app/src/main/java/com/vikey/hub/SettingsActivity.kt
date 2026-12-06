@@ -3,6 +3,7 @@ package com.vikey.hub
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import android.net.Uri
 import android.graphics.Typeface
 import android.os.Bundle
 import android.provider.Settings
@@ -10,6 +11,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
@@ -104,6 +106,7 @@ class SettingsActivity : Activity() {
         content.removeAllViews()
         content.addView(tv("Cài đặt", 30f, ui.tx, true).apply { setPadding(px(20), px(16), px(20), px(4)) })
 
+        val ver = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (e: Exception) { "" }
         val on = Perm.enabled(this)
         content.addView(header("Quyền truy cập"))
         addCard(row("Đọc thông báo", if (on) "VietHub đang gom thông báo của máy" else "Chạm để bật “VietHub” trong danh sách",
@@ -112,25 +115,15 @@ class SettingsActivity : Activity() {
         })
 
         content.addView(header("Ứng dụng được gom"))
-        val blocked = HashSet(prefs.getStringSet("blocked", emptySet()) ?: emptySet())
-        val apps = NotifStore.snapshot(this).groupBy { it.pkg }.entries.sortedBy { it.value[0].app.lowercase() }
-        if (apps.isEmpty() && blocked.isEmpty()) {
-            addCard(row("Chưa có ứng dụng nào", "Ứng dụng sẽ hiện ở đây sau khi gửi thông báo đầu tiên"))
-        } else {
-            val rows = ArrayList<View>()
-            for (e in apps) {
-                val pkg = e.key
-                val s = Switch(this).apply {
-                    isChecked = pkg !in blocked
-                    setOnCheckedChangeListener { _, v ->
-                        if (v) blocked.remove(pkg) else blocked.add(pkg)
-                        prefs.edit().putStringSet("blocked", HashSet(blocked)).apply()
-                    }
-                }
-                rows.add(row(e.value[0].app, "${e.value.size} thông báo", s) { s.toggle() })
-            }
-            addCard(*rows.toTypedArray())
-        }
+        val only = AppFilter.onlySelected(this)
+        val blockedN = (prefs.getStringSet("blocked", emptySet()) ?: emptySet()).size
+        val allowedN = (prefs.getStringSet("allowed", emptySet()) ?: emptySet()).size
+        addCard(row("Chọn ứng dụng gom thông báo",
+            if (only) "Chỉ gom $allowedN ứng dụng đã chọn"
+            else if (blockedN == 0) "Gom tất cả ứng dụng" else "Gom tất cả, trừ $blockedN ứng dụng",
+            tv("›", 22f, ui.gray, false)) {
+            startActivity(Intent(this, AppsActivity::class.java))
+        })
 
         content.addView(header("Giao diện"))
         addCard(seg(listOf("Tự động", "Sáng", "Tối"), prefs.getInt("appTheme", 0)) { i ->
@@ -167,9 +160,98 @@ class SettingsActivity : Activity() {
             }
         )
 
-        val ver = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (e: Exception) { "" }
+        content.addView(header("Cập nhật"))
+        addCard(
+            row("Phiên bản đang cài", null, tv(ver.orEmpty(), 14f, ui.gray, false)),
+            row("Kiểm tra cập nhật", updStatus ?: "Tải bản mới từ github.com/${Updater.REPO}") { checkUpdate() },
+            sw("Tự kiểm tra khi mở ứng dụng", "Tối đa 6 giờ một lần.", "autoUpdate", true),
+            row("Có gì mới", "Lịch sử thay đổi của bản đang cài") { showChangelog() }
+        )
+
         content.addView(tv("VietHub by HuyArs $ver", 12f, ui.gray, false).apply { gravity = Gravity.CENTER; setPadding(0, px(24), 0, 0) },
             LinearLayout.LayoutParams(MATCH, WRAP))
+    }
+
+    // ---- cập nhật OTA ----
+
+    private var updStatus: String? = null
+    private var updBusy = false
+
+    private fun theme() = if (ui.dark) AlertDialog.THEME_DEVICE_DEFAULT_DARK else AlertDialog.THEME_DEVICE_DEFAULT_LIGHT
+
+    private fun showChangelog() {
+        val text = try { assets.open("changelog.txt").bufferedReader().use { it.readText() } } catch (e: Exception) { "" }
+        AlertDialog.Builder(this, theme()).setTitle("Có gì mới")
+            .setMessage(text.ifBlank { "Chưa có ghi chú." }).setPositiveButton("Đóng", null).show()
+    }
+
+    private fun checkUpdate() {
+        if (updBusy) return
+        updBusy = true
+        updStatus = "Đang kiểm tra…"; render()
+        Thread {
+            val r = try { Result.success(Updater.latest()) } catch (e: Exception) { Result.failure<Updater.Info>(e) }
+            runOnUiThread {
+                updBusy = false
+                if (isFinishing) return@runOnUiThread
+                val info = r.getOrNull()
+                if (info == null) {
+                    val e = r.exceptionOrNull()
+                    updStatus = "Lỗi: " + (e?.message ?: e?.javaClass?.simpleName ?: "không rõ")
+                    render()
+                } else if (info.build > Updater.currentBuild(this)) {
+                    updStatus = "Có bản mới ${info.version} (build ${info.build})"
+                    render(); offerUpdate(info)
+                } else {
+                    updStatus = "Bạn đang dùng bản mới nhất"; render()
+                }
+            }
+        }.start()
+    }
+
+    private fun offerUpdate(info: Updater.Info) {
+        val mb = if (info.size > 0) "  (%.1f MB)".format(info.size / 1048576.0) else ""
+        val notes = if (info.notes.isBlank()) "" else "\n\n" + info.notes
+        AlertDialog.Builder(this, theme()).setTitle("VietHub ${info.version} (build ${info.build})")
+            .setMessage("Đã có bản mới$mb.$notes")
+            .setPositiveButton("Cập nhật") { _, _ -> startUpdate(info) }
+            .setNegativeButton("Để sau", null).show()
+    }
+
+    private fun startUpdate(info: Updater.Info) {
+        if (!packageManager.canRequestPackageInstalls()) {
+            AlertDialog.Builder(this, theme()).setTitle("Cho phép cài đặt")
+                .setMessage("Android cần bạn cho phép VietHub cài ứng dụng. Bật “Cho phép từ nguồn này”, rồi quay lại và chạm Kiểm tra cập nhật.")
+                .setPositiveButton("Mở cài đặt") { _, _ ->
+                    startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+                }
+                .setNegativeButton("Huỷ", null).show()
+            return
+        }
+        val bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { max = 100 }
+        val txt = tv("Đang tải 0%", 14f, ui.tx, false)
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(px(24), px(20), px(24), px(8))
+            addView(txt); addView(bar, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = px(10) })
+        }
+        val dlg = AlertDialog.Builder(this, theme()).setTitle("Đang tải bản cập nhật").setView(box).setCancelable(false).show()
+        Thread {
+            val r = try {
+                Result.success(Updater.download(this, info) { p -> runOnUiThread { bar.progress = p; txt.text = "Đang tải $p%" } })
+            } catch (e: Exception) { Result.failure<java.io.File>(e) }
+            runOnUiThread {
+                try { dlg.dismiss() } catch (e: Exception) { }
+                val f = r.getOrNull()
+                if (f == null) {
+                    val e = r.exceptionOrNull()
+                    toast("Lỗi tải: " + (e?.message ?: e?.javaClass?.simpleName ?: "không rõ"))
+                } else try {
+                    Updater.install(this, f)
+                } catch (e: Exception) {
+                    toast("Lỗi cài đặt: " + (e.message ?: e.javaClass.simpleName))
+                }
+            }
+        }.start()
     }
 
     @Deprecated("Deprecated in Java")

@@ -44,7 +44,7 @@ class HubListener : NotificationListenerService() {
             // bỏ thông báo đang chạy (nhạc, cuộc gọi, tiến trình) và thông báo tóm tắt nhóm
             if (sbn.isOngoing || n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
             if (n.category in skipCategories) return
-            if (sbn.packageName in (prefs().getStringSet("blocked", emptySet()) ?: emptySet())) return
+            if (!AppFilter.allows(this, sbn.packageName)) return
 
             val ex: Bundle = n.extras ?: return
             var title = ex.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
