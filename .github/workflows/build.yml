@@ -30,10 +30,9 @@ jobs:
       # 1. Tìm file zip vừa được upload (zip mới nhất ở thư mục gốc)
       - name: Tìm file zip mới
         id: zip
-        env:
-          BEFORE: ${{ github.event.before }}
         run: |
           set -euo pipefail
+          BEFORE="${{ github.event.before }}"
           if [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ] \
              && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
             LIST=$(git diff --name-only --diff-filter=AM "$BEFORE" "$GITHUB_SHA" -- '*.zip' || true)
@@ -53,12 +52,10 @@ jobs:
       # 2. Giải nén và chép đè mã nguồn (zip là nguồn chuẩn; .github và các file zip được giữ nguyên)
       - name: Giải nén và đồng bộ mã nguồn
         if: steps.zip.outputs.found == 'true'
-        env:
-          ZIP_NAME: ${{ steps.zip.outputs.name }}
         run: |
           set -euo pipefail
           TMP="$RUNNER_TEMP/src"; rm -rf "$TMP"; mkdir -p "$TMP"
-          unzip -q "$ZIP_NAME" -d "$TMP"
+          unzip -q "${{ steps.zip.outputs.name }}" -d "$TMP"
           GRADLE=$(find "$TMP" -name settings.gradle -not -path '*/build/*' | head -1)
           [ -n "$GRADLE" ] || { echo "::error::Zip không chứa dự án Android (không thấy settings.gradle)"; exit 1; }
           SRC=$(dirname "$GRADLE")
@@ -76,8 +73,6 @@ jobs:
       - name: Nâng phiên bản và thêm changelog
         if: steps.zip.outputs.found == 'true'
         id: ver
-        env:
-          ZIP_NAME: ${{ steps.zip.outputs.name }}
         run: |
           set -euo pipefail
           prop() { sed -n "s/^$1=//p" version.properties | tr -d '\r ' | head -1; }
@@ -107,4 +102,6 @@ jobs:
               if [ "$N" -gt 0 ]; then
                 NAMES=$(printf '%s\n' "$FILES" | xargs -n1 basename | head -6 | paste -sd',' - | sed 's/,/, /g')
                 [ "$N" -gt 6 ] && NAMES="$NAMES, ..."
-                NOTE="- Cập nhật mã nguồn từ $ZIP_NAME: thay đổi $N file ($NAMES)."
+                NOTE="- Cập nhật mã nguồn từ ${{ steps.zip.outputs.name }}: thay đổi $N file ($NAMES)."
+              else
+                NOTE="- Dựng lại bản phát hành từ ${{ steps.zip.outputs.name }
