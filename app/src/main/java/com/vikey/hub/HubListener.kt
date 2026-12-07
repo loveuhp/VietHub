@@ -41,6 +41,7 @@ class HubListener : NotificationListenerService() {
         instance = this
         // gom lại các thông báo đang hiện (trùng thì NotifStore tự bỏ qua)
         try { activeNotifications?.forEach { handle(it) } } catch (e: Exception) { }
+        reconcile()
         Badge.update(this)
     }
 
@@ -51,8 +52,66 @@ class HubListener : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification) = handle(sbn)
 
-    override fun onNotificationRemoved(sbn: StatusBarNotification) {
-        if (prefs().getBoolean("swipeRead", true)) NotifStore.readKey(this, sbn.key)
+    /**
+     * Thông báo gốc biến mất. Lý do (reason) cho biết vì sao:
+     *  - bạn bấm / gạt (1, 2, 3): đã đọc, theo công tắc "Gạt thông báo gốc = đã đọc";
+     *  - ứng dụng tự xoá (8, 9) hoặc một thiết bị / ứng dụng khác xoá (10, 11): thường là bạn đã đọc ở laptop,
+     *    ở ứng dụng chính chủ hay trên đồng hồ. Theo công tắc "Đồng bộ đã đọc theo thời gian thực".
+     * Các lý do khác (hết hạn, tạm hoãn, gỡ ứng dụng...) không phải là đã đọc nên bỏ qua.
+     */
+    override fun onNotificationRemoved(sbn: StatusBarNotification, rankingMap: NotificationListenerService.RankingMap?, reason: Int) {
+        try {
+            if (sbn.packageName == packageName) return
+            val byUser = reason == 1 || reason == 2 || reason == 3
+            val remote = reason == 8 || reason == 9 || reason == 10 || reason == 11
+            if (!byUser && !remote) return
+            if (byUser && !prefs().getBoolean("swipeRead", true)) return
+            if (remote && !prefs().getBoolean("syncRead", true)) return
+            NotifStore.readKey(this, sbn.key)
+            // cùng cuộc trò chuyện mà không còn thông báo nào đang hiện: đọc hết cuộc trò chuyện đó
+            val conv = convOf(sbn)
+            if (!stillShowing(sbn.packageName, conv, sbn.key)) NotifStore.readConv(this, conv)
+        } catch (e: Exception) { }
+    }
+
+    private fun titleOf(sbn: StatusBarNotification): String {
+        val ex = sbn.notification?.extras
+        return ex?.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+            .ifBlank { ex?.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString().orEmpty() }.trim()
+    }
+
+    private fun convOf(sbn: StatusBarNotification) = NotifStore.convId(sbn.packageName, titleOf(sbn), sbn.key)
+
+    /** Còn thông báo nào (khác khoá đã xoá) của cuộc trò chuyện này đang hiện trên máy không. */
+    private fun stillShowing(pkg: String, conv: String, exceptKey: String): Boolean {
+        try {
+            for (a in activeNotifications ?: return false) {
+                if (a.key == exceptKey || a.packageName != pkg) continue
+                val n = a.notification ?: continue
+                if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) continue
+                if (convOf(a) == conv) return true
+            }
+        } catch (e: Exception) { }
+        return false
+    }
+
+    /**
+     * Đối chiếu kho VietHub với thanh thông báo thật: tin chưa đọc mà thông báo gốc không còn nữa thì thành đã đọc.
+     * Bắt những lần VietHub bị hệ thống tắt nền nên lỡ sự kiện xoá. Gọi khi kết nối lại và khi mở app.
+     */
+    fun reconcile() {
+        try {
+            if (!prefs().getBoolean("syncRead", true)) return
+            val keys = HashSet<String>()
+            val convs = HashSet<String>()
+            for (a in activeNotifications ?: return) {
+                if (a.packageName == packageName) continue
+                val n = a.notification ?: continue
+                if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) continue
+                keys.add(a.key); convs.add(convOf(a))
+            }
+            NotifStore.reconcile(this, keys, convs)
+        } catch (e: Exception) { }
     }
 
     private fun prefs() = getSharedPreferences("hub", Context.MODE_PRIVATE)
@@ -141,6 +200,15 @@ class HubListener : NotificationListenerService() {
                 return
             }
             NotifStore.add(this, sbn.key, sbn.packageName, appName(sbn.packageName), title.trim(), text.trim(), sbn.postTime, full)
+            // ảnh (ảnh bài đăng, ảnh trong tin nhắn): giải mã ở luồng nền rồi gắn vào tin vừa thêm
+            val appCtx = applicationContext
+            val key = sbn.key
+            Images.io.execute {
+                try {
+                    val img = Images.extract(appCtx, ex)
+                    if (img.isNotEmpty()) NotifStore.setImage(appCtx, key, img)
+                } catch (e: Exception) { }
+            }
         } catch (e: Exception) { }
     }
 }

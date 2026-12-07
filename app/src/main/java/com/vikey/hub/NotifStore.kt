@@ -18,7 +18,9 @@ object NotifStore {
         /** Nội dung đầy đủ (toàn bộ cuộc trò chuyện / các dòng của thông báo), rỗng nếu giống text. */
         var full: String = "",
         /** Tin do chính bạn gửi (trả lời), không phải tin đến. */
-        var out: Boolean = false
+        var out: Boolean = false,
+        /** Tên file ảnh đính kèm (trong files/hub/img), rỗng nếu không có ảnh. */
+        var img: String = ""
     ) {
         /** Cuộc trò chuyện: cùng ứng dụng + cùng tên người gửi / nhóm. */
         val conv: String get() = convId(pkg, title, key)
@@ -48,7 +50,8 @@ object NotifStore {
             out.add(Item(
                 o.getLong("id"), o.getString("key"), o.getString("pkg"), o.optString("app"),
                 o.optString("title"), o.optString("text"), o.getLong("time"),
-                o.optBoolean("read"), o.optBoolean("pinned"), o.optString("full"), o.optBoolean("out")
+                o.optBoolean("read"), o.optBoolean("pinned"), o.optString("full"), o.optBoolean("out"),
+                o.optString("img")
             ))
         }
         return out
@@ -59,7 +62,7 @@ object NotifStore {
         for (n in items) a.put(JSONObject()
             .put("id", n.id).put("key", n.key).put("pkg", n.pkg).put("app", n.app)
             .put("title", n.title).put("text", n.text).put("time", n.time)
-            .put("read", n.read).put("pinned", n.pinned).put("full", n.full).put("out", n.out))
+            .put("read", n.read).put("pinned", n.pinned).put("full", n.full).put("out", n.out).put("img", n.img))
         return a
     }
 
@@ -76,6 +79,7 @@ object NotifStore {
             val t = File(f.path + ".tmp")
             t.writeText(toJson().toString())
             t.renameTo(f)
+            Images.cleanup(ctx, items.filter { it.img.isNotEmpty() }.map { it.img }.toSet())
         } catch (e: Exception) { }
     }
 
@@ -104,15 +108,18 @@ object NotifStore {
     }
 
     /** Thêm thông báo mới. Bỏ qua nếu y hệt thông báo gần nhất của cùng cuộc trò chuyện (app cập nhật lại). */
-    @Synchronized fun add(ctx: Context, key: String, pkg: String, app: String, title: String, text: String, time: Long, full: String = "") {
+    @Synchronized fun add(ctx: Context, key: String, pkg: String, app: String, title: String, text: String, time: Long, full: String = "", img: String = "") {
         load(ctx)
         val last = items.firstOrNull { it.key == key && !it.out }
         if (last != null && last.title == title && last.text == text) {
             // cùng nội dung nhưng app cập nhật phần đầy đủ (thêm tin trong cuộc trò chuyện): giữ bản mới nhất
-            if (full.isNotEmpty() && last.full != full) { last.full = full; changed(ctx) }
+            var ch = false
+            if (full.isNotEmpty() && last.full != full) { last.full = full; ch = true }
+            if (img.isNotEmpty() && last.img != img) { last.img = img; ch = true }
+            if (ch) changed(ctx)
             return
         }
-        items.add(0, Item(nextId++, key, pkg, app, title, text, time, false, false, full))
+        items.add(0, Item(nextId++, key, pkg, app, title, text, time, false, false, full, false, img))
         trim(ctx)
         changed(ctx)
     }
@@ -127,6 +134,33 @@ object NotifStore {
         items.add(0, Item(nextId++, key, pkg, app, title.trim(), t, time, true, false, "", true))
         trim(ctx)
         changed(ctx)
+    }
+
+    /** Gắn ảnh (lấy ở luồng nền) vào tin đến mới nhất của thông báo có khoá này. */
+    @Synchronized fun setImage(ctx: Context, key: String, img: String) {
+        load(ctx)
+        val n = items.firstOrNull { it.key == key && !it.out } ?: return
+        if (n.img != img) { n.img = img; changed(ctx) }
+    }
+
+    /** Đánh dấu đã đọc mọi tin đến của một cuộc trò chuyện (đã đọc ở máy khác / ứng dụng gốc). */
+    @Synchronized fun readConv(ctx: Context, conv: String) {
+        load(ctx)
+        var ch = false
+        for (n in items) if (!n.read && !n.out && n.conv == conv) { n.read = true; ch = true }
+        if (ch) changed(ctx)
+    }
+
+    /** Đối chiếu với thông báo đang hiện trên máy: tin chưa đọc mà thông báo gốc đã biến mất thì coi là đã đọc. */
+    @Synchronized fun reconcile(ctx: Context, activeKeys: Set<String>, activeConvs: Set<String>) {
+        load(ctx)
+        var ch = false
+        for (n in items) {
+            if (n.read || n.out) continue
+            if (n.key in activeKeys || n.conv in activeConvs) continue
+            n.read = true; ch = true
+        }
+        if (ch) changed(ctx)
     }
 
     @Synchronized fun markRead(ctx: Context, ids: Collection<Long>) {

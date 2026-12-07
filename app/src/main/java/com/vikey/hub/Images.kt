@@ -1,0 +1,145 @@
+package com.vikey.hub
+
+import android.app.Notification
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Icon
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.util.LruCache
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileOutputStream
+import java.security.MessageDigest
+import java.util.concurrent.Executors
+
+/**
+ * Ảnh đính kèm thông báo (ảnh trong tin nhắn Messenger / Zalo / Telegram, ảnh bài đăng Facebook...).
+ * Android chỉ đưa ảnh vào thông báo ở 3 chỗ: EXTRA_PICTURE (BigPictureStyle), EXTRA_PICTURE_ICON (Android 12+)
+ * và dataUri của từng tin trong MessagingStyle. Ảnh được thu nhỏ rồi lưu thành file JPEG trong bộ nhớ của VietHub.
+ */
+object Images {
+    val io = Executors.newSingleThreadExecutor()
+    private const val MAX_SIDE = 1080
+    private val cache = LruCache<String, Bitmap>(24)
+
+    private fun dir(ctx: Context) = File(ctx.filesDir, "hub/img").also { it.mkdirs() }
+
+    fun file(ctx: Context, name: String) = File(dir(ctx), name)
+
+    /** Thu nhỏ về tối đa MAX_SIDE rồi lưu JPEG; trả về tên file (theo nội dung nên cùng ảnh thì dùng lại). */
+    private fun save(ctx: Context, src: Bitmap): String {
+        var bmp = src
+        val big = maxOf(bmp.width, bmp.height)
+        if (big > MAX_SIDE) {
+            val s = MAX_SIDE.toFloat() / big
+            bmp = Bitmap.createScaledBitmap(bmp, (bmp.width * s).toInt().coerceAtLeast(1), (bmp.height * s).toInt().coerceAtLeast(1), true)
+        }
+        val bos = ByteArrayOutputStream()
+        bmp.compress(Bitmap.CompressFormat.JPEG, 82, bos)
+        val bytes = bos.toByteArray()
+        val md = MessageDigest.getInstance("MD5").digest(bytes)
+        val name = md.joinToString("") { "%02x".format(it) } + ".jpg"
+        val f = file(ctx, name)
+        if (!f.exists()) FileOutputStream(f).use { it.write(bytes) } else f.setLastModified(System.currentTimeMillis())
+        return name
+    }
+
+    private fun toBitmap(d: android.graphics.drawable.Drawable): Bitmap? {
+        if (d is BitmapDrawable && d.bitmap != null) return d.bitmap
+        val w = d.intrinsicWidth
+        val h = d.intrinsicHeight
+        if (w <= 0 || h <= 0) return null
+        val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(b)
+        d.setBounds(0, 0, w, h)
+        d.draw(c)
+        return b
+    }
+
+    /** Đọc ảnh từ một content URI (có thu nhỏ khi giải mã để khỏi tốn bộ nhớ). */
+    private fun fromUri(ctx: Context, uri: Uri): Bitmap? {
+        val bytes = ctx.contentResolver.openInputStream(uri)?.use { ins ->
+            val bos = ByteArrayOutputStream()
+            val buf = ByteArray(16 * 1024)
+            var total = 0
+            while (true) {
+                val n = ins.read(buf)
+                if (n < 0) break
+                total += n
+                if (total > 12 * 1024 * 1024) return null
+                bos.write(buf, 0, n)
+            }
+            bos.toByteArray()
+        } ?: return null
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
+        var sample = 1
+        while (maxOf(o.outWidth, o.outHeight) / (sample * 2) >= MAX_SIDE) sample *= 2
+        val o2 = BitmapFactory.Options().apply { inSampleSize = sample }
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o2)
+    }
+
+    /** Lấy ảnh của thông báo (nếu có) và lưu lại. Gọi ở luồng nền. Trả về tên file hoặc rỗng. */
+    @Suppress("DEPRECATION")
+    fun extract(ctx: Context, ex: Bundle): String {
+        // 1. Ảnh lớn của thông báo (BigPictureStyle: bài đăng, ảnh gửi kèm)
+        try {
+            val p = ex.getParcelable<Bitmap>(Notification.EXTRA_PICTURE)
+            if (p != null) return save(ctx, p)
+        } catch (e: Exception) { }
+        if (Build.VERSION.SDK_INT >= 31) try {
+            val ic = ex.getParcelable<Icon>(Notification.EXTRA_PICTURE_ICON)
+            val d = ic?.loadDrawable(ctx)
+            val b = if (d != null) toBitmap(d) else null
+            if (b != null) return save(ctx, b)
+        } catch (e: Exception) { }
+        // 2. Ảnh gắn vào từng tin trong cuộc trò chuyện: lấy tin ảnh mới nhất
+        try {
+            val arr = ex.getParcelableArray(Notification.EXTRA_MESSAGES)
+            if (arr != null) {
+                val msgs = Notification.MessagingStyle.Message.getMessagesFromBundleArray(arr)
+                for (m in msgs.reversed()) {
+                    val uri = m.dataUri ?: continue
+                    val mime = m.dataMimeType.orEmpty()
+                    if (!mime.startsWith("image/")) continue
+                    val b = fromUri(ctx, uri) ?: continue
+                    return save(ctx, b)
+                }
+            }
+        } catch (e: Exception) { }
+        return ""
+    }
+
+    /** Giải mã ảnh đã lưu, thu nhỏ theo cạnh dài tối đa maxSide. Có bộ nhớ đệm. */
+    fun load(ctx: Context, name: String, maxSide: Int): Bitmap? {
+        if (name.isBlank()) return null
+        val key = "$name@$maxSide"
+        cache.get(key)?.let { return it }
+        return try {
+            val f = file(ctx, name)
+            if (!f.exists()) return null
+            val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(f.path, o)
+            var sample = 1
+            while (maxOf(o.outWidth, o.outHeight) / (sample * 2) >= maxSide) sample *= 2
+            val o2 = BitmapFactory.Options().apply { inSampleSize = sample }
+            val b = BitmapFactory.decodeFile(f.path, o2)
+            if (b != null) cache.put(key, b)
+            b
+        } catch (e: Exception) { null }
+    }
+
+    /** Xoá file ảnh không còn thông báo nào dùng. */
+    fun cleanup(ctx: Context, keep: Set<String>) {
+        try {
+            // file mới lưu (chưa kịp gắn vào thông báo) được giữ thêm 10 phút
+            val old = System.currentTimeMillis() - 600_000L
+            dir(ctx).listFiles()?.forEach { if (it.name !in keep && it.lastModified() < old) it.delete() }
+        } catch (e: Exception) { }
+    }
+}

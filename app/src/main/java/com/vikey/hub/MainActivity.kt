@@ -116,6 +116,8 @@ class MainActivity : Activity() {
         if (Perm.enabled(this)) try {
             NotificationListenerService.requestRebind(ComponentName(this, HubListener::class.java))
         } catch (e: Exception) { }
+        // đối chiếu với thanh thông báo thật (bắt lần lỡ sự kiện xoá khi app bị hệ thống tắt nền)
+        Thread { HubListener.instance?.reconcile() }.start()
         refresh()
         askPostNotifications()
         Badge.update(this)
@@ -329,7 +331,7 @@ class MainActivity : Activity() {
     }
 
     /** Một bong bóng tin nhắn: tin đến nằm trái, tin do bạn gửi nằm phải (màu xanh). */
-    private fun bubble(text: String, out: Boolean, time: Long): View {
+    private fun bubble(text: String, out: Boolean, time: Long, img: String = ""): View {
         val wrap = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = if (out) Gravity.END else Gravity.START
@@ -340,10 +342,35 @@ class MainActivity : Activity() {
             background = ui.round(if (out) ui.blue else ui.segBg, 16)
             setPadding(px(12), px(8), px(12), px(8)); maxWidth = maxW; setTextIsSelectable(true)
         }
-        wrap.addView(t, LinearLayout.LayoutParams(WRAP, WRAP))
+        val bmp = if (img.isNotEmpty()) Images.load(this, img, maxW) else null
+        if (bmp != null) {
+            val iv = ImageView(this).apply {
+                setImageBitmap(bmp); adjustViewBounds = true; scaleType = ImageView.ScaleType.FIT_CENTER
+                maxWidth = maxW
+                outlineProvider = object : android.view.ViewOutlineProvider() {
+                    override fun getOutline(v: View, o: android.graphics.Outline) { o.setRoundRect(0, 0, v.width, v.height, px(14).toFloat()) }
+                }
+                clipToOutline = true
+                setOnClickListener { showImage(img) }
+            }
+            wrap.addView(iv, LinearLayout.LayoutParams(WRAP, WRAP).apply { bottomMargin = px(4) })
+        }
+        if (text.isNotBlank() || bmp == null) wrap.addView(t, LinearLayout.LayoutParams(WRAP, WRAP))
         wrap.addView(tv(Fmt.time(time), 11f, ui.gray, false).apply { setPadding(px(6), px(2), px(6), 0) },
             LinearLayout.LayoutParams(WRAP, WRAP))
         return wrap
+    }
+
+    /** Xem ảnh toàn màn hình, chạm để đóng. */
+    private fun showImage(name: String) {
+        val bmp = Images.load(this, name, 1600) ?: return
+        val d = Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
+        val iv = ImageView(this).apply {
+            setImageBitmap(bmp); scaleType = ImageView.ScaleType.FIT_CENTER
+            setBackgroundColor(Color.BLACK); setOnClickListener { d.dismiss() }
+        }
+        d.setContentView(iv)
+        d.show()
     }
 
     /** Mở cuộc trò chuyện: mọi tin theo thứ tự thời gian (kèm các tin bạn đã trả lời) + ô trả lời nhanh. */
@@ -368,7 +395,7 @@ class MainActivity : Activity() {
         for (m in msgs) {
             // chỉ có một tin đến: hiện bản đầy đủ (cả lịch sử / văn bản dài) nếu có
             val body = if (incoming == 1 && !m.out && m.full.isNotBlank()) m.full else m.text.ifBlank { m.full }
-            chat.addView(bubble(body, m.out, m.time), LinearLayout.LayoutParams(MATCH, WRAP))
+            chat.addView(bubble(body, m.out, m.time, m.img), LinearLayout.LayoutParams(MATCH, WRAP))
         }
         val maxH = (resources.displayMetrics.heightPixels * 0.5f).toInt()
         val scroll = object : ScrollView(this) {
@@ -390,13 +417,17 @@ class MainActivity : Activity() {
         val quick = ReplyHub.canReplyNow(key, c.conv, c.pkg)
 
         /** Ứng dụng không cho trả lời từ thông báo: chép tin vào bộ nhớ tạm rồi mở đúng cuộc trò chuyện để dán. */
+        val auto = ReplyAssist.enabled(this) && prefs.getBoolean("autoSend", true)
         fun viaClipboard(t: String) {
             val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
             cm.setPrimaryClip(ClipData.newPlainText("VietHub", t))
+            // gửi tự động chỉ khi mở được ĐÚNG cuộc trò chuyện (tránh điền nhầm vào chỗ khác)
+            if (auto) ReplyAssist.request(c.pkg, t, key, c.app, c.title)
             val r = ReplyHub.open(this, key, c.conv, c.pkg)
+            if (auto && r != 2) ReplyAssist.cancel()
             dlg.dismiss()
             toast(when (r) {
-                2 -> "Đã chép tin. Dán vào ô nhắn tin của cuộc trò chuyện rồi gửi."
+                2 -> if (auto) "Đang mở cuộc trò chuyện và gửi tự động…" else "Đã chép tin. Dán vào ô nhắn tin của cuộc trò chuyện rồi gửi."
                 1 -> "Đã chép tin và mở ứng dụng. Hãy vào đúng cuộc trò chuyện, dán rồi gửi."
                 else -> "Đã chép tin nhưng không mở được ứng dụng"
             })
@@ -408,7 +439,7 @@ class MainActivity : Activity() {
             background = ui.round(ui.segBg, 18); setPadding(px(14), px(9), px(14), px(9)); maxLines = 4
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_MULTI_LINE
         }
-        val send = tv(if (quick) "Gửi" else "Chép & mở", 15f, ui.blue, true).apply { setPadding(px(14), px(8), px(4), px(8)) }
+        val send = tv(if (quick) "Gửi" else if (auto) "Gửi tự động" else "Chép & mở", 15f, ui.blue, true).apply { setPadding(px(14), px(8), px(4), px(8)) }
         send.setOnClickListener {
             val t = et.text.toString().trim()
             if (t.isEmpty()) return@setOnClickListener
@@ -425,7 +456,8 @@ class MainActivity : Activity() {
         row.addView(send)
         card.addView(row)
         if (!quick) {
-            card.addView(tv("Ứng dụng này không cho trả lời trực tiếp từ thông báo. VietHub sẽ chép tin của bạn và mở đúng cuộc trò chuyện để bạn dán và gửi.",
+            card.addView(tv(if (auto) "Ứng dụng này không có nút trả lời trên thông báo. VietHub sẽ mở đúng cuộc trò chuyện, điền tin của bạn và bấm gửi giúp (qua Trợ năng). Nếu không gửi được, tin vẫn được chép sẵn để bạn dán."
+                else "Ứng dụng này không cho trả lời trực tiếp từ thông báo. VietHub sẽ chép tin của bạn và mở đúng cuộc trò chuyện để bạn dán và gửi. Bật “Trả lời tự động” trong Cài đặt để VietHub gửi giúp.",
                 12f, ui.gray, false).apply { setPadding(0, 0, 0, px(4)) })
         }
 
@@ -501,6 +533,13 @@ class MainActivity : Activity() {
         val title = tv("", 15f, ui.tx, true)
         val cnt = tv("", 11f, Color.WHITE, true)
         val body = tv("", 14f, ui.gray, false)
+        val thumb = ImageView(this@MainActivity).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP; visibility = View.GONE
+            outlineProvider = object : android.view.ViewOutlineProvider() {
+                override fun getOutline(v: View, o: android.graphics.Outline) { o.setRoundRect(0, 0, v.width, v.height, px(10).toFloat()) }
+            }
+            clipToOutline = true
+        }
 
         init {
             val row = LinearLayout(this@MainActivity).apply { setPadding(px(if (grouped) 16 else 10), px(10), px(14), px(10)) }
@@ -530,6 +569,7 @@ class MainActivity : Activity() {
                 col.addView(l1); col.addView(titleRow); col.addView(body)
             }
             row.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
+            row.addView(thumb, LinearLayout.LayoutParams(px(52), px(52)).apply { leftMargin = px(10); gravity = Gravity.CENTER_VERTICAL })
             root.addView(row)
             root.addView(View(this@MainActivity).apply { setBackgroundColor(ui.sep) },
                 LinearLayout.LayoutParams(MATCH, 1).apply { leftMargin = px(if (grouped) 64 else 70) })
@@ -610,6 +650,9 @@ class MainActivity : Activity() {
                     val prev = p.text.ifBlank { p.full.lineSequence().firstOrNull().orEmpty() }
                     h.body.text = (if (p.out) "Bạn: " else "") + prev
                     h.body.visibility = if (prev.isBlank()) View.GONE else View.VISIBLE
+                    val pic = c.items.firstOrNull { it.img.isNotEmpty() }
+                    val pb = if (pic != null) Images.load(this@MainActivity, pic.img, 160) else null
+                    if (pb != null) { h.thumb.setImageBitmap(pb); h.thumb.visibility = View.VISIBLE } else { h.thumb.setImageDrawable(null); h.thumb.visibility = View.GONE }
                     h.root as View
                 }
             }

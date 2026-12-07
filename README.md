@@ -1,4 +1,4 @@
-# VietHub by HuyArs 1.7 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
+# VietHub by HuyArs 1.8 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
 
 Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đẩy lên GitHub để Actions tự build APK.
 
@@ -8,6 +8,7 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 - Gom theo ứng dụng: tên ứng dụng nổi bật, thông báo bên dưới, mới nhất ở trên cùng; đọc toàn bộ nội dung và trả lời nhanh.
 - Gom theo đối tượng: mỗi người / nhóm một dòng, mở ra xem cả cuộc trò chuyện kèm tin bạn đã trả lời.
 - Trả lời mọi ứng dụng (gửi thẳng hoặc “Chép & mở” cuộc trò chuyện) và hiện số tin chưa đọc trên biểu tượng.
+- Đồng bộ đã đọc theo thời gian thực (đọc ở laptop / ứng dụng chính chủ thì VietHub tự đã đọc), hiện ảnh bài đăng và ảnh tin nhắn, trả lời Facebook trực tiếp (qua nút trả lời hoặc Trợ năng).
 - Ghim ứng dụng để nhóm luôn nằm trên cùng.
 - Lọc theo ứng dụng, Chưa đọc, Ghim. Tìm kiếm không phân biệt dấu tiếng Việt.
 - Trả lời nhanh ngay trong VietHub cho các ứng dụng có nút "Trả lời" trên thông báo (dùng RemoteInput).
@@ -17,6 +18,12 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 
 Lần đầu: mở VietHub -> chạm khung cam -> bật "VietHub" trong "Truy cập thông báo". Nếu Android 13+ chặn
 (cài ngoài CH Play): Cài đặt > Ứng dụng > VietHub > ⋮ > Cho phép cài đặt bị hạn chế.
+
+## Mới trong 1.8
+- Đồng bộ đã đọc theo thời gian thực với mọi ứng dụng: khi bạn đọc tin ở laptop, ở ứng dụng chính chủ hoặc trên đồng hồ và thông báo gốc tự biến mất, tin trong VietHub cũng thành đã đọc ngay. VietHub còn tự đối chiếu với thanh thông báo khi mở app hoặc khi kết nối lại. Bật / tắt ở Cài đặt > Đồng bộ đã đọc theo thời gian thực.
+- Hiện hình ảnh theo từng ứng dụng: ảnh bài đăng (Facebook...) và ảnh trong tin nhắn hiện thành ảnh nhỏ ở danh sách, ảnh lớn trong cuộc trò chuyện, chạm để xem toàn màn hình. Ảnh lưu trên máy, có trong sao lưu.
+- Facebook trả lời trực tiếp: nhận diện thêm nút trả lời của Facebook / Messenger; với ứng dụng không có nút trả lời, bật “Trả lời tự động (Trợ năng)” để bấm Gửi trong VietHub là tự mở đúng cuộc trò chuyện, điền và gửi giúp. Không bật thì vẫn dùng “Chép & mở”.
+- Cài đặt thêm lối tắt “Giữ VietHub chạy nền” (tắt tối ưu pin) để thông báo không bị hệ thống tắt ngầm.
 
 ## Mới trong 1.7
 - Mở đúng cuộc trò chuyện: VietHub nhớ liên kết theo từng cuộc trò chuyện (không chỉ theo từng thông báo) và hỏi thẳng thông báo đang hiện trên máy để lấy liên kết còn mới; nếu không còn liên kết thì báo rõ lý do thay vì lặng lẽ chỉ mở ứng dụng.

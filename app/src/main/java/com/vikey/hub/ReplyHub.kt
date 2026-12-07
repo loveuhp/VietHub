@@ -52,8 +52,14 @@ object ReplyHub {
             for (l in lists) l.firstOrNull { it.semanticAction == Notification.Action.SEMANTIC_ACTION_REPLY && free(it) }?.let { return it }
         }
         for (l in lists) l.firstOrNull { free(it) }?.let { return it }
+        // Facebook / Messenger đôi khi khai báo ô trả lời không đánh dấu "nhập tự do": vẫn nhận nếu đúng là nút trả lời
+        for (l in lists) l.firstOrNull { a ->
+            a.remoteInputs?.isNotEmpty() == true && replyWords.any { w -> a.title?.toString().orEmpty().lowercase().contains(w) }
+        }?.let { return it }
         return null
     }
+
+    private val replyWords = listOf("trả lời", "tra loi", "reply", "respond", "phản hồi")
 
     fun reply(ctx: Context, key: String, conv: String, pkg: String, text: String): Boolean {
         val cands = ArrayList<Notification.Action>()

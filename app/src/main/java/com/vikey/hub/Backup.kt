@@ -30,18 +30,26 @@ object Backup {
             }
             put("prefs.json", arr.toString().toByteArray())
             put("items.json", NotifStore.exportBytes(ctx))
+            // ảnh đính kèm thông báo
+            val used = NotifStore.snapshot(ctx).map { it.img }.filter { it.isNotEmpty() }.toSet()
+            for (name in used) {
+                val f = Images.file(ctx, name)
+                if (f.exists()) put("img/$name", f.readBytes())
+            }
         }
     }
 
     /** Đọc hết và kiểm tra trước, chỉ ghi đè khi file hợp lệ. */
     fun read(ctx: Context, uri: Uri) {
         val files = HashMap<String, ByteArray>()
+        val imgs = HashMap<String, ByteArray>()
         var total = 0L
         val ins = ctx.contentResolver.openInputStream(uri) ?: throw IOException("Không mở được file")
         ZipInputStream(ins.buffered()).use { zip ->
             while (true) {
                 val e = zip.nextEntry ?: break
-                if (e.name != "manifest.json" && e.name != "prefs.json" && e.name != "items.json") continue
+                val isImg = e.name.startsWith("img/") && Regex("img/[0-9a-f]{32}\\.jpg").matches(e.name)
+                if (!isImg && e.name != "manifest.json" && e.name != "prefs.json" && e.name != "items.json") continue
                 val buf = java.io.ByteArrayOutputStream()
                 val chunk = ByteArray(16 * 1024)
                 while (true) {
@@ -50,7 +58,7 @@ object Backup {
                     buf.write(chunk, 0, len); total += len
                     if (total > 100L * 1024 * 1024) throw IOException("File quá lớn")
                 }
-                files[e.name] = buf.toByteArray()
+                if (isImg) imgs[e.name.removePrefix("img/")] = buf.toByteArray() else files[e.name] = buf.toByteArray()
             }
         }
         val manifest = files["manifest.json"]?.let { JSONObject(String(it)) }
@@ -58,6 +66,7 @@ object Backup {
         val arr = JSONArray(String(files["prefs.json"] ?: throw IOException("File thiếu cài đặt")))
         val items = files["items.json"] ?: throw IOException("File thiếu thông báo")
         NotifStore.importBytes(ctx, items) // ném lỗi nếu hỏng, trước khi đụng tới cài đặt
+        for ((name, b) in imgs) try { Images.file(ctx, name).writeBytes(b) } catch (e: Exception) { }
 
         val ed = prefs(ctx).edit()
         for (i in 0 until arr.length()) {

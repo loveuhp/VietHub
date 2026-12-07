@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">VietHub by HuyArs</string>
+    <string name="assist_name">VietHub – Trả lời tự động</string>
+    <string name="assist_desc">Chỉ hoạt động sau khi bạn bấm “Gửi tự động” trong VietHub: mở đúng cuộc trò chuyện của ứng dụng chưa cho trả lời từ thông báo (như Facebook), điền tin của bạn vào ô nhắn tin và bấm nút gửi. Không đọc hay lưu nội dung màn hình vào lúc khác.</string>
 </resources>

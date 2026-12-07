@@ -124,6 +124,14 @@ class SettingsActivity : Activity() {
         addCard(row("Đọc thông báo", if (on) "VietHub đang gom thông báo của máy" else "Chạm để bật “VietHub” trong danh sách",
             tv(if (on) "Đã bật" else "Chưa bật", 15f, if (on) ui.green else ui.orange, true)) {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        }, row("Trả lời tự động (Trợ năng)",
+            if (ReplyAssist.enabled(this)) "Facebook và các ứng dụng không có nút trả lời: VietHub mở cuộc trò chuyện, điền và gửi giúp bạn"
+            else "Chạm để bật “VietHub – Trả lời tự động”. Chỉ cần nếu muốn trả lời Facebook ngay trong VietHub; chỉ chạy khi bạn bấm Gửi.",
+            tv(if (ReplyAssist.enabled(this)) "Đã bật" else "Chưa bật", 15f, if (ReplyAssist.enabled(this)) ui.green else ui.gray, true)) {
+            try { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } catch (e: Exception) { toast("Không mở được cài đặt Trợ năng") }
+        }, row("Giữ VietHub chạy nền", "Tắt tối ưu pin cho VietHub để thông báo và trạng thái đã đọc cập nhật tức thì, không bị hệ thống tắt ngầm",
+            tv("›", 22f, ui.gray, false)) {
+            try { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) } catch (e: Exception) { toast("Máy không có màn cài đặt này") }
         })
 
         content.addView(header("Ứng dụng được gom"))
@@ -156,7 +164,9 @@ class SettingsActivity : Activity() {
         addCard(
             sw("Hiện số tin chưa đọc trên biểu tượng", "Đăng một thông báo yên lặng để biểu tượng VietHub có số. Một số launcher chỉ hiện chấm.", "badge", true),
             sw("Gom theo ứng dụng", "Mỗi ứng dụng một nhóm: tên ứng dụng nổi bật, thông báo mới nhất ở trên cùng.", "groupByApp", true),
-            sw("Gạt thông báo gốc = đã đọc", "Khi bạn gạt thông báo khỏi thanh trạng thái, bản trong VietHub cũng thành đã đọc.", "swipeRead", true)
+            sw("Gạt thông báo gốc = đã đọc", "Khi bạn gạt thông báo khỏi thanh trạng thái, bản trong VietHub cũng thành đã đọc.", "swipeRead", true),
+            sw("Đồng bộ đã đọc theo thời gian thực", "Tin đã đọc ở laptop, ứng dụng chính chủ hay đồng hồ (thông báo gốc tự biến mất) cũng thành đã đọc trong VietHub, với mọi ứng dụng.", "syncRead", true),
+            sw("Gửi tự động qua Trợ năng", "Khi ứng dụng không có nút trả lời (Facebook...), bấm Gửi trong VietHub sẽ điền và gửi giúp. Cần bật Trợ năng ở trên.", "autoSend", true)
         )
 
         content.addView(header("Dữ liệu"))
