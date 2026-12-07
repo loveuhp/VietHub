@@ -117,12 +117,6 @@ class SettingsActivity : Activity() {
         about.addView(tv("VietHub", 24f, ui.tx, true).apply { gravity = Gravity.CENTER; setPadding(0, px(12), 0, 0) })
         about.addView(tv("Phiên bản ${ver.orEmpty()}", 13f, ui.gray, false).apply { gravity = Gravity.CENTER; setPadding(0, px(2), 0, 0) })
         about.addView(tv("Tác giả: HuyArs", 15f, ui.tx, false).apply { gravity = Gravity.CENTER; setPadding(0, px(10), 0, 0) })
-        about.addView(tv("github.com/${Updater.REPO}", 13.5f, ui.blue, false).apply {
-            gravity = Gravity.CENTER; setPadding(px(12), px(8), px(12), px(2))
-            setOnClickListener {
-                try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/${Updater.REPO}"))) } catch (e: Exception) { }
-            }
-        })
         addCard(about)
 
         val on = Perm.enabled(this)
@@ -185,7 +179,7 @@ class SettingsActivity : Activity() {
         content.addView(header("Cập nhật"))
         addCard(
             row("Phiên bản đang cài", null, tv(ver.orEmpty(), 14f, ui.gray, false)),
-            row("Kiểm tra cập nhật", updStatus ?: "Tải bản mới từ github.com/${Updater.REPO}") { checkUpdate() },
+            row("Kiểm tra cập nhật", updStatus ?: "Kiểm tra và cài bản mới nhất") { checkUpdate() },
             sw("Tự kiểm tra khi mở ứng dụng", "Tối đa 6 giờ một lần.", "autoUpdate", true),
             row("Có gì mới", "Lịch sử thay đổi của bản đang cài") { showChangelog() }
         )

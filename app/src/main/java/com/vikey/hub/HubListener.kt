@@ -67,6 +67,28 @@ class HubListener : NotificationListenerService() {
         return if (big.isNotEmpty() && big != preview.trim()) big else ""
     }
 
+    /**
+     * Tin cuối của cuộc trò chuyện do chính bạn gửi: người gửi để trống trong khi các tin khác có tên.
+     * Trả về (nội dung, thời gian) hoặc null nếu không chắc chắn.
+     */
+    @Suppress("DEPRECATION")
+    private fun selfLast(ex: Bundle): Pair<String, Long>? {
+        try {
+            val arr = ex.getParcelableArray(Notification.EXTRA_MESSAGES) ?: return null
+            val msgs = Notification.MessagingStyle.Message.getMessagesFromBundleArray(arr)
+            if (msgs.isEmpty()) return null
+            fun who(m: Notification.MessagingStyle.Message): String =
+                (if (Build.VERSION.SDK_INT >= 28) m.senderPerson?.name else m.sender)?.toString().orEmpty()
+            val last = msgs.last()
+            if (who(last).isNotBlank() || msgs.none { who(it).isNotBlank() }) return null
+            val t = last.text?.toString().orEmpty().trim()
+            if (t.isEmpty()) return null
+            return Pair(t, if (last.timestamp > 0) last.timestamp else System.currentTimeMillis())
+        } catch (e: Exception) {
+            return null
+        }
+    }
+
     private fun handle(sbn: StatusBarNotification) {
         try {
             if (sbn.packageName == packageName) return
@@ -85,6 +107,12 @@ class HubListener : NotificationListenerService() {
             if (title.isBlank() && text.isBlank() && full.isBlank()) return
 
             ReplyHub.put(sbn.key, ReplyHub.Ref(n.contentIntent, ReplyHub.findReply(n)))
+            val mine = selfLast(ex)
+            if (mine != null) {
+                // tin cuối là của chính bạn (đã trả lời ở ứng dụng gốc): ghi vào cuộc trò chuyện như tin bạn gửi
+                NotifStore.addOutgoing(this, sbn.key, sbn.packageName, appName(sbn.packageName), title.trim(), mine.first, mine.second)
+                return
+            }
             NotifStore.add(this, sbn.key, sbn.packageName, appName(sbn.packageName), title.trim(), text.trim(), sbn.postTime, full)
         } catch (e: Exception) { }
     }

@@ -1,4 +1,4 @@
-# VietHub by HuyArs 1.5 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
+# VietHub by HuyArs 1.6 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
 
 Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đẩy lên GitHub để Actions tự build APK.
 
@@ -6,6 +6,7 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 - Chọn ứng dụng nào được gom: gom tất cả (trừ ứng dụng tắt) hoặc chỉ các ứng dụng đã chọn, liệt kê mọi ứng dụng đã cài, có ô tìm kiếm.
 - Cập nhật OTA ngay trong app (Cài đặt > Cập nhật), lấy bản mới từ GitHub Releases của loveuhp/VietHub.
 - Gom theo ứng dụng: tên ứng dụng nổi bật, thông báo bên dưới, mới nhất ở trên cùng; đọc toàn bộ nội dung và trả lời nhanh.
+- Gom theo đối tượng: mỗi người / nhóm một dòng, mở ra xem cả cuộc trò chuyện kèm tin bạn đã trả lời.
 - Ghim ứng dụng để nhóm luôn nằm trên cùng.
 - Lọc theo ứng dụng, Chưa đọc, Ghim. Tìm kiếm không phân biệt dấu tiếng Việt.
 - Trả lời nhanh ngay trong VietHub cho các ứng dụng có nút "Trả lời" trên thông báo (dùng RemoteInput).
@@ -15,6 +16,11 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 
 Lần đầu: mở VietHub -> chạm khung cam -> bật "VietHub" trong "Truy cập thông báo". Nếu Android 13+ chặn
 (cài ngoài CH Play): Cài đặt > Ứng dụng > VietHub > ⋮ > Cho phép cài đặt bị hạn chế.
+
+## Mới trong 1.6
+- Gom theo đối tượng: các tin nhắn, thông báo từ cùng một người / nhóm trong cùng ứng dụng gộp thành MỘT dòng (hiện tin mới nhất và số tin chưa đọc). Chạm vào để xem toàn bộ cuộc trò chuyện theo thứ tự thời gian, tin đến bên trái, tin bạn trả lời bên phải.
+- Hiện cả tin trả lời: tin gửi từ VietHub được lưu vào đúng cuộc trò chuyện; tin bạn trả lời ở ứng dụng gốc cũng được nhận vào khi ứng dụng đó đưa tin của bạn vào thông báo. Trả lời xong khung chat vẫn mở để nhắn tiếp.
+- Logo VietHub và tên tác giả hiện ngay ở màn hình chính; bỏ liên kết GitHub trong thẻ giới thiệu ở Cài đặt.
 
 ## Mới trong 1.5
 - Ghim ứng dụng: giữ lâu tên ứng dụng (hoặc một thông báo) để ghim cả ứng dụng, nhóm được ghim luôn nằm trên cùng và có biểu tượng 📌.

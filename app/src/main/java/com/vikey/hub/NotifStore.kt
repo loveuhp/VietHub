@@ -16,8 +16,13 @@ object NotifStore {
         val title: String, val text: String, val time: Long,
         var read: Boolean, var pinned: Boolean,
         /** Nội dung đầy đủ (toàn bộ cuộc trò chuyện / các dòng của thông báo), rỗng nếu giống text. */
-        var full: String = ""
-    )
+        var full: String = "",
+        /** Tin do chính bạn gửi (trả lời), không phải tin đến. */
+        var out: Boolean = false
+    ) {
+        /** Cuộc trò chuyện: cùng ứng dụng + cùng tên người gửi / nhóm. */
+        val conv: String get() = pkg + "|" + title.trim().lowercase().ifBlank { key }
+    }
 
     private const val MAX = 3000
     private val items = ArrayList<Item>()
@@ -40,7 +45,7 @@ object NotifStore {
             out.add(Item(
                 o.getLong("id"), o.getString("key"), o.getString("pkg"), o.optString("app"),
                 o.optString("title"), o.optString("text"), o.getLong("time"),
-                o.optBoolean("read"), o.optBoolean("pinned"), o.optString("full")
+                o.optBoolean("read"), o.optBoolean("pinned"), o.optString("full"), o.optBoolean("out")
             ))
         }
         return out
@@ -51,7 +56,7 @@ object NotifStore {
         for (n in items) a.put(JSONObject()
             .put("id", n.id).put("key", n.key).put("pkg", n.pkg).put("app", n.app)
             .put("title", n.title).put("text", n.text).put("time", n.time)
-            .put("read", n.read).put("pinned", n.pinned).put("full", n.full))
+            .put("read", n.read).put("pinned", n.pinned).put("full", n.full).put("out", n.out))
         return a
     }
 
@@ -98,7 +103,7 @@ object NotifStore {
     /** Thêm thông báo mới. Bỏ qua nếu y hệt thông báo gần nhất của cùng cuộc trò chuyện (app cập nhật lại). */
     @Synchronized fun add(ctx: Context, key: String, pkg: String, app: String, title: String, text: String, time: Long, full: String = "") {
         load(ctx)
-        val last = items.firstOrNull { it.key == key }
+        val last = items.firstOrNull { it.key == key && !it.out }
         if (last != null && last.title == title && last.text == text) {
             // cùng nội dung nhưng app cập nhật phần đầy đủ (thêm tin trong cuộc trò chuyện): giữ bản mới nhất
             if (full.isNotEmpty() && last.full != full) { last.full = full; changed(ctx) }
@@ -107,6 +112,40 @@ object NotifStore {
         items.add(0, Item(nextId++, key, pkg, app, title, text, time, false, false, full))
         trim(ctx)
         changed(ctx)
+    }
+
+    /** Thêm tin do chính bạn gửi vào cuộc trò chuyện (trả lời từ VietHub hoặc từ ứng dụng gốc). */
+    @Synchronized fun addOutgoing(ctx: Context, key: String, pkg: String, app: String, title: String, text: String, time: Long) {
+        load(ctx)
+        val t = text.trim()
+        if (t.isEmpty()) return
+        val convId = pkg + "|" + title.trim().lowercase().ifBlank { key }
+        if (items.any { it.out && it.conv == convId && it.text == t && Math.abs(time - it.time) < 180_000L }) return
+        items.add(0, Item(nextId++, key, pkg, app, title.trim(), t, time, true, false, "", true))
+        trim(ctx)
+        changed(ctx)
+    }
+
+    @Synchronized fun markRead(ctx: Context, ids: Collection<Long>) {
+        load(ctx)
+        val set = ids.toSet()
+        var ch = false
+        for (n in items) if (n.id in set && !n.read) { n.read = true; ch = true }
+        if (ch) changed(ctx)
+    }
+
+    @Synchronized fun setPinned(ctx: Context, ids: Collection<Long>, pinned: Boolean) {
+        load(ctx)
+        val set = ids.toSet()
+        var ch = false
+        for (n in items) if (n.id in set && n.pinned != pinned) { n.pinned = pinned; ch = true }
+        if (ch) changed(ctx)
+    }
+
+    @Synchronized fun deleteIds(ctx: Context, ids: Collection<Long>) {
+        load(ctx)
+        val set = ids.toSet()
+        if (items.removeAll { it.id in set }) changed(ctx)
     }
 
     /** Dọn thông báo quá hạn lưu giữ (gọi khi mở app). */
