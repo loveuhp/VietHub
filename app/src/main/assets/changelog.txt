@@ -1,3 +1,8 @@
+## Mới trong 1.9
+- Zalo / Messenger / Telegram: thông báo dạng cuộc trò chuyện được tách thành từng tin theo giờ gửi thật (kể cả tin bạn đã trả lời), cuộc trò chuyện trong VietHub khớp thứ tự trong ứng dụng; ảnh gắn theo từng tin được lưu vào đúng tin.
+- Facebook: thông báo không có nội dung chính sẽ lấy dòng phụ, dòng tóm tắt hoặc ticker để hiện nội dung.
+- Thêm “Chẩn đoán Facebook / Zalo” trong Cài đặt: ghi cấu trúc thông báo thật của hai ứng dụng này (có nội dung, ảnh hay không và vì sao) để chỉnh tiếp cho đúng.
+
 ## Mới trong 1.8
 - Đồng bộ đã đọc theo thời gian thực với mọi ứng dụng: khi bạn đọc tin ở laptop, ở ứng dụng chính chủ hoặc trên đồng hồ và thông báo gốc tự biến mất, tin trong VietHub cũng thành đã đọc ngay. VietHub còn tự đối chiếu với thanh thông báo khi mở app hoặc khi kết nối lại. Bật / tắt ở Cài đặt > Đồng bộ đã đọc theo thời gian thực.
 - Hiện hình ảnh theo từng ứng dụng: ảnh bài đăng (Facebook...) và ảnh trong tin nhắn hiện thành ảnh nhỏ ở danh sách, ảnh lớn trong cuộc trò chuyện, chạm để xem toàn màn hình. Ảnh lưu trên máy, có trong sao lưu.

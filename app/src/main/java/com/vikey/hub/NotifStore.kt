@@ -163,6 +163,41 @@ object NotifStore {
         if (ch) changed(ctx)
     }
 
+    /** Một tin trong danh sách MessagingStyle của thông báo (Zalo, Messenger, Telegram...). */
+    class Msg(val out: Boolean, val text: String, val time: Long, val uri: android.net.Uri?)
+
+    /**
+     * Ghép từng tin của thông báo vào đúng cuộc trò chuyện (mỗi tin một mục, theo giờ gửi thật), giống thứ tự trong ứng dụng.
+     * Tin đã có thì bỏ qua. Lần đầu thấy cuộc trò chuyện: lịch sử cũ coi là đã đọc, chỉ tin đến mới nhất là chưa đọc.
+     */
+    @Synchronized fun addMessages(ctx: Context, key: String, pkg: String, app: String, title: String, msgs: List<Msg>) {
+        load(ctx)
+        val cid = convId(pkg, title, key)
+        val known = items.any { it.conv == cid }
+        val lastIn = msgs.indexOfLast { !it.out }
+        var ch = false
+        msgs.forEachIndexed { i, m ->
+            val t = m.text.trim()
+            val tol = if (m.out) 180_000L else 2_000L
+            if (items.any { it.conv == cid && it.out == m.out && it.text == t && Math.abs(it.time - m.time) < tol }) return@forEachIndexed
+            val read = m.out || (!known && i != lastIn)
+            items.add(0, Item(nextId++, key, pkg, app, title.trim(), t, m.time, read, false, "", m.out))
+            ch = true
+        }
+        if (ch) {
+            items.sortByDescending { it.time }
+            trim(ctx)
+            changed(ctx)
+        }
+    }
+
+    /** Gắn ảnh (lấy ở luồng nền) vào một tin cụ thể của cuộc trò chuyện. */
+    @Synchronized fun setMsgImage(ctx: Context, cid: String, text: String, time: Long, img: String) {
+        load(ctx)
+        val n = items.firstOrNull { it.conv == cid && it.text == text.trim() && Math.abs(it.time - time) < 2_000L } ?: return
+        if (n.img != img) { n.img = img; changed(ctx) }
+    }
+
     @Synchronized fun markRead(ctx: Context, ids: Collection<Long>) {
         load(ctx)
         val set = ids.toSet()

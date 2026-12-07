@@ -173,9 +173,35 @@ class HubListener : NotificationListenerService() {
         }
     }
 
+    /** Danh sách từng tin của thông báo kiểu cuộc trò chuyện (MessagingStyle), cũ -> mới. */
+    @Suppress("DEPRECATION")
+    private fun msgList(ex: Bundle, title: String, fallbackTime: Long): List<NotifStore.Msg> {
+        val out = ArrayList<NotifStore.Msg>()
+        try {
+            val arr = ex.getParcelableArray(Notification.EXTRA_MESSAGES) ?: return out
+            val ms = Notification.MessagingStyle.Message.getMessagesFromBundleArray(arr)
+            fun who(m: Notification.MessagingStyle.Message): String =
+                (if (Build.VERSION.SDK_INT >= 28) m.senderPerson?.name else m.sender)?.toString().orEmpty().trim()
+            val anyNamed = ms.any { who(it).isNotBlank() }
+            for (m in ms.takeLast(30)) {
+                val t = m.text?.toString().orEmpty().trim()
+                val uri = m.dataUri
+                val hasImg = uri != null && m.dataMimeType.orEmpty().startsWith("image/")
+                if (t.isEmpty() && !hasImg) continue
+                val w = who(m)
+                val me = anyNamed && w.isBlank()
+                val shown = if (!me && w.isNotBlank() && !w.equals(title.trim(), ignoreCase = true) && t.isNotEmpty()) "$w: $t" else t
+                out.add(NotifStore.Msg(me, shown, if (m.timestamp > 0) m.timestamp else fallbackTime, if (hasImg) uri else null))
+            }
+        } catch (e: Exception) { }
+        return out
+    }
+
     private fun handle(sbn: StatusBarNotification) {
         try {
             if (sbn.packageName == packageName) return
+            if (Diag.wanted(sbn.packageName) && prefs().getBoolean("diag", false))
+                Diag.record(this, sbn, AppFilter.allows(this, sbn.packageName))
             val n = sbn.notification ?: return
             // bỏ thông báo đang chạy (nhạc, cuộc gọi, tiến trình) và thông báo tóm tắt nhóm
             if (sbn.isOngoing || n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
@@ -184,29 +210,57 @@ class HubListener : NotificationListenerService() {
 
             val ex: Bundle = n.extras ?: return
             var title = ex.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
-            val text = (ex.getCharSequence(Notification.EXTRA_BIG_TEXT)
+            var text = (ex.getCharSequence(Notification.EXTRA_BIG_TEXT)
                 ?: ex.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
             if (title.isBlank()) title = ex.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString().orEmpty()
+            // thông báo không có nội dung chính (hay gặp ở Facebook): lấy dòng phụ, dòng tóm tắt hoặc ticker
+            if (text.isBlank()) text = listOf(
+                ex.getCharSequence(Notification.EXTRA_SUB_TEXT), ex.getCharSequence(Notification.EXTRA_SUMMARY_TEXT),
+                ex.getCharSequence(Notification.EXTRA_INFO_TEXT), n.tickerText
+            ).firstOrNull { !it.isNullOrBlank() }?.toString().orEmpty()
             val full = fullText(ex, text)
             if (title.isBlank() && text.isBlank() && full.isBlank()) return
 
             val ref = ReplyHub.Ref(n.contentIntent, ReplyHub.findReply(n))
             ReplyHub.put(sbn.key, ref)
             ReplyHub.putConv(NotifStore.convId(sbn.packageName, title, sbn.key), ref)
-            val mine = selfLast(ex)
-            if (mine != null) {
-                // tin cuối là của chính bạn (đã trả lời ở ứng dụng gốc): ghi vào cuộc trò chuyện như tin bạn gửi
-                NotifStore.addOutgoing(this, sbn.key, sbn.packageName, appName(sbn.packageName), title.trim(), mine.first, mine.second)
+            val appCtx = applicationContext
+            val appLabel = appName(sbn.packageName)
+            val msgs = msgList(ex, title, sbn.postTime)
+            if (msgs.isNotEmpty()) {
+                // cuộc trò chuyện (Zalo, Messenger, Telegram...): mỗi tin một mục theo giờ gửi, kể cả tin bạn đã trả lời
+                NotifStore.addMessages(this, sbn.key, sbn.packageName, appLabel, title.trim(), msgs)
+                val cid = NotifStore.convId(sbn.packageName, title, sbn.key)
+                val withImg = msgs.filter { it.uri != null }
+                if (withImg.isEmpty()) {
+                    // không có ảnh gắn theo từng tin: thử ảnh lớn của cả thông báo (BigPicture)
+                    val key0 = sbn.key
+                    Images.io.execute {
+                        try {
+                            val img = Images.extract(appCtx, ex)
+                            if (img.isNotEmpty()) NotifStore.setImage(appCtx, key0, img)
+                        } catch (e: Exception) { }
+                    }
+                }
+                if (withImg.isNotEmpty()) Images.io.execute {
+                    for (m in withImg) {
+                        val name = Images.saveFromUri(appCtx, m.uri!!)
+                        if (name.isNotEmpty()) NotifStore.setMsgImage(appCtx, cid, m.text, m.time, name)
+                    }
+                    if (Diag.wanted(sbn.packageName) && prefs().getBoolean("diag", false))
+                        Diag.note(appCtx, "${sbn.packageName} ảnh trong tin: ${withImg.size} tin, lỗi gần nhất: ${Images.lastErr.ifEmpty { "không" }}")
+                }
                 return
             }
-            NotifStore.add(this, sbn.key, sbn.packageName, appName(sbn.packageName), title.trim(), text.trim(), sbn.postTime, full)
+            NotifStore.add(this, sbn.key, sbn.packageName, appLabel, title.trim(), text.trim(), sbn.postTime, full)
             // ảnh (ảnh bài đăng, ảnh trong tin nhắn): giải mã ở luồng nền rồi gắn vào tin vừa thêm
-            val appCtx = applicationContext
             val key = sbn.key
             Images.io.execute {
                 try {
                     val img = Images.extract(appCtx, ex)
                     if (img.isNotEmpty()) NotifStore.setImage(appCtx, key, img)
+                    if (Diag.wanted(sbn.packageName) && prefs().getBoolean("diag", false))
+                        Diag.note(appCtx, "${sbn.packageName} ảnh bài đăng: ${img.ifEmpty { "không có" }}, lỗi gần nhất: ${Images.lastErr.ifEmpty { "không" }}")
                 } catch (e: Exception) { }
             }
         } catch (e: Exception) { }

@@ -27,6 +27,15 @@ object Images {
     private const val MAX_SIDE = 1080
     private val cache = LruCache<String, Bitmap>(24)
 
+    /** Lỗi gần nhất khi lấy ảnh (để màn chẩn đoán cho biết vì sao không có ảnh). */
+    @Volatile var lastErr = ""
+
+    /** Đọc ảnh từ content URI của một tin nhắn rồi lưu; trả về tên file hoặc rỗng. Gọi ở luồng nền. */
+    fun saveFromUri(ctx: Context, uri: Uri): String = try {
+        val b = fromUri(ctx, uri)
+        if (b == null) { lastErr = "không đọc được ảnh từ $uri"; "" } else save(ctx, b)
+    } catch (e: Exception) { lastErr = "$uri: ${e.javaClass.simpleName} ${e.message}"; "" }
+
     private fun dir(ctx: Context) = File(ctx.filesDir, "hub/img").also { it.mkdirs() }
 
     fun file(ctx: Context, name: String) = File(dir(ctx), name)
@@ -97,7 +106,7 @@ object Images {
             val d = ic?.loadDrawable(ctx)
             val b = if (d != null) toBitmap(d) else null
             if (b != null) return save(ctx, b)
-        } catch (e: Exception) { }
+        } catch (e: Exception) { lastErr = "EXTRA_PICTURE_ICON: ${e.javaClass.simpleName} ${e.message}" }
         // 2. Ảnh gắn vào từng tin trong cuộc trò chuyện: lấy tin ảnh mới nhất
         try {
             val arr = ex.getParcelableArray(Notification.EXTRA_MESSAGES)

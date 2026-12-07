@@ -169,6 +169,21 @@ class SettingsActivity : Activity() {
             sw("Gửi tự động qua Trợ năng", "Khi ứng dụng không có nút trả lời (Facebook...), bấm Gửi trong VietHub sẽ điền và gửi giúp. Cần bật Trợ năng ở trên.", "autoSend", true)
         )
 
+        content.addView(header("Chẩn đoán Facebook / Zalo"))
+        addCard(
+            sw("Ghi chẩn đoán thông báo", "Ghi lại cấu trúc thông báo Facebook / Zalo (có nội dung gì, có ảnh không) để biết vì sao thiếu. Chỉ ghi khi bật.", "diag", false),
+            row("Chép chẩn đoán vào bộ nhớ tạm", "Có cả nội dung tin nhắn: hãy xoá phần riêng tư trước khi gửi cho ai") {
+                val d = Diag.read(this)
+                if (d.isBlank()) toast("Chưa có dữ liệu. Bật công tắc trên, chờ vài thông báo Facebook / Zalo rồi thử lại")
+                else {
+                    val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText("VietHub", d.takeLast(30_000)))
+                    toast("Đã chép ${d.takeLast(30_000).length} ký tự")
+                }
+            },
+            row("Xoá dữ liệu chẩn đoán", titleColor = ui.red) { Diag.clear(this); toast("Đã xoá") }
+        )
+
         content.addView(header("Dữ liệu"))
         addCard(
             row("Sao lưu ra file zip") {
