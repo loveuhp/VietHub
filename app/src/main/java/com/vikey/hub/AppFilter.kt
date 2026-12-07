@@ -34,8 +34,11 @@ object AppFilter {
         // TikTok
         "com.zhiliaoapp.musically", "com.zhiliaoapp.musically.go", "com.ss.android.ugc.trill",
         // Zalo
-        "com.zing.zalo",
-        // Email
+        "com.zing.zalo"
+    )
+
+    /** Ứng dụng email: chỉ báo thư MỚI (bỏ thông báo "đã gửi", "đang gửi"...). */
+    private val emailPkgs = setOf(
         "com.google.android.gm", "com.google.android.gm.lite", "com.microsoft.office.outlook",
         "com.yahoo.mobile.client.android.mail", "com.samsung.android.email.provider", "com.android.email",
         "com.fsck.k9", "com.fsck.k9.material", "net.thunderbird.android", "ch.protonmail.android",
@@ -44,6 +47,41 @@ object AppFilter {
     )
 
     private val prefixes = listOf("org.telegram", "com.zing.zalo", "com.android.email", "com.samsung.android.email")
+
+    private fun isEmailPkg(pkg: String) = pkg in emailPkgs || pkg.startsWith("com.android.email") || pkg.startsWith("com.samsung.android.email")
+
+    /** Loại thông báo trạng thái của ứng dụng email (không phải thư mới). */
+    private val mailNoiseCategories = setOf(
+        Notification.CATEGORY_STATUS, Notification.CATEGORY_PROGRESS, Notification.CATEGORY_SERVICE,
+        Notification.CATEGORY_ERROR, Notification.CATEGORY_SYSTEM, Notification.CATEGORY_TRANSPORT
+    )
+
+    /** Cả câu (đã bỏ dấu, chữ thường, bỏ dấu câu) trùng một trong các câu này thì là thông báo gửi thư, không phải thư mới. */
+    private val sendPhrases = setOf(
+        "da gui", "da gui email", "da gui thu", "da gui mail", "da gui tin nhan", "da gui thanh cong",
+        "da gui email thanh cong", "da gui thu thanh cong", "gui thanh cong", "gui email thanh cong", "gui thu thanh cong",
+        "dang gui", "dang gui email", "dang gui thu", "dang gui tin nhan",
+        "gui that bai", "gui khong thanh cong", "khong gui duoc", "khong gui duoc email", "khong gui duoc thu",
+        "sent", "message sent", "email sent", "mail sent", "e mail sent", "sent message", "sent successfully",
+        "email sent successfully", "message sent successfully", "mail sent successfully",
+        "your message has been sent", "your message was sent", "your email has been sent", "your email was sent",
+        "sending", "sending email", "sending message", "sending mail",
+        "send failed", "failed to send", "message not sent", "email not sent", "could not send", "couldn t send", "unable to send",
+        "undo send", "message queued", "email queued"
+    )
+
+    private fun norm(s: String) =
+        Fmt.fold(s).replace(Regex("[^a-z0-9]+"), " ").trim()
+
+    /**
+     * Thông báo của ứng dụng email nhưng không phải thư mới (đã gửi / đang gửi / gửi lỗi, trạng thái đồng bộ...): bỏ qua.
+     * Chỉ so khớp CẢ CÂU nên thư thật có tiêu đề như "Đã gửi hợp đồng" vẫn được giữ.
+     */
+    fun isMailNoise(pkg: String, category: String?, title: String, text: String): Boolean {
+        if (!(category == Notification.CATEGORY_EMAIL || isEmailPkg(pkg))) return false
+        if (category in mailNoiseCategories) return true
+        return norm(title) in sendPhrases || norm(text) in sendPhrases
+    }
 
     /** Tên gói của ứng dụng điện thoại / tin nhắn mỗi hãng một khác: nhận theo từ khoá trong tên gói. */
     private val phoneWords = listOf("dialer", "incallui", "telecom", "telephony", "com.android.phone", ".mms", "messaging",
@@ -57,7 +95,7 @@ object AppFilter {
 
     private fun isCallCategory(c: String?) = c == "call" || c == "missed_call" || c == "missed call"
 
-    private fun byPackage(pkg: String) = pkg in exact || prefixes.any { pkg.startsWith(it) } || phoneWords.any { pkg.contains(it) }
+    private fun byPackage(pkg: String) = pkg in exact || pkg in emailPkgs || prefixes.any { pkg.startsWith(it) } || phoneWords.any { pkg.contains(it) }
 
     fun allows(pkg: String, category: String? = null): Boolean {
         if (category == Notification.CATEGORY_EMAIL) return true

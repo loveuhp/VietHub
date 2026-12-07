@@ -1,3 +1,6 @@
+## Mới trong 1.25
+- Ứng dụng email (Gmail, Outlook, Edison Mail...) chỉ báo thư mới: bỏ các thông báo “Đã gửi”, “Đã gửi thành công”, “Đang gửi”, gửi lỗi và thông báo trạng thái. Chỉ loại khi cả câu trùng nên thư thật có tiêu đề tương tự vẫn được giữ.
+
 ## Mới trong 1.24
 - Thêm ứng dụng email Edison Mail (com.easilydo.mail) vào danh sách ứng dụng được gom.
 - Nút “Xoá tất cả” có rung phản hồi: rung nhẹ khi bấm lần 1 (chờ xác nhận), rung đôi khi xoá thật.

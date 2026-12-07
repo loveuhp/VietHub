@@ -220,6 +220,8 @@ class HubListener : NotificationListenerService() {
                 ex.getCharSequence(Notification.EXTRA_SUB_TEXT), ex.getCharSequence(Notification.EXTRA_SUMMARY_TEXT),
                 ex.getCharSequence(Notification.EXTRA_INFO_TEXT), n.tickerText
             ).firstOrNull { !it.isNullOrBlank() }?.toString().orEmpty()
+            // ứng dụng email: chỉ nhận thư mới, bỏ "đã gửi / đang gửi..."
+            if (AppFilter.isMailNoise(sbn.packageName, n.category, title, text)) return
             // thông báo đang chạy (nhạc, tiến trình) bị bỏ, trừ cuộc gọi đang đổ chuông
             val callN = Calls.isCall(n.category, title, text)
             if (sbn.isOngoing && !(callN && Calls.ringing(title, text))) return
