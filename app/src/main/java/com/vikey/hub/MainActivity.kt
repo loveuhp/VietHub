@@ -361,6 +361,34 @@ class MainActivity : Activity() {
         return wrap
     }
 
+    /**
+     * Thẻ cuộc trò chuyện: đo phần đầu, ô nhập và nút trước, khung chat chiếm phần chỗ còn lại.
+     * Nhờ vậy khi bàn phím mở, khung chat thu nhỏ chứ ô nhập và các nút không bị đẩy ra khỏi màn hình.
+     */
+    private inner class Card : LinearLayout(this@MainActivity) {
+        var chat: View? = null
+        override fun onMeasure(wSpec: Int, hSpec: Int) {
+            val dispH = resources.displayMetrics.heightPixels
+            val avail = if (View.MeasureSpec.getMode(hSpec) == View.MeasureSpec.UNSPECIFIED) dispH
+                else minOf(View.MeasureSpec.getSize(hSpec), dispH)
+            val cw = getChildMeasureSpec(wSpec, paddingLeft + paddingRight, ViewGroup.LayoutParams.MATCH_PARENT)
+            var used = paddingTop + paddingBottom
+            for (i in 0 until childCount) {
+                val c = getChildAt(i)
+                if (c === chat) continue
+                c.measure(cw, View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+                used += c.measuredHeight
+            }
+            var sh = 0
+            val s = chat
+            if (s != null) {
+                s.measure(cw, View.MeasureSpec.makeMeasureSpec(maxOf(avail - used, px(80)), View.MeasureSpec.AT_MOST))
+                sh = s.measuredHeight
+            }
+            setMeasuredDimension(View.MeasureSpec.getSize(wSpec), used + sh)
+        }
+    }
+
     /** Xem ảnh toàn màn hình, chạm để đóng. */
     private fun showImage(name: String) {
         val bmp = Images.load(this, name, 1600) ?: return
@@ -378,7 +406,7 @@ class MainActivity : Activity() {
         NotifStore.markRead(this, c.items.filter { !it.read }.map { it.id })
         val dlg = Dialog(this)
         dlg.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        val card = LinearLayout(this).apply {
+        val card = Card().apply {
             orientation = LinearLayout.VERTICAL; background = ui.round(ui.cardBg, 20)
             setPadding(px(20), px(18), px(20), px(12))
         }
@@ -397,11 +425,8 @@ class MainActivity : Activity() {
             val body = if (incoming == 1 && !m.out && m.full.isNotBlank()) m.full else m.text.ifBlank { m.full }
             chat.addView(bubble(body, m.out, m.time, m.img), LinearLayout.LayoutParams(MATCH, WRAP))
         }
-        val maxH = (resources.displayMetrics.heightPixels * 0.5f).toInt()
-        val scroll = object : ScrollView(this) {
-            override fun onMeasure(w: Int, h: Int) =
-                super.onMeasure(w, View.MeasureSpec.makeMeasureSpec(maxH, View.MeasureSpec.AT_MOST))
-        }
+        val scroll = ScrollView(this)
+        card.chat = scroll   // khung chat co giãn theo chỗ còn trống (bàn phím mở thì thu nhỏ), ô nhập và nút luôn hiện
         scroll.addView(chat)
         card.addView(scroll, LinearLayout.LayoutParams(MATCH, WRAP))
         scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }

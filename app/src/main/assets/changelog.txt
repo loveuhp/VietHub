@@ -1,3 +1,6 @@
+## Mới trong 1.10
+- Sửa khung trả lời: khi bàn phím mở, khung chat tự thu nhỏ để ô nhập tin và các nút (Gửi, Mở ứng dụng, Ghim, Xoá) luôn hiện, không bị bàn phím che.
+
 ## Mới trong 1.9
 - Zalo / Messenger / Telegram: thông báo dạng cuộc trò chuyện được tách thành từng tin theo giờ gửi thật (kể cả tin bạn đã trả lời), cuộc trò chuyện trong VietHub khớp thứ tự trong ứng dụng; ảnh gắn theo từng tin được lưu vào đúng tin.
 - Facebook: thông báo không có nội dung chính sẽ lấy dòng phụ, dòng tóm tắt hoặc ticker để hiện nội dung.

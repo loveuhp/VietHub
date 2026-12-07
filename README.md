@@ -1,4 +1,4 @@
-# VietHub by HuyArs 1.9 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
+# VietHub by HuyArs 1.10 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
 
 Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đẩy lên GitHub để Actions tự build APK.
 
@@ -18,6 +18,9 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 
 Lần đầu: mở VietHub -> chạm khung cam -> bật "VietHub" trong "Truy cập thông báo". Nếu Android 13+ chặn
 (cài ngoài CH Play): Cài đặt > Ứng dụng > VietHub > ⋮ > Cho phép cài đặt bị hạn chế.
+
+## Mới trong 1.10
+- Sửa khung trả lời: khi bàn phím mở, khung chat tự thu nhỏ để ô nhập tin và các nút (Gửi, Mở ứng dụng, Ghim, Xoá) luôn hiện, không bị bàn phím che.
 
 ## Mới trong 1.9
 - Zalo / Messenger / Telegram: thông báo dạng cuộc trò chuyện được tách thành từng tin theo giờ gửi thật (kể cả tin bạn đã trả lời), cuộc trò chuyện trong VietHub khớp thứ tự trong ứng dụng; ảnh gắn theo từng tin được lưu vào đúng tin.
