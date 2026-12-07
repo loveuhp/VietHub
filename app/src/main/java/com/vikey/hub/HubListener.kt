@@ -201,12 +201,12 @@ class HubListener : NotificationListenerService() {
         try {
             if (sbn.packageName == packageName) return
             if (Diag.wanted(sbn.packageName) && prefs().getBoolean("diag", false))
-                Diag.record(this, sbn, AppFilter.allows(this, sbn.packageName))
+                Diag.record(this, sbn, AppFilter.allows(this, sbn.packageName, sbn.notification?.category))
             val n = sbn.notification ?: return
             // bỏ thông báo đang chạy (nhạc, cuộc gọi, tiến trình) và thông báo tóm tắt nhóm
             if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
             if (n.category in skipCategories) return
-            if (!AppFilter.gathers(this, sbn.packageName)) return
+            if (!AppFilter.gathers(this, sbn.packageName, n.category)) return
 
             val ex: Bundle = n.extras ?: return
             var title = ex.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()

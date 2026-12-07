@@ -1,65 +1,59 @@
 package com.vikey.hub
 
+import android.app.Notification
 import android.content.Context
 
 /**
  * Quyết định ứng dụng nào được gom thông báo.
- *  - Chế độ "tất cả" (mặc định): gom mọi ứng dụng, trừ danh sách "blocked".
- *  - Chế độ "chỉ ứng dụng đã chọn": chỉ gom ứng dụng nằm trong danh sách "allowed".
- * Hai danh sách được giữ riêng nên đổi qua lại giữa hai chế độ không làm mất lựa chọn.
+ * Tạm thời KHÔNG cho chọn từng ứng dụng: chỉ gom một nhóm cố định các ứng dụng cơ bản:
+ *  - Điện thoại: Cuộc gọi, Tin nhắn (SMS);
+ *  - Mạng xã hội: Facebook, TikTok;
+ *  - OTT: Zalo, Messenger, Telegram;
+ *  - Email: Gmail, Outlook, Yahoo Mail, Samsung Email... (và mọi thông báo thuộc loại "email").
  */
 object AppFilter {
-    private fun p(ctx: Context) = ctx.getSharedPreferences("hub", Context.MODE_PRIVATE)
+    /** Tên nhóm để hiện trong Cài đặt. */
+    val GROUPS = listOf(
+        "Điện thoại" to "Cuộc gọi, Tin nhắn",
+        "Mạng xã hội" to "Facebook, TikTok",
+        "OTT" to "Zalo, Messenger, Telegram",
+        "Email" to "Gmail, Outlook, Yahoo Mail và các ứng dụng email khác"
+    )
 
-    fun onlySelected(ctx: Context) = p(ctx).getBoolean("onlySelected", false)
+    private val exact = setOf(
+        // Cuộc gọi
+        "com.google.android.dialer", "com.android.dialer", "com.samsung.android.dialer",
+        "com.samsung.android.incallui", "com.android.incallui", "com.android.server.telecom",
+        "com.android.phone", "com.android.contacts", "com.samsung.android.app.telephonyui",
+        "com.oneplus.dialer", "com.coloros.dialer", "com.oplus.dialer", "com.vivo.dialer",
+        // Tin nhắn SMS
+        "com.google.android.apps.messaging", "com.android.mms", "com.android.messaging",
+        "com.samsung.android.messaging", "com.oneplus.mms", "com.coloros.mms", "com.oplus.mms",
+        // Facebook, Messenger
+        "com.facebook.katana", "com.facebook.lite", "com.facebook.orca", "com.facebook.mlite",
+        // TikTok
+        "com.zhiliaoapp.musically", "com.zhiliaoapp.musically.go", "com.ss.android.ugc.trill",
+        // Zalo
+        "com.zing.zalo",
+        // Email
+        "com.google.android.gm", "com.google.android.gm.lite", "com.microsoft.office.outlook",
+        "com.yahoo.mobile.client.android.mail", "com.samsung.android.email.provider", "com.android.email",
+        "com.fsck.k9", "com.fsck.k9.material", "net.thunderbird.android", "ch.protonmail.android",
+        "com.readdle.spark", "com.my.mail", "me.bluemail.mail", "com.tencent.androidqqmail"
+    )
 
-    private fun isFresh(ctx: Context): Boolean = try {
-        val i = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
-        i.firstInstallTime == i.lastUpdateTime
-    } catch (e: Exception) { false }
+    private val prefixes = listOf("org.telegram", "com.zing.zalo", "com.android.email", "com.samsung.android.email")
 
-    /**
-     * Cài mới và chưa chọn ứng dụng nào: bắt buộc chọn ứng dụng nhận thông báo trước (chưa chọn thì chưa gom gì).
-     * Người đã dùng các bản trước (đã có lựa chọn, hoặc đã cài từ trước) được coi là đã thiết lập xong.
-     */
-    fun needsSetup(ctx: Context): Boolean {
-        val p = p(ctx)
-        if (p.getBoolean("setupDone", false)) return false
-        if (isFresh(ctx)) return true
-        p.edit().putBoolean("setupDone", true).apply()
-        return false
+    fun allows(pkg: String, category: String? = null): Boolean {
+        if (category == Notification.CATEGORY_EMAIL) return true
+        return pkg in exact || prefixes.any { pkg.startsWith(it) }
     }
 
-    /** Dùng khi gom thông báo: chưa thiết lập xong (cài mới) thì chưa gom gì. */
-    fun gathers(ctx: Context, pkg: String) = !needsSetup(ctx) && allows(ctx, pkg)
+    fun allows(ctx: Context, pkg: String, category: String? = null) = allows(pkg, category)
 
-    fun allows(ctx: Context, pkg: String): Boolean {
-        val p = p(ctx)
-        return if (p.getBoolean("onlySelected", false)) p.getStringSet("allowed", null)?.contains(pkg) == true
-        else p.getStringSet("blocked", null)?.contains(pkg) != true
-    }
+    /** Dùng khi gom thông báo. */
+    fun gathers(ctx: Context, pkg: String, category: String? = null) = allows(pkg, category)
 
-    fun setAllowed(ctx: Context, pkg: String, on: Boolean) = setMany(ctx, listOf(pkg), on)
-
-    fun setMany(ctx: Context, pkgs: Collection<String>, on: Boolean) {
-        val p = p(ctx)
-        val key = if (onlySelected(ctx)) "allowed" else "blocked"
-        val s = HashSet(p.getStringSet(key, emptySet()) ?: emptySet())
-        // "allowed": bật = thêm vào danh sách. "blocked": bật = gỡ khỏi danh sách.
-        val add = if (key == "allowed") on else !on
-        if (add) s.addAll(pkgs) else s.removeAll(pkgs.toSet())
-        p.edit().putStringSet(key, s).apply()
-    }
-
-    /** Đổi chế độ. Lần đầu sang "chỉ ứng dụng đã chọn": lấy sẵn các ứng dụng đang được gom làm lựa chọn ban đầu. */
-    fun setMode(ctx: Context, only: Boolean) {
-        val p = p(ctx)
-        if (only && (p.getStringSet("allowed", null)?.isEmpty() != false)) {
-            val blocked = p.getStringSet("blocked", null) ?: emptySet()
-            val seed = HashSet<String>()
-            for (n in NotifStore.snapshot(ctx)) if (n.pkg !in blocked) seed.add(n.pkg)
-            p.edit().putStringSet("allowed", seed).apply()
-        }
-        p.edit().putBoolean("onlySelected", only).apply()
-    }
+    /** Dùng khi hiện danh sách / đếm chưa đọc (thông báo cũ của ứng dụng đã bỏ không còn hiện). */
+    fun shows(pkg: String) = allows(pkg, null) || pkg == "com.vikey.hub"
 }

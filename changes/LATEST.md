@@ -1,3 +1,4 @@
-## Mới trong 1.12
-- Nhận diện cuộc gọi: thông báo cuộc gọi nhỡ / cuộc gọi đến của điện thoại, Zalo, Messenger, Telegram... hiện với biểu tượng 📞 (đỏ nếu nhỡ) ở danh sách và giữa khung chat. Cuộc gọi đang đổ chuông trước đây bị bỏ qua nay cũng được ghi lại.
-- Nút “📞 Gọi lại” trong cuộc trò chuyện có cuộc gọi: bấm nút “Gọi lại” của ứng dụng gốc nếu có, không thì quay số theo số trong thông báo, không có số thì mở đúng cuộc trò chuyện.
+## Mới trong 1.13
+- Tạm thời bỏ tính năng bật thông báo cho tất cả ứng dụng: bỏ màn “Chọn ứng dụng gom thông báo”, bỏ bước chọn ứng dụng khi cài lần đầu và mục “Ngừng gom”.
+- Chỉ gom thông báo của các ứng dụng cơ bản: Cuộc gọi, Tin nhắn; Facebook, TikTok; Zalo, Messenger, Telegram; các ứng dụng Email (Gmail, Outlook, Yahoo Mail... và mọi thông báo loại email). Danh sách này hiện ở Cài đặt > Ứng dụng được gom.
+- Thông báo đã lưu của các ứng dụng khác không còn hiện trong danh sách và số tin chưa đọc (không bị xoá, vẫn có trong sao lưu).

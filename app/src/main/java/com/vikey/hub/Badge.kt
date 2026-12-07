@@ -24,7 +24,7 @@ object Badge {
             val app = ctx.applicationContext
             val prefs = app.getSharedPreferences("hub", Context.MODE_PRIVATE)
             val nm = app.getSystemService(NotificationManager::class.java) ?: return
-            val n = NotifStore.snapshot(app).count { !it.read && !it.out }
+            val n = NotifStore.snapshot(app).count { !it.read && !it.out && AppFilter.shows(it.pkg) }
             if (!prefs.getBoolean("badge", true) || n == 0) { nm.cancel(ID); legacy(app, 0); return }
             legacy(app, n)
             if (Build.VERSION.SDK_INT >= 33 &&

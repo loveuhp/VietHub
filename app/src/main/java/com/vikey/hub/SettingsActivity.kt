@@ -135,15 +135,8 @@ class SettingsActivity : Activity() {
         })
 
         content.addView(header("Ứng dụng được gom"))
-        val only = AppFilter.onlySelected(this)
-        val blockedN = (prefs.getStringSet("blocked", emptySet()) ?: emptySet()).size
-        val allowedN = (prefs.getStringSet("allowed", emptySet()) ?: emptySet()).size
-        addCard(row("Chọn ứng dụng gom thông báo",
-            if (only) "Chỉ gom $allowedN ứng dụng đã chọn"
-            else if (blockedN == 0) "Gom tất cả ứng dụng" else "Gom tất cả, trừ $blockedN ứng dụng",
-            tv("›", 22f, ui.gray, false)) {
-            startActivity(Intent(this, AppsActivity::class.java))
-        }, row("Vì sao có thông báo “nội dung nhạy cảm bị ẩn”?", "Android 15+ ẩn mã OTP khỏi ứng dụng đọc thông báo",
+        addCard(*AppFilter.GROUPS.map { (g, apps) -> row(g, apps, null) }.toTypedArray(),
+            row("Vì sao có thông báo “nội dung nhạy cảm bị ẩn”?", "Android 15+ ẩn mã OTP khỏi ứng dụng đọc thông báo",
             tv("›", 22f, ui.gray, false)) { Help.showSensitive(this, ui.dark) })
 
         content.addView(header("Giao diện"))

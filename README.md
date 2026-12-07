@@ -1,9 +1,9 @@
-# VietHub by HuyArs 1.12 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
+# VietHub by HuyArs 1.13 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
 
 Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đẩy lên GitHub để Actions tự build APK.
 
 - Gom mọi thông báo (Zalo, Messenger, Telegram, SMS, email...) vào một danh sách duy nhất, lưu trên máy, không gửi đi đâu.
-- Chọn ứng dụng nào được gom: gom tất cả (trừ ứng dụng tắt) hoặc chỉ các ứng dụng đã chọn, liệt kê mọi ứng dụng đã cài, có ô tìm kiếm.
+- Chỉ gom các ứng dụng cơ bản: Cuộc gọi, Tin nhắn, Facebook, TikTok, Zalo, Messenger, Telegram và các ứng dụng email (tạm thời chưa cho bật thêm ứng dụng khác).
 - Cập nhật OTA ngay trong app (Cài đặt > Cập nhật), lấy bản mới từ GitHub Releases của loveuhp/VietHub.
 - Gom theo ứng dụng: tên ứng dụng nổi bật, thông báo bên dưới, mới nhất ở trên cùng; đọc toàn bộ nội dung và trả lời nhanh.
 - Gom theo đối tượng: mỗi người / nhóm một dòng, mở ra xem cả cuộc trò chuyện kèm tin bạn đã trả lời.
@@ -12,12 +12,17 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 - Ghim ứng dụng để nhóm luôn nằm trên cùng.
 - Lọc theo ứng dụng, Chưa đọc, Ghim. Tìm kiếm không phân biệt dấu tiếng Việt.
 - Trả lời nhanh ngay trong VietHub cho các ứng dụng có nút "Trả lời" trên thông báo (dùng RemoteInput).
-- Chạm để đọc, giữ để ghim / xoá / ngừng gom một ứng dụng. Gạt thông báo gốc = đánh dấu đã đọc (tắt được).
+- Chạm để đọc, giữ để ghim / xoá một ứng dụng. Gạt thông báo gốc = đánh dấu đã đọc (tắt được).
 - Giao diện kiểu iOS, sáng / tối / tự động. Sao lưu và khôi phục bằng file zip.
 - Chỉ Android: iOS không cho ứng dụng đọc thông báo của ứng dụng khác.
 
 Lần đầu: mở VietHub -> chạm khung cam -> bật "VietHub" trong "Truy cập thông báo". Nếu Android 13+ chặn
 (cài ngoài CH Play): Cài đặt > Ứng dụng > VietHub > ⋮ > Cho phép cài đặt bị hạn chế.
+
+## Mới trong 1.13
+- Tạm thời bỏ tính năng bật thông báo cho tất cả ứng dụng: bỏ màn “Chọn ứng dụng gom thông báo”, bỏ bước chọn ứng dụng khi cài lần đầu và mục “Ngừng gom”.
+- Chỉ gom thông báo của các ứng dụng cơ bản: Cuộc gọi, Tin nhắn; Facebook, TikTok; Zalo, Messenger, Telegram; các ứng dụng Email (Gmail, Outlook, Yahoo Mail... và mọi thông báo loại email). Danh sách này hiện ở Cài đặt > Ứng dụng được gom.
+- Thông báo đã lưu của các ứng dụng khác không còn hiện trong danh sách và số tin chưa đọc (không bị xoá, vẫn có trong sao lưu).
 
 ## Mới trong 1.12
 - Nhận diện cuộc gọi: thông báo cuộc gọi nhỡ / cuộc gọi đến của điện thoại, Zalo, Messenger, Telegram... hiện với biểu tượng 📞 (đỏ nếu nhỡ) ở danh sách và giữa khung chat. Cuộc gọi đang đổ chuông trước đây bị bỏ qua nay cũng được ghi lại.
