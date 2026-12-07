@@ -1,10 +1,11 @@
-# VietHub by HuyArs 1.3 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
+# VietHub by HuyArs 1.4 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
 
 Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đẩy lên GitHub để Actions tự build APK.
 
 - Gom mọi thông báo (Zalo, Messenger, Telegram, SMS, email...) vào một danh sách duy nhất, lưu trên máy, không gửi đi đâu.
 - Chọn ứng dụng nào được gom: gom tất cả (trừ ứng dụng tắt) hoặc chỉ các ứng dụng đã chọn, liệt kê mọi ứng dụng đã cài, có ô tìm kiếm.
 - Cập nhật OTA ngay trong app (Cài đặt > Cập nhật), lấy bản mới từ GitHub Releases của loveuhp/VietHub.
+- Gom theo ứng dụng: tên ứng dụng nổi bật, thông báo bên dưới, mới nhất ở trên cùng; đọc toàn bộ nội dung và trả lời nhanh.
 - Lọc theo ứng dụng, Chưa đọc, Ghim. Tìm kiếm không phân biệt dấu tiếng Việt.
 - Trả lời nhanh ngay trong VietHub cho các ứng dụng có nút "Trả lời" trên thông báo (dùng RemoteInput).
 - Chạm để đọc, giữ để ghim / xoá / ngừng gom một ứng dụng. Gạt thông báo gốc = đánh dấu đã đọc (tắt được).
@@ -13,6 +14,11 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 
 Lần đầu: mở VietHub -> chạm khung cam -> bật "VietHub" trong "Truy cập thông báo". Nếu Android 13+ chặn
 (cài ngoài CH Play): Cài đặt > Ứng dụng > VietHub > ⋮ > Cho phép cài đặt bị hạn chế.
+
+## Mới trong 1.4
+- Gom thông báo theo ứng dụng: mỗi ứng dụng một nhóm với tên ứng dụng nổi bật (biểu tượng, số thông báo, huy hiệu chưa đọc), thông báo nằm bên dưới, mới nhất ở trên cùng. Chạm tên ứng dụng để thu gọn / mở rộng, mỗi nhóm hiện sẵn 3 thông báo mới nhất kèm nút “Xem thêm”, giữ lâu tên ứng dụng để đọc hết / xoá cả nhóm / ngừng gom. Tắt được ở Cài đặt > Gom theo ứng dụng.
+- Đọc toàn bộ nội dung thông báo: lấy cả cuộc trò chuyện (Zalo, Messenger, Telegram...), danh sách dòng (email) và văn bản dài; màn chi tiết cuộn được, chọn và sao chép được.
+- Trả lời: dòng nào trả lời nhanh được có dấu ↩; màn chi tiết luôn nói rõ khi không trả lời nhanh được và vì sao.
 
 ## Mới trong 1.3
 - Đổi logo ứng dụng sang phong cách hiện đại: nền chuyển màu chàm - xanh dương - xanh ngọc, chồng thẻ thông báo trắng kèm chấm đỏ; có bản biểu tượng đơn sắc (themed icon) cho Android 13+.

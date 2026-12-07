@@ -3,6 +3,7 @@ package com.vikey.hub
 import android.app.Notification
 import android.content.ComponentName
 import android.content.Context
+import android.os.Build
 import android.os.Bundle
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
@@ -37,6 +38,35 @@ class HubListener : NotificationListenerService() {
         } catch (e: Exception) { pkg.substringAfterLast('.') }
     }
 
+    /**
+     * Nội dung đầy đủ của thông báo: cuộc trò chuyện (MessagingStyle: Zalo, Messenger, Telegram...),
+     * danh sách dòng (InboxStyle: email) hoặc văn bản dài. Trả về rỗng nếu không có gì hơn phần xem trước.
+     */
+    @Suppress("DEPRECATION")
+    private fun fullText(ex: Bundle, preview: String): String {
+        val lines = ArrayList<String>()
+        try {
+            val arr = ex.getParcelableArray(Notification.EXTRA_MESSAGES)
+            if (arr != null) {
+                for (m in Notification.MessagingStyle.Message.getMessagesFromBundleArray(arr).takeLast(30)) {
+                    val who = (if (Build.VERSION.SDK_INT >= 28) m.senderPerson?.name else m.sender)?.toString().orEmpty()
+                    val t = m.text?.toString().orEmpty()
+                    if (t.isBlank()) continue
+                    lines.add(if (who.isBlank()) t else "$who: $t")
+                }
+            }
+        } catch (e: Exception) { }
+        if (lines.isEmpty()) try {
+            ex.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.forEach { l ->
+                if (!l.isNullOrBlank()) lines.add(l.toString())
+            }
+        } catch (e: Exception) { }
+        val joined = lines.joinToString("\n").trim()
+        if (joined.isNotEmpty() && joined != preview.trim()) return joined
+        val big = ex.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString().orEmpty().trim()
+        return if (big.isNotEmpty() && big != preview.trim()) big else ""
+    }
+
     private fun handle(sbn: StatusBarNotification) {
         try {
             if (sbn.packageName == packageName) return
@@ -51,10 +81,11 @@ class HubListener : NotificationListenerService() {
             val text = (ex.getCharSequence(Notification.EXTRA_BIG_TEXT)
                 ?: ex.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
             if (title.isBlank()) title = ex.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString().orEmpty()
-            if (title.isBlank() && text.isBlank()) return
+            val full = fullText(ex, text)
+            if (title.isBlank() && text.isBlank() && full.isBlank()) return
 
             ReplyHub.put(sbn.key, ReplyHub.Ref(n.contentIntent, ReplyHub.findReply(n)))
-            NotifStore.add(this, sbn.key, sbn.packageName, appName(sbn.packageName), title.trim(), text.trim(), sbn.postTime)
+            NotifStore.add(this, sbn.key, sbn.packageName, appName(sbn.packageName), title.trim(), text.trim(), sbn.postTime, full)
         } catch (e: Exception) { }
     }
 }

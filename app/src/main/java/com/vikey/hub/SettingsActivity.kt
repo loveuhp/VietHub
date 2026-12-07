@@ -140,7 +140,10 @@ class SettingsActivity : Activity() {
         )
 
         content.addView(header("Tuỳ chọn"))
-        addCard(sw("Gạt thông báo gốc = đã đọc", "Khi bạn gạt thông báo khỏi thanh trạng thái, bản trong VietHub cũng thành đã đọc.", "swipeRead", true))
+        addCard(
+            sw("Gom theo ứng dụng", "Mỗi ứng dụng một nhóm: tên ứng dụng nổi bật, thông báo mới nhất ở trên cùng.", "groupByApp", true),
+            sw("Gạt thông báo gốc = đã đọc", "Khi bạn gạt thông báo khỏi thanh trạng thái, bản trong VietHub cũng thành đã đọc.", "swipeRead", true)
+        )
 
         content.addView(header("Dữ liệu"))
         addCard(
