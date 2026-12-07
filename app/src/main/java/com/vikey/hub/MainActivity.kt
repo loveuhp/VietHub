@@ -420,13 +420,17 @@ class MainActivity : Activity() {
         if (c.title.isNotBlank()) card.addView(tv(c.title, 18f, ui.tx, true).apply { setPadding(0, px(12), 0, px(4)) })
 
         val chat = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val msgs = c.items.sortedBy { it.time }
-        val incoming = msgs.count { !it.out }
-        for (m in msgs) {
-            // chỉ có một tin đến: hiện bản đầy đủ (cả lịch sử / văn bản dài) nếu có
-            val body = if (incoming == 1 && !m.out && m.full.isNotBlank()) m.full else m.text.ifBlank { m.full }
-            chat.addView(bubble(body, m.out, m.time, m.img, m.call), LinearLayout.LayoutParams(MATCH, WRAP))
+        fun fill(items: List<NotifStore.Item>) {
+            chat.removeAllViews()
+            val msgs = items.sortedBy { it.time }
+            val incoming = msgs.count { !it.out }
+            for (m in msgs) {
+                // chỉ có một tin đến: hiện bản đầy đủ (cả lịch sử / văn bản dài) nếu có
+                val body = if (incoming == 1 && !m.out && m.full.isNotBlank()) m.full else m.text.ifBlank { m.full }
+                chat.addView(bubble(body, m.out, m.time, m.img, m.call), LinearLayout.LayoutParams(MATCH, WRAP))
+            }
         }
+        fill(c.items)
         val scroll = ScrollView(this)
         card.chat = scroll   // khung chat co giãn theo chỗ còn trống (bàn phím mở thì thu nhỏ), ô nhập và nút luôn hiện
         scroll.addView(chat)
@@ -440,8 +444,8 @@ class MainActivity : Activity() {
             })
         }
 
-        val key = c.replyKey
-        val quick = ReplyHub.canReplyNow(key, c.conv, c.pkg)
+        var key = c.replyKey
+        var quick = ReplyHub.canReplyNow(key, c.conv, c.pkg)
 
         /** Ứng dụng không cho trả lời từ thông báo: chép tin vào bộ nhớ tạm rồi mở đúng cuộc trò chuyện để dán. */
         val auto = ReplyAssist.enabled(this) && prefs.getBoolean("autoSend", true)
@@ -470,7 +474,7 @@ class MainActivity : Activity() {
         send.setOnClickListener {
             val t = et.text.toString().trim()
             if (t.isEmpty()) return@setOnClickListener
-            if (!quick) { viaClipboard(t); return@setOnClickListener }
+            // luôn thử trả lời trực tiếp trước (thông báo mới có thể vừa xuất hiện); không được thì chép & mở
             if (ReplyHub.reply(this, key, c.conv, c.pkg, t)) {
                 val now = System.currentTimeMillis()
                 NotifStore.addOutgoing(this, key, c.pkg, c.app, c.title, t, now)
@@ -493,16 +497,23 @@ class MainActivity : Activity() {
         row.addView(pic)
         row.addView(send)
         card.addView(row)
-        if (!quick) {
-            card.addView(tv(if (auto) "Ứng dụng này không có nút trả lời trên thông báo. VietHub sẽ mở đúng cuộc trò chuyện, điền tin của bạn và bấm gửi giúp (qua Trợ năng). Nếu không gửi được, tin vẫn được chép sẵn để bạn dán."
+        val note = run {
+            val v = tv(if (auto) "Ứng dụng này không có nút trả lời trên thông báo. VietHub sẽ mở đúng cuộc trò chuyện, điền tin của bạn và bấm gửi giúp (qua Trợ năng). Nếu không gửi được, tin vẫn được chép sẵn để bạn dán."
                 else "Ứng dụng này không cho trả lời trực tiếp từ thông báo. VietHub sẽ chép tin của bạn và mở đúng cuộc trò chuyện để bạn dán và gửi. Bật “Trả lời tự động” trong Cài đặt để VietHub gửi giúp.",
-                12f, ui.gray, false).apply { setPadding(0, 0, 0, px(4)) })
+                12f, ui.gray, false).apply { setPadding(0, 0, 0, px(4)) }
+            card.addView(v); v
         }
+        fun applyQuick() {
+            send.text = if (quick) "Gửi" else if (auto) "Gửi tự động" else "Chép & mở"
+            et.hint = if (quick) "Trả lời…" else "Soạn tin trả lời…"
+            note.visibility = if (quick) View.GONE else View.VISIBLE
+        }
+        applyQuick()
 
         fun btn(t: String, col: Int, f: () -> Unit) = tv(t, 15f, col, true).apply {
             gravity = Gravity.CENTER; setPadding(0, px(12), 0, px(6)); setOnClickListener { f() }
         }
-        val ids = c.items.map { it.id }
+        var ids = c.items.map { it.id }
         val bar = LinearLayout(this)
         bar.addView(btn("Mở ứng dụng", ui.blue) {
             dlg.dismiss(); openConv(c)
@@ -550,6 +561,34 @@ class MainActivity : Activity() {
             }
         }
         dlg.show()
+
+        // Cập nhật theo thời gian thực: tin mới / ảnh mới / khả năng trả lời đổi thì khung hội thoại tự vẽ lại
+        var lastSig = ""
+        var shownCount = c.items.size
+        val live: () -> Unit = {
+            val fresh = NotifStore.snapshot(this).filter { it.conv == c.conv }
+            if (fresh.isEmpty()) dlg.dismiss() else {
+                val unread = fresh.filter { !it.read }.map { it.id }
+                if (unread.isNotEmpty()) NotifStore.markRead(this, unread)
+                val sig = fresh.sortedBy { it.time }.joinToString(",") { "${it.id}|${it.img}|${it.text.length}" }
+                if (sig != lastSig) {
+                    val first = lastSig.isEmpty()
+                    lastSig = sig
+                    ids = fresh.map { it.id }
+                    key = (fresh.filter { !it.out }.maxByOrNull { it.time } ?: fresh.maxByOrNull { it.time })!!.key
+                    quick = ReplyHub.canReplyNow(key, c.conv, c.pkg)
+                    applyQuick()
+                    if (!first) {
+                        fill(fresh)
+                        if (fresh.size > shownCount) scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
+                    }
+                    shownCount = fresh.size
+                }
+            }
+        }
+        NotifStore.listen(live)
+        dlg.setOnDismissListener { NotifStore.unlisten(live) }
+        live()
     }
 
     private val reqPickImage = 21

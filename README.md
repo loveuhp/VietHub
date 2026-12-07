@@ -1,4 +1,4 @@
-# VietHub by HuyArs 1.19 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
+# VietHub by HuyArs 1.20 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
 
 Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đẩy lên GitHub để Actions tự build APK.
 
@@ -18,6 +18,10 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 
 Lần đầu: mở VietHub -> chạm khung cam -> bật "VietHub" trong "Truy cập thông báo". Nếu Android 13+ chặn
 (cài ngoài CH Play): Cài đặt > Ứng dụng > VietHub > ⋮ > Cho phép cài đặt bị hạn chế.
+
+## Mới trong 1.20
+- Khung hội thoại cập nhật theo thời gian thực: đang mở mà có tin mới (hoặc ảnh, tin bạn trả lời ở ứng dụng gốc) thì tự hiện thêm và cuộn xuống tin mới nhất, tự đánh dấu đã đọc.
+- Trả lời nhất quán hơn: bấm Gửi luôn thử trả lời trực tiếp trước (kể cả khi lúc mở chưa có nút trả lời nhưng thông báo mới vừa tới), chỉ khi không được mới chuyển sang Chép & mở. Nhãn nút và ghi chú tự đổi theo khả năng thực tế.
 
 ## Mới trong 1.19
 - Zalo: thông báo ảnh chỉ có chữ “[Hình ảnh]” (Zalo không kèm ảnh) nên VietHub hiện “🖼 Hình ảnh (mở Zalo để xem ảnh)”; dùng nút “Mở ứng dụng” để xem ảnh trong Zalo.
