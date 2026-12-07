@@ -184,7 +184,9 @@ class HubListener : NotificationListenerService() {
                 (if (Build.VERSION.SDK_INT >= 28) m.senderPerson?.name else m.sender)?.toString().orEmpty().trim()
             val anyNamed = ms.any { who(it).isNotBlank() }
             for (m in ms.takeLast(30)) {
-                val t = m.text?.toString().orEmpty().trim()
+                var t = m.text?.toString().orEmpty().trim()
+                // Zalo chỉ gửi chữ "[Hình ảnh]" trong thông báo, không kèm ảnh: ghi rõ để biết cần mở Zalo xem
+                if (t.equals("[Hình ảnh]", ignoreCase = true)) t = "🖼 Hình ảnh (mở Zalo để xem ảnh)"
                 val uri = m.dataUri
                 val hasImg = uri != null && m.dataMimeType.orEmpty().startsWith("image/")
                 if (t.isEmpty() && !hasImg) continue

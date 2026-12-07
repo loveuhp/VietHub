@@ -1,2 +1,2 @@
-## Mới trong 1.18
-- Chẩn đoán: ghi đầy đủ hơn các trường riêng của ứng dụng (ví dụ danh sách tin Zalo có thông tin ảnh) để tìm cách hiện ảnh Zalo và nội dung bình luận Facebook.
+## Mới trong 1.19
+- Zalo: thông báo ảnh chỉ có chữ “[Hình ảnh]” (Zalo không kèm ảnh) nên VietHub hiện “🖼 Hình ảnh (mở Zalo để xem ảnh)”; dùng nút “Mở ứng dụng” để xem ảnh trong Zalo.
