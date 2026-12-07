@@ -1,4 +1,4 @@
-# VietHub by HuyArs 1.23 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
+# VietHub by HuyArs 1.24 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
 
 Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đẩy lên GitHub để Actions tự build APK.
 
@@ -18,6 +18,10 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 
 Lần đầu: mở VietHub -> chạm khung cam -> bật "VietHub" trong "Truy cập thông báo". Nếu Android 13+ chặn
 (cài ngoài CH Play): Cài đặt > Ứng dụng > VietHub > ⋮ > Cho phép cài đặt bị hạn chế.
+
+## Mới trong 1.24
+- Thêm ứng dụng email Edison Mail (com.easilydo.mail) vào danh sách ứng dụng được gom.
+- Nút “Xoá tất cả” có rung phản hồi: rung nhẹ khi bấm lần 1 (chờ xác nhận), rung đôi khi xoá thật.
 
 ## Mới trong 1.23
 - Nút “Đọc hết” được làm lại: chỉ đánh dấu đúng các tin đang hiện (theo ứng dụng / bộ lọc / tìm kiếm), báo số tin đã đọc, mờ đi khi không còn tin chưa đọc.

@@ -294,6 +294,16 @@ class MainActivity : Activity() {
         btnDel.alpha = if (can) 1f else 0.45f
     }
 
+    /** Rung phản hồi ngắn (không cần cấp quyền; máy tắt rung thì bỏ qua). */
+    @Suppress("DEPRECATION")
+    private fun buzz(vararg pattern: Long) {
+        try {
+            val v = getSystemService(android.os.Vibrator::class.java) ?: return
+            if (!v.hasVibrator()) return
+            v.vibrate(android.os.VibrationEffect.createWaveform(pattern, -1))
+        } catch (e: Exception) { }
+    }
+
     private fun disarmNow() { btnDel.removeCallbacks(disarmTask); armed = false }
 
     /** Đánh dấu đã đọc đúng các tin chưa đọc trong phạm vi đang xem (cập nhật ngay cả khi đang tìm / lọc). */
@@ -310,11 +320,11 @@ class MainActivity : Activity() {
         val ids = scope().filter { !it.pinned }.map { it.id }
         if (ids.isEmpty()) { disarmNow(); toast("Không có thông báo nào để xoá"); styleButtons(); return }
         if (!armed) {
-            armed = true; styleButtons()
+            armed = true; styleButtons(); buzz(0, 25)   // rung nhẹ: đã "lên đạn"
             btnDel.removeCallbacks(disarmTask); btnDel.postDelayed(disarmTask, 3000)
             return
         }
-        disarmNow()
+        disarmNow(); buzz(0, 45, 70, 45)               // rung đôi: đã xoá
         NotifStore.deleteIds(this, ids)
         toast("Đã xoá ${ids.size} thông báo")
     }

@@ -9,7 +9,7 @@ import android.content.Context
  *  - Điện thoại: Cuộc gọi, Tin nhắn (SMS);
  *  - Mạng xã hội: Facebook, TikTok;
  *  - OTT: Zalo, Messenger, Telegram;
- *  - Email: Gmail, Outlook, Yahoo Mail, Samsung Email... (và mọi thông báo thuộc loại "email").
+ *  - Email: Gmail, Outlook, Yahoo Mail, Edison Mail, Samsung Email... (và mọi thông báo thuộc loại "email").
  */
 object AppFilter {
     /** Tên nhóm để hiện trong Cài đặt. */
@@ -17,7 +17,7 @@ object AppFilter {
         "Điện thoại" to "Cuộc gọi, Tin nhắn",
         "Mạng xã hội" to "Facebook, TikTok",
         "OTT" to "Zalo, Messenger, Telegram",
-        "Email" to "Gmail, Outlook, Yahoo Mail và các ứng dụng email khác"
+        "Email" to "Gmail, Outlook, Yahoo Mail, Edison Mail và các ứng dụng email khác"
     )
 
     private val exact = setOf(
@@ -39,7 +39,8 @@ object AppFilter {
         "com.google.android.gm", "com.google.android.gm.lite", "com.microsoft.office.outlook",
         "com.yahoo.mobile.client.android.mail", "com.samsung.android.email.provider", "com.android.email",
         "com.fsck.k9", "com.fsck.k9.material", "net.thunderbird.android", "ch.protonmail.android",
-        "com.readdle.spark", "com.my.mail", "me.bluemail.mail", "com.tencent.androidqqmail"
+        "com.readdle.spark", "com.my.mail", "me.bluemail.mail", "com.tencent.androidqqmail",
+        "com.easilydo.mail"   // Edison Mail
     )
 
     private val prefixes = listOf("org.telegram", "com.zing.zalo", "com.android.email", "com.samsung.android.email")
