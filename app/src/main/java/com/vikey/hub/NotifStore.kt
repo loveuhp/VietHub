@@ -22,7 +22,9 @@ object NotifStore {
         /** Tên file ảnh đính kèm (trong files/hub/img), rỗng nếu không có ảnh. */
         var img: String = "",
         /** Là thông báo cuộc gọi (nhỡ / đến). */
-        var call: Boolean = false
+        var call: Boolean = false,
+        /** Người gửi đã thu hồi tin này sau khi VietHub nhận được: vẫn giữ nội dung gốc để bạn đọc. */
+        var recalled: Boolean = false
     ) {
         /** Cuộc trò chuyện: cùng ứng dụng + cùng tên người gửi / nhóm. */
         val conv: String get() = convId(pkg, title, key)
@@ -53,7 +55,7 @@ object NotifStore {
                 o.getLong("id"), o.getString("key"), o.getString("pkg"), o.optString("app"),
                 o.optString("title"), o.optString("text"), o.getLong("time"),
                 o.optBoolean("read"), o.optBoolean("pinned"), o.optString("full"), o.optBoolean("out"),
-                o.optString("img"), o.optBoolean("call")
+                o.optString("img"), o.optBoolean("call"), o.optBoolean("recalled")
             ))
         }
         return out
@@ -64,7 +66,7 @@ object NotifStore {
         for (n in items) a.put(JSONObject()
             .put("id", n.id).put("key", n.key).put("pkg", n.pkg).put("app", n.app)
             .put("title", n.title).put("text", n.text).put("time", n.time)
-            .put("read", n.read).put("pinned", n.pinned).put("full", n.full).put("out", n.out).put("img", n.img).put("call", n.call))
+            .put("read", n.read).put("pinned", n.pinned).put("full", n.full).put("out", n.out).put("img", n.img).put("call", n.call).put("recalled", n.recalled))
         return a
     }
 
@@ -109,9 +111,43 @@ object NotifStore {
         while (items.size > MAX && i >= 0) { if (!items[i].pinned) items.removeAt(i); i-- }
     }
 
+    private val recallDone = HashSet<String>()
+
+    /**
+     * Có người thu hồi một tin: đánh dấu đúng tin đó là "đã thu hồi" (giữ nguyên nội dung gốc), hoặc xoá nếu bạn tắt giữ lại.
+     * Tin cần tìm: cùng giờ gửi (thông báo thay chữ của chính tin đó), không thì tin đến mới nhất ngay trước đó.
+     * Gọi lại với cùng thông báo (ứng dụng đăng lại) không đánh dấu thêm tin nào khác.
+     */
+    private fun applyRecall(ctx: Context, key: String, pkg: String, app: String, title: String, notice: String, time: Long): Boolean {
+        val cid = convId(pkg, title, key)
+        val tag = cid + "|" + time + "|" + notice
+        if (!recallDone.add(tag)) return false
+        if (recallDone.size > 500) { recallDone.clear(); recallDone.add(tag) }
+        val keep = ctx.getSharedPreferences("hub", Context.MODE_PRIVATE).getBoolean("recallKeep", true)
+        val cand = items.filter { it.conv == cid && !it.out && !it.call }
+        if (cand.any { it.recalled && Math.abs(it.time - time) < 2_000L }) return false   // đã xử lý từ trước
+        var target = cand.firstOrNull { !it.recalled && Math.abs(it.time - time) < 2_000L }
+        // không thấy tin cùng giờ: chỉ đoán "tin ngay trước" khi thông báo thu hồi vừa mới đến (không xử lý lại thông báo cũ)
+        if (target == null && System.currentTimeMillis() - time < 120_000L)
+            target = cand.filter { !it.recalled && it.time <= time + 2_000L }.maxByOrNull { it.time }
+        if (target != null) {
+            if (keep) target.recalled = true else items.remove(target)
+            return true
+        }
+        if (keep) {
+            items.add(0, Item(nextId++, key, pkg, app, title.trim(), notice.trim(), time, true, false, "", false, "", false, true))
+            return true
+        }
+        return false
+    }
+
     /** Thêm thông báo mới. Bỏ qua nếu y hệt thông báo gần nhất của cùng cuộc trò chuyện (app cập nhật lại). */
     @Synchronized fun add(ctx: Context, key: String, pkg: String, app: String, title: String, text: String, time: Long, full: String = "", img: String = "", call: Boolean = false) {
         load(ctx)
+        when (Recall.kind(text)) {
+            2 -> return
+            1 -> { if (applyRecall(ctx, key, pkg, app, title, text, time)) { trim(ctx); changed(ctx) }; return }
+        }
         val last = items.firstOrNull { it.key == key && !it.out }
         if (last != null && last.title == title && last.text == text) {
             // cùng nội dung nhưng app cập nhật phần đầy đủ (thêm tin trong cuộc trò chuyện): giữ bản mới nhất
@@ -180,6 +216,9 @@ object NotifStore {
         var ch = false
         msgs.forEachIndexed { i, m ->
             val t = m.text.trim()
+            val rk = Recall.kind(t)
+            if (rk == 2 || (rk == 1 && m.out)) return@forEachIndexed
+            if (rk == 1) { if (applyRecall(ctx, key, pkg, app, title, t, m.time)) ch = true; return@forEachIndexed }
             val tol = if (m.out) 180_000L else 2_000L
             if (items.any { it.conv == cid && it.out == m.out && it.text == t && Math.abs(it.time - m.time) < tol }) return@forEachIndexed
             val read = m.out || (!known && i != lastIn)

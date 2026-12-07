@@ -1,4 +1,4 @@
-# VietHub by HuyArs 1.27 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
+# VietHub by HuyArs 1.28 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
 
 Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đẩy lên GitHub để Actions tự build APK.
 
@@ -18,6 +18,9 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 
 Lần đầu: mở VietHub -> chạm khung cam -> bật "VietHub" trong "Truy cập thông báo". Nếu Android 13+ chặn
 (cài ngoài CH Play): Cài đặt > Ứng dụng > VietHub > ⋮ > Cho phép cài đặt bị hạn chế.
+
+## Mới trong 1.28
+- Giữ lại tin bị thu hồi: khi người gửi thu hồi một tin (Zalo, Messenger...), VietHub vẫn giữ nội dung đã nhận và ghi chú “🚫 Người gửi đã thu hồi tin này” dưới tin đó, thay vì để thông báo “đã thu hồi” thay chỗ. Tắt được ở Cài đặt > Tuỳ chọn > “Giữ tin bị thu hồi”.
 
 ## Mới trong 1.27
 - Nút nhanh dưới tin nhắn: VietHub tự nhận số điện thoại, đường link, email, mã OTP và địa chỉ trong tin đến. Chạm để gọi / mở link / soạn email / chép mã / mở bản đồ; giữ lâu để chép. Tắt được ở Cài đặt > Tuỳ chọn > “Nút nhanh dưới tin nhắn”.

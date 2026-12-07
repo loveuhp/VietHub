@@ -406,7 +406,7 @@ class MainActivity : Activity() {
     }
 
     /** Một bong bóng tin nhắn: tin đến nằm trái, tin do bạn gửi nằm phải (màu xanh). */
-    private fun bubble(text: String, out: Boolean, time: Long, img: String = "", call: Boolean = false): View {
+    private fun bubble(text: String, out: Boolean, time: Long, img: String = "", call: Boolean = false, recalled: Boolean = false): View {
         val wrap = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = if (out) Gravity.END else Gravity.START
@@ -436,6 +436,11 @@ class MainActivity : Activity() {
             wrap.gravity = Gravity.CENTER_HORIZONTAL
             t.text = "📞 $text"
             t.setTextColor(if (Calls.missed(text)) ui.red else ui.tx)
+        }
+        if (recalled && !out) {
+            t.alpha = 0.7f
+            wrap.addView(tv("🚫 Người gửi đã thu hồi tin này", 12f, ui.red, false).apply { setPadding(px(6), px(3), px(6), 0) },
+                LinearLayout.LayoutParams(WRAP, WRAP))
         }
         if (!out && !call && prefs.getBoolean("extract", true)) {
             val hits = Extract.find(text)
@@ -541,7 +546,7 @@ class MainActivity : Activity() {
             for (m in msgs) {
                 // chỉ có một tin đến: hiện bản đầy đủ (cả lịch sử / văn bản dài) nếu có
                 val body = if (incoming == 1 && !m.out && m.full.isNotBlank()) m.full else m.text.ifBlank { m.full }
-                chat.addView(bubble(body, m.out, m.time, m.img, m.call), LinearLayout.LayoutParams(MATCH, WRAP))
+                chat.addView(bubble(body, m.out, m.time, m.img, m.call, m.recalled), LinearLayout.LayoutParams(MATCH, WRAP))
             }
         }
         fill(c.items)
