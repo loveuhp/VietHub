@@ -82,7 +82,7 @@ class SettingsActivity : Activity() {
     private fun sw(title: String, sub: String?, key: String, def: Boolean): View {
         val s = Switch(this).apply {
             isChecked = prefs.getBoolean(key, def)
-            setOnCheckedChangeListener { _, v -> prefs.edit().putBoolean(key, v).apply() }
+            setOnCheckedChangeListener { _, v -> prefs.edit().putBoolean(key, v).apply(); if (key == "badge") Badge.update(this@SettingsActivity) }
         }
         return row(title, sub, s) { s.toggle() }
     }
@@ -154,6 +154,7 @@ class SettingsActivity : Activity() {
 
         content.addView(header("Tuỳ chọn"))
         addCard(
+            sw("Hiện số tin chưa đọc trên biểu tượng", "Đăng một thông báo yên lặng để biểu tượng VietHub có số. Một số launcher chỉ hiện chấm.", "badge", true),
             sw("Gom theo ứng dụng", "Mỗi ứng dụng một nhóm: tên ứng dụng nổi bật, thông báo mới nhất ở trên cùng.", "groupByApp", true),
             sw("Gạt thông báo gốc = đã đọc", "Khi bạn gạt thông báo khỏi thanh trạng thái, bản trong VietHub cũng thành đã đọc.", "swipeRead", true)
         )

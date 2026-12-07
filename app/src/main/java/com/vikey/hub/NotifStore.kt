@@ -21,10 +21,13 @@ object NotifStore {
         var out: Boolean = false
     ) {
         /** Cuộc trò chuyện: cùng ứng dụng + cùng tên người gửi / nhóm. */
-        val conv: String get() = pkg + "|" + title.trim().lowercase().ifBlank { key }
+        val conv: String get() = convId(pkg, title, key)
     }
 
     private const val MAX = 3000
+
+    /** Mã cuộc trò chuyện: cùng ứng dụng + cùng tên người gửi / nhóm (không có tên thì theo khoá thông báo). */
+    fun convId(pkg: String, title: String, key: String) = pkg + "|" + title.trim().lowercase().ifBlank { key }
     private val items = ArrayList<Item>()
     private var loaded = false
     private var nextId = 1L
@@ -87,7 +90,7 @@ object NotifStore {
                 save(app)
             }
         }
-        main.post { for (l in listeners) l() }
+        main.post { for (l in listeners) l(); Badge.update(app) }
     }
 
     private fun trim(ctx: Context) {
@@ -119,7 +122,7 @@ object NotifStore {
         load(ctx)
         val t = text.trim()
         if (t.isEmpty()) return
-        val convId = pkg + "|" + title.trim().lowercase().ifBlank { key }
+        val convId = convId(pkg, title, key)
         if (items.any { it.out && it.conv == convId && it.text == t && Math.abs(time - it.time) < 180_000L }) return
         items.add(0, Item(nextId++, key, pkg, app, title.trim(), t, time, true, false, "", true))
         trim(ctx)

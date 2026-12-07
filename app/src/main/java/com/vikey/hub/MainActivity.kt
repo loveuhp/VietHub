@@ -3,11 +3,15 @@ package com.vikey.hub
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.Dialog
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.pm.PackageManager
 import android.content.ComponentName
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
@@ -62,6 +66,7 @@ class MainActivity : Activity() {
         val unread get() = items.count { !it.read && !it.out }
         val pinned get() = items.any { it.pinned }
         /** Khoá thông báo gốc dùng để trả lời: của tin đến mới nhất. */
+        val conv get() = latest.conv
         val replyKey get() = (items.firstOrNull { !it.out } ?: latest).key
     }
     private var snap: List<NotifStore.Item> = emptyList()
@@ -112,6 +117,21 @@ class MainActivity : Activity() {
             NotificationListenerService.requestRebind(ComponentName(this, HubListener::class.java))
         } catch (e: Exception) { }
         refresh()
+        askPostNotifications()
+        Badge.update(this)
+    }
+
+    /** Android 13+: xin quyền đăng thông báo (để hiện số tin chưa đọc trên biểu tượng), chỉ hỏi một lần. */
+    private fun askPostNotifications() {
+        if (Build.VERSION.SDK_INT < 33 || !prefs.getBoolean("badge", true) || prefs.getBoolean("askedPost", false)) return
+        if (checkSelfPermission("android.permission.POST_NOTIFICATIONS") == PackageManager.PERMISSION_GRANTED) return
+        prefs.edit().putBoolean("askedPost", true).apply()
+        requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 7)
+    }
+
+    override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, res: IntArray) {
+        super.onRequestPermissionsResult(code, perms, res)
+        Badge.update(this)
     }
 
     private fun action(text: String, f: () -> Unit) = tv(text, 16f, ui.blue, false).apply {
@@ -367,31 +387,46 @@ class MainActivity : Activity() {
         }
 
         val key = c.replyKey
-        if (ReplyHub.canReply(key)) {
-            val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, px(10), 0, px(6)) }
-            val et = EditText(this).apply {
-                hint = "Trả lời…"; textSize = 15f; setTextColor(ui.tx); setHintTextColor(ui.gray)
-                background = ui.round(ui.segBg, 18); setPadding(px(14), px(9), px(14), px(9)); maxLines = 4
-                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_MULTI_LINE
-            }
-            val send = tv("Gửi", 15f, ui.blue, true).apply { setPadding(px(14), px(8), px(4), px(8)) }
-            send.setOnClickListener {
-                val t = et.text.toString().trim()
-                if (t.isEmpty()) return@setOnClickListener
-                if (ReplyHub.reply(this, key, t)) {
-                    val now = System.currentTimeMillis()
-                    NotifStore.addOutgoing(this, key, c.pkg, c.app, c.title, t, now)
-                    chat.addView(bubble(t, true, now), LinearLayout.LayoutParams(MATCH, WRAP))
-                    et.setText("")
-                    scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
-                } else toast("Không trả lời được, hãy mở ứng dụng")
-            }
-            row.addView(et, LinearLayout.LayoutParams(0, WRAP, 1f))
-            row.addView(send)
-            card.addView(row)
-        } else {
-            card.addView(tv("Không trả lời nhanh được: ứng dụng này không hỗ trợ, hoặc thông báo gốc đã bị xoá / máy đã khởi động lại. " +
-                "Chạm “Mở ứng dụng” để trả lời.", 12f, ui.gray, false).apply { setPadding(0, px(8), 0, px(4)) })
+        val quick = ReplyHub.canReplyNow(key, c.conv, c.pkg)
+
+        /** Ứng dụng không cho trả lời từ thông báo: chép tin vào bộ nhớ tạm rồi mở đúng cuộc trò chuyện để dán. */
+        fun viaClipboard(t: String) {
+            val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("VietHub", t))
+            val r = ReplyHub.open(this, key, c.conv, c.pkg)
+            dlg.dismiss()
+            toast(when (r) {
+                2 -> "Đã chép tin. Dán vào ô nhắn tin của cuộc trò chuyện rồi gửi."
+                1 -> "Đã chép tin và mở ứng dụng. Hãy vào đúng cuộc trò chuyện, dán rồi gửi."
+                else -> "Đã chép tin nhưng không mở được ứng dụng"
+            })
+        }
+
+        val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, px(10), 0, px(6)) }
+        val et = EditText(this).apply {
+            hint = if (quick) "Trả lời…" else "Soạn tin trả lời…"; textSize = 15f; setTextColor(ui.tx); setHintTextColor(ui.gray)
+            background = ui.round(ui.segBg, 18); setPadding(px(14), px(9), px(14), px(9)); maxLines = 4
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        }
+        val send = tv(if (quick) "Gửi" else "Chép & mở", 15f, ui.blue, true).apply { setPadding(px(14), px(8), px(4), px(8)) }
+        send.setOnClickListener {
+            val t = et.text.toString().trim()
+            if (t.isEmpty()) return@setOnClickListener
+            if (!quick) { viaClipboard(t); return@setOnClickListener }
+            if (ReplyHub.reply(this, key, c.conv, c.pkg, t)) {
+                val now = System.currentTimeMillis()
+                NotifStore.addOutgoing(this, key, c.pkg, c.app, c.title, t, now)
+                chat.addView(bubble(t, true, now), LinearLayout.LayoutParams(MATCH, WRAP))
+                et.setText("")
+                scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
+            } else viaClipboard(t)   // thông báo gốc đã hết hiệu lực: chuyển sang cách chép & mở
+        }
+        row.addView(et, LinearLayout.LayoutParams(0, WRAP, 1f))
+        row.addView(send)
+        card.addView(row)
+        if (!quick) {
+            card.addView(tv("Ứng dụng này không cho trả lời trực tiếp từ thông báo. VietHub sẽ chép tin của bạn và mở đúng cuộc trò chuyện để bạn dán và gửi.",
+                12f, ui.gray, false).apply { setPadding(0, 0, 0, px(4)) })
         }
 
         fun btn(t: String, col: Int, f: () -> Unit) = tv(t, 15f, col, true).apply {
@@ -400,7 +435,7 @@ class MainActivity : Activity() {
         val ids = c.items.map { it.id }
         val bar = LinearLayout(this)
         bar.addView(btn("Mở ứng dụng", ui.blue) {
-            dlg.dismiss(); if (!ReplyHub.open(this, key, c.pkg)) toast("Không mở được ứng dụng")
+            dlg.dismiss(); openConv(c)
         }, LinearLayout.LayoutParams(0, WRAP, 1f))
         bar.addView(btn(if (c.pinned) "Bỏ ghim" else "Ghim", ui.blue) {
             dlg.dismiss(); NotifStore.setPinned(this, ids, !c.pinned)
@@ -419,6 +454,15 @@ class MainActivity : Activity() {
             setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         }
         dlg.show()
+    }
+
+    /** Mở đúng cuộc trò chuyện trong ứng dụng gốc (nếu còn liên kết), không thì mở ứng dụng. */
+    private fun openConv(c: Conversation) {
+        when (ReplyHub.open(this, c.replyKey, c.conv, c.pkg)) {
+            2 -> {}
+            1 -> toast("Không còn liên kết tới đúng cuộc trò chuyện (thông báo gốc đã bị xoá hoặc máy đã khởi động lại), đã mở ứng dụng")
+            else -> toast("Không mở được ứng dụng")
+        }
     }
 
     /** Giữ lâu một cuộc trò chuyện: menu nhanh. */
@@ -557,7 +601,7 @@ class MainActivity : Activity() {
                     h.dot.visibility = if (c.unread > 0) View.VISIBLE else View.INVISIBLE
                     h.icon.setImageDrawable(Icons.get(this@MainActivity, c.pkg))
                     h.name.text = if (c.pinned) "📌 ${c.app}" else c.app
-                    h.time.text = (if (ReplyHub.canReply(c.replyKey)) "↩  " else "") + Fmt.time(p.time)
+                    h.time.text = (if (ReplyHub.canReply(c.replyKey, c.conv)) "↩  " else "") + Fmt.time(p.time)
                     val ttl = c.title.ifBlank { c.app }
                     h.title.text = if (r.grouped && c.pinned) "📌 $ttl" else ttl
                     h.title.setTypeface(null, if (c.unread > 0) Typeface.BOLD else Typeface.NORMAL)

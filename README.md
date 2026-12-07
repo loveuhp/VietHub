@@ -1,4 +1,4 @@
-# VietHub by HuyArs 1.6 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
+# VietHub by HuyArs 1.7 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
 
 Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đẩy lên GitHub để Actions tự build APK.
 
@@ -7,6 +7,7 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 - Cập nhật OTA ngay trong app (Cài đặt > Cập nhật), lấy bản mới từ GitHub Releases của loveuhp/VietHub.
 - Gom theo ứng dụng: tên ứng dụng nổi bật, thông báo bên dưới, mới nhất ở trên cùng; đọc toàn bộ nội dung và trả lời nhanh.
 - Gom theo đối tượng: mỗi người / nhóm một dòng, mở ra xem cả cuộc trò chuyện kèm tin bạn đã trả lời.
+- Trả lời mọi ứng dụng (gửi thẳng hoặc “Chép & mở” cuộc trò chuyện) và hiện số tin chưa đọc trên biểu tượng.
 - Ghim ứng dụng để nhóm luôn nằm trên cùng.
 - Lọc theo ứng dụng, Chưa đọc, Ghim. Tìm kiếm không phân biệt dấu tiếng Việt.
 - Trả lời nhanh ngay trong VietHub cho các ứng dụng có nút "Trả lời" trên thông báo (dùng RemoteInput).
@@ -16,6 +17,11 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 
 Lần đầu: mở VietHub -> chạm khung cam -> bật "VietHub" trong "Truy cập thông báo". Nếu Android 13+ chặn
 (cài ngoài CH Play): Cài đặt > Ứng dụng > VietHub > ⋮ > Cho phép cài đặt bị hạn chế.
+
+## Mới trong 1.7
+- Mở đúng cuộc trò chuyện: VietHub nhớ liên kết theo từng cuộc trò chuyện (không chỉ theo từng thông báo) và hỏi thẳng thông báo đang hiện trên máy để lấy liên kết còn mới; nếu không còn liên kết thì báo rõ lý do thay vì lặng lẽ chỉ mở ứng dụng.
+- Trả lời cho mọi ứng dụng: ứng dụng có nút trả lời (kể cả nút dành cho đồng hồ) thì gửi thẳng; ứng dụng không có thì soạn trong VietHub, bấm “Chép & mở” để chép tin và mở đúng cuộc trò chuyện rồi dán.
+- Hiện số tin chưa đọc trên biểu tượng VietHub ngoài màn hình (bật / tắt trong Cài đặt; Android 13+ sẽ xin quyền thông báo một lần).
 
 ## Mới trong 1.6
 - Gom theo đối tượng: các tin nhắn, thông báo từ cùng một người / nhóm trong cùng ứng dụng gộp thành MỘT dòng (hiện tin mới nhất và số tin chưa đọc). Chạm vào để xem toàn bộ cuộc trò chuyện theo thứ tự thời gian, tin đến bên trái, tin bạn trả lời bên phải.

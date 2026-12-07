@@ -3,6 +3,8 @@
     <!-- Quyền đọc thông báo do người dùng tự bật trong Cài đặt hệ thống. -->
     <!-- INTERNET + REQUEST_INSTALL_PACKAGES: chỉ dùng cho cập nhật OTA từ GitHub Releases (Cài đặt > Cập nhật). -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- POST_NOTIFICATIONS: đăng thông báo yên lặng để hiện số tin chưa đọc trên biểu tượng ứng dụng. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <!-- Android 11+: cần khai báo để lấy được tên và biểu tượng của các ứng dụng đã gửi thông báo -->
     <queries>

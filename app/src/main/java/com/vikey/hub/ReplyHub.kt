@@ -1,5 +1,6 @@
 package com.vikey.hub
 
+import android.app.ActivityOptions
 import android.app.Notification
 import android.app.PendingIntent
 import android.app.RemoteInput
@@ -9,50 +10,85 @@ import android.os.Build
 import android.os.Bundle
 
 /**
- * Giữ trong RAM các PendingIntent của thông báo gốc (mở app, trả lời nhanh).
- * PendingIntent không lưu ra file được, nên sau khi khởi động lại máy thì chỉ còn "Mở ứng dụng".
+ * Giữ trong RAM các PendingIntent của thông báo gốc (mở đúng cuộc trò chuyện, trả lời nhanh).
+ * Lưu theo khoá thông báo VÀ theo cuộc trò chuyện (ứng dụng + tên người gửi) để thông báo mới của cùng
+ * một người vẫn dùng được; ngoài ra còn hỏi thẳng thông báo đang hiện trên máy để lấy liên kết còn mới.
+ * PendingIntent không lưu ra file được, nên sau khi khởi động lại máy thì chỉ còn \"Mở ứng dụng\".
  */
 object ReplyHub {
     class Ref(val open: PendingIntent?, val reply: Notification.Action?)
 
-    private val refs: MutableMap<String, Ref> = java.util.Collections.synchronizedMap(
+    private fun lru(): MutableMap<String, Ref> = java.util.Collections.synchronizedMap(
         object : LinkedHashMap<String, Ref>() {
             override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Ref>?): Boolean = size > 300
         }
     )
 
+    private val refs = lru()
+    private val convRefs = lru()
+
     fun put(key: String, ref: Ref) { refs.remove(key); refs[key] = ref }
 
-    fun canReply(key: String) = refs[key]?.reply != null
+    /** Ghi liên kết mới nhất của một cuộc trò chuyện; không ghi đè bằng thông báo thiếu nút trả lời / mở. */
+    fun putConv(conv: String, ref: Ref) {
+        val old = convRefs[conv]
+        val merged = Ref(ref.open ?: old?.open, ref.reply ?: old?.reply)
+        convRefs.remove(conv); convRefs[conv] = merged
+    }
 
-    /** Tìm nút "Trả lời" có ô nhập tự do trên thông báo. */
+    fun canReply(key: String, conv: String) = refs[key]?.reply != null || convRefs[conv]?.reply != null
+
+    /** Như canReply nhưng hỏi cả thông báo đang hiện trên máy (chậm hơn, chỉ dùng khi mở một cuộc trò chuyện). */
+    fun canReplyNow(key: String, conv: String, pkg: String) =
+        canReply(key, conv) || HubListener.liveRefs(pkg, conv, key).any { it.reply != null }
+
+    /** Tìm nút \"Trả lời\" có ô nhập tự do: trên thông báo, rồi tới các nút dành cho đồng hồ (WearableExtender). */
     fun findReply(n: Notification): Notification.Action? {
-        val acts = n.actions ?: return null
         fun free(a: Notification.Action) = a.remoteInputs?.any { it.allowFreeFormInput } == true
+        val lists = ArrayList<List<Notification.Action>>()
+        n.actions?.let { lists.add(it.toList()) }
+        try { lists.add(Notification.WearableExtender(n).actions) } catch (e: Exception) { }
         if (Build.VERSION.SDK_INT >= 28) {
-            acts.firstOrNull { it.semanticAction == Notification.Action.SEMANTIC_ACTION_REPLY && free(it) }?.let { return it }
+            for (l in lists) l.firstOrNull { it.semanticAction == Notification.Action.SEMANTIC_ACTION_REPLY && free(it) }?.let { return it }
         }
-        return acts.firstOrNull { free(it) }
+        for (l in lists) l.firstOrNull { free(it) }?.let { return it }
+        return null
     }
 
-    fun reply(ctx: Context, key: String, text: String): Boolean {
-        val act = refs[key]?.reply ?: return false
-        val inputs = act.remoteInputs ?: return false
-        val intent = Intent()
-        val bundle = Bundle()
-        for (ri in inputs) bundle.putCharSequence(ri.resultKey, text)
-        RemoteInput.addResultsToIntent(inputs, intent, bundle)
-        return try { act.actionIntent.send(ctx, 0, intent); true } catch (e: PendingIntent.CanceledException) { false }
+    fun reply(ctx: Context, key: String, conv: String, pkg: String, text: String): Boolean {
+        val cands = ArrayList<Notification.Action>()
+        HubListener.liveRefs(pkg, conv, key).forEach { r -> r.reply?.let { cands.add(it) } }
+        refs[key]?.reply?.let { cands.add(it) }
+        convRefs[conv]?.reply?.let { cands.add(it) }
+        for (act in cands) {
+            val inputs = act.remoteInputs ?: continue
+            val intent = Intent()
+            val bundle = Bundle()
+            for (ri in inputs) bundle.putCharSequence(ri.resultKey, text)
+            RemoteInput.addResultsToIntent(inputs, intent, bundle)
+            try { act.actionIntent.send(ctx, 0, intent); return true } catch (e: PendingIntent.CanceledException) { }
+        }
+        return false
     }
 
-    /** Mở đúng cuộc trò chuyện (nếu còn PendingIntent), không thì mở ứng dụng. */
-    fun open(ctx: Context, key: String, pkg: String): Boolean {
-        val pi = refs[key]?.open
-        if (pi != null) {
-            try { pi.send(); return true } catch (e: PendingIntent.CanceledException) { }
-        }
-        val i = ctx.packageManager.getLaunchIntentForPackage(pkg) ?: return false
+    private fun send(ctx: Context, pi: PendingIntent): Boolean = try {
+        if (Build.VERSION.SDK_INT >= 34) {
+            val o = ActivityOptions.makeBasic()
+            o.setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
+            pi.send(ctx, 0, null, null, null, null, o.toBundle())
+        } else pi.send()
+        true
+    } catch (e: PendingIntent.CanceledException) { false }
+
+    /** 2 = mở đúng cuộc trò chuyện, 1 = chỉ mở được ứng dụng, 0 = không mở được. */
+    fun open(ctx: Context, key: String, conv: String, pkg: String): Int {
+        val cands = ArrayList<PendingIntent>()
+        HubListener.liveRefs(pkg, conv, key).forEach { r -> r.open?.let { cands.add(it) } }
+        refs[key]?.open?.let { cands.add(it) }
+        convRefs[conv]?.open?.let { cands.add(it) }
+        for (pi in cands) if (send(ctx, pi)) return 2
+        val i = ctx.packageManager.getLaunchIntentForPackage(pkg) ?: return 0
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        return try { ctx.startActivity(i); true } catch (e: Exception) { false }
+        return try { ctx.startActivity(i); 1 } catch (e: Exception) { 0 }
     }
 }
