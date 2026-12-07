@@ -1,2 +1,2 @@
-## Mới trong 1.26
-- Thông báo đã đọc ở ứng dụng chính mà VietHub không còn liên kết để mở/trả lời trực tiếp: nút “Mở ứng dụng” (và “Chép & mở”) giờ mở lại đúng ứng dụng đó rồi tự bấm vào đúng cuộc trò chuyện theo tên (cần bật Trợ năng của VietHub; không bật thì chỉ mở ứng dụng như trước).
+## Mới trong 1.27
+- Nút nhanh dưới tin nhắn: VietHub tự nhận số điện thoại, đường link, email, mã OTP và địa chỉ trong tin đến. Chạm để gọi / mở link / soạn email / chép mã / mở bản đồ; giữ lâu để chép. Tắt được ở Cài đặt > Tuỳ chọn > “Nút nhanh dưới tin nhắn”.

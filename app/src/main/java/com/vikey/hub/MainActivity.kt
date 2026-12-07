@@ -437,9 +437,44 @@ class MainActivity : Activity() {
             t.text = "📞 $text"
             t.setTextColor(if (Calls.missed(text)) ui.red else ui.tx)
         }
+        if (!out && !call && prefs.getBoolean("extract", true)) {
+            val hits = Extract.find(text)
+            if (hits.isNotEmpty()) {
+                val chips = LinearLayout(this).apply { setPadding(0, px(4), 0, 0) }
+                for (h in hits) chips.addView(chip(h), LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = px(6) })
+                val hs = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(chips) }
+                wrap.addView(hs, LinearLayout.LayoutParams(maxW, WRAP))
+            }
+        }
         wrap.addView(tv(Fmt.time(time), 11f, ui.gray, false).apply { setPadding(px(6), px(2), px(6), 0) },
             LinearLayout.LayoutParams(WRAP, WRAP))
         return wrap
+    }
+
+    /** Nút nhỏ dưới tin: chạm để gọi / mở link / soạn email / chép mã / mở bản đồ; giữ lâu để chép. */
+    private fun chip(h: Extract.Hit): View = tv(Extract.icon(h.kind) + " " + h.label, 13f, ui.blue, true).apply {
+        background = ui.round(ui.segBg, 14)
+        setPadding(px(10), px(5), px(10), px(5)); maxLines = 1
+        setOnClickListener { runHit(h) }
+        setOnLongClickListener { copyText(h.value); toast("Đã chép"); true }
+    }
+
+    private fun copyText(t: String) {
+        (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("VietHub", t))
+    }
+
+    private fun runHit(h: Extract.Hit) {
+        try {
+            when (h.kind) {
+                Extract.Kind.OTP -> { copyText(h.value); toast("Đã chép mã ${h.value}") }
+                Extract.Kind.PHONE -> startActivity(Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:" + android.net.Uri.encode(h.value))))
+                Extract.Kind.LINK -> startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(h.value)))
+                Extract.Kind.EMAIL -> startActivity(Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:" + h.value)))
+                Extract.Kind.ADDRESS -> startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("geo:0,0?q=" + android.net.Uri.encode(h.value))))
+            }
+        } catch (e: Exception) {
+            copyText(h.value); toast("Không có ứng dụng để mở, đã chép nội dung")
+        }
     }
 
     /**
