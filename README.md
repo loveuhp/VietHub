@@ -1,4 +1,4 @@
-# VietHub by HuyArs 1.22 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
+# VietHub by HuyArs 1.23 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
 
 Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đẩy lên GitHub để Actions tự build APK.
 
@@ -18,6 +18,11 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 
 Lần đầu: mở VietHub -> chạm khung cam -> bật "VietHub" trong "Truy cập thông báo". Nếu Android 13+ chặn
 (cài ngoài CH Play): Cài đặt > Ứng dụng > VietHub > ⋮ > Cho phép cài đặt bị hạn chế.
+
+## Mới trong 1.23
+- Nút “Đọc hết” được làm lại: chỉ đánh dấu đúng các tin đang hiện (theo ứng dụng / bộ lọc / tìm kiếm), báo số tin đã đọc, mờ đi khi không còn tin chưa đọc.
+- Thêm nút “Xoá tất cả” (bấm 2 lần để xác nhận: lần đầu nút đổi sang đỏ “Bấm lại để xoá N tin”, tự huỷ sau 3 giây). Giữ lại các mục đã ghim.
+- Hai nút nằm thành một hàng bo tròn ngay dưới tiêu đề, đồng bộ màu với giao diện sáng / tối.
 
 ## Mới trong 1.22
 - Honor / Huawei (MagicOS): nhận thêm ứng dụng gọi điện và tin nhắn có tên gói com.hihonor.* hoặc *.contacts.

@@ -44,6 +44,10 @@ class MainActivity : Activity() {
     private lateinit var chipRow: LinearLayout
     private lateinit var list: ListView
     private lateinit var empty: TextView
+    private lateinit var btnRead: TextView
+    private lateinit var btnDel: TextView
+    private var armed = false                       // nút Xoá tất cả đang chờ bấm lần 2
+    private val disarmTask = Runnable { armed = false; styleButtons() }
 
     /** all | unread | pinned | pkg:<tên gói> */
     private var filter = "all"
@@ -108,6 +112,8 @@ class MainActivity : Activity() {
         }
     }
 
+    override fun onPause() { disarmNow(); super.onPause() }
+
     override fun onDestroy() { NotifStore.unlisten(onChange); super.onDestroy() }
 
     override fun onResume() {
@@ -154,9 +160,17 @@ class MainActivity : Activity() {
         titles.addView(tv("VietHub", 28f, ui.tx, true))
         sub = tv("", 13f, ui.gray, false); titles.addView(sub)
         head.addView(titles, LinearLayout.LayoutParams(0, WRAP, 1f))
-        head.addView(action("Đọc hết") { markAllRead() })
         head.addView(action("⚙") { startActivity(Intent(this, SettingsActivity::class.java)) }.apply { textSize = 22f })
+        sub.maxLines = 1; sub.ellipsize = TextUtils.TruncateAt.END
         root.addView(head)
+
+        // Hai nút thao tác nhanh: Đọc hết / Xoá tất cả (bấm 2 lần để xác nhận)
+        btnRead = pill { markAllRead() }
+        btnDel = pill { onDeleteTap() }
+        val bar = LinearLayout(this).apply { setPadding(px(16), px(6), px(16), px(2)) }
+        bar.addView(btnRead, LinearLayout.LayoutParams(0, WRAP, 1f).apply { rightMargin = px(8) })
+        bar.addView(btnDel, LinearLayout.LayoutParams(0, WRAP, 1f))
+        root.addView(bar)
 
         banner = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; background = ui.round(ui.orange, 12)
@@ -202,7 +216,7 @@ class MainActivity : Activity() {
         return tv(if (count > 0) "$label  $count" else label, 13.5f, if (sel) Color.WHITE else ui.tx, false).apply {
             background = ui.round(if (sel) ui.blue else ui.segBg, 16)
             setPadding(px(14), px(7), px(14), px(7))
-            setOnClickListener { filter = key; refresh() }
+            setOnClickListener { filter = key; disarmNow(); refresh() }
             layoutParams = LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = px(8) }
         }
     }
@@ -245,10 +259,65 @@ class MainActivity : Activity() {
         }
         empty.visibility = if (rows.isEmpty()) View.VISIBLE else View.GONE
         adapter.notifyDataSetChanged()
+        styleButtons()
     }
 
-    private fun markAllRead() =
-        NotifStore.readAll(this, if (filter.startsWith("pkg:")) filter.substring(4) else null)
+    /** Phạm vi của hai nút: đúng những gì đang hiện (theo ứng dụng / bộ lọc / ô tìm kiếm đang chọn), không đụng phần bị ẩn. */
+    private fun scope(): List<NotifStore.Item> = shown
+
+    /** Nút bo tròn kiểu iOS: nền nhạt cùng màu chữ. */
+    private fun pill(f: () -> Unit) = tv("", 14.5f, ui.blue, true).apply {
+        gravity = Gravity.CENTER; setPadding(px(10), px(11), px(10), px(11))
+        maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+        setOnClickListener { f() }
+    }
+
+    private fun tint(c: Int, a: Int) = (a shl 24) or (c and 0xFFFFFF)
+
+    private fun styleButtons() {
+        val unread = scope().count { !it.read }
+        btnRead.text = if (unread > 0) "✓  Đọc hết  ($unread)" else "✓  Đọc hết"
+        btnRead.setTextColor(ui.blue)
+        btnRead.background = ui.round(tint(ui.blue, if (ui.dark) 0x33 else 0x1A), 12)
+        btnRead.alpha = if (unread > 0) 1f else 0.45f
+
+        val can = scope().any { !it.pinned }
+        if (armed) {
+            btnDel.text = "Bấm lại để xoá ${scope().count { !it.pinned }} tin"
+            btnDel.setTextColor(Color.WHITE)
+            btnDel.background = ui.round(ui.red, 12)
+        } else {
+            btnDel.text = "🗑  Xoá tất cả"
+            btnDel.setTextColor(ui.red)
+            btnDel.background = ui.round(tint(ui.red, if (ui.dark) 0x33 else 0x1A), 12)
+        }
+        btnDel.alpha = if (can) 1f else 0.45f
+    }
+
+    private fun disarmNow() { btnDel.removeCallbacks(disarmTask); armed = false }
+
+    /** Đánh dấu đã đọc đúng các tin chưa đọc trong phạm vi đang xem (cập nhật ngay cả khi đang tìm / lọc). */
+    private fun markAllRead() {
+        disarmNow()
+        val ids = scope().filter { !it.read }.map { it.id }
+        if (ids.isEmpty()) { toast("Không có tin chưa đọc"); styleButtons(); return }
+        NotifStore.markRead(this, ids)
+        toast("Đã đánh dấu đọc ${ids.size} tin")
+    }
+
+    /** Xoá tất cả: lần bấm đầu chỉ "lên đạn" (3 giây), bấm lần hai mới xoá. Giữ lại mục đã ghim. */
+    private fun onDeleteTap() {
+        val ids = scope().filter { !it.pinned }.map { it.id }
+        if (ids.isEmpty()) { disarmNow(); toast("Không có thông báo nào để xoá"); styleButtons(); return }
+        if (!armed) {
+            armed = true; styleButtons()
+            btnDel.removeCallbacks(disarmTask); btnDel.postDelayed(disarmTask, 3000)
+            return
+        }
+        disarmNow()
+        NotifStore.deleteIds(this, ids)
+        toast("Đã xoá ${ids.size} thông báo")
+    }
 
     /** Xếp danh sách: mỗi ứng dụng một nhóm (tên app nổi bật), bên dưới là các cuộc trò chuyện, mới nhất ở trên cùng. */
     private fun buildRows() {
