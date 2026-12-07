@@ -87,10 +87,14 @@ class SettingsActivity : Activity() {
         return row(title, sub, s) { s.toggle() }
     }
 
-    /** Hàng có công tắc chỉ để HIỂN THỊ trạng thái thật của hệ thống (bật / tắt); chạm hàng để mở nơi chỉnh. */
-    private fun statusRow(title: String, sub: String, checked: Boolean, click: () -> Unit): View {
-        val s = Switch(this).apply { isChecked = checked; isClickable = false; isFocusable = false }
-        return row(title, sub, s, click = click)
+    /** Hàng chỉ để KIỂM TRA trạng thái kích hoạt: nhãn "Đã bật" (xanh) / "Chưa bật" (cam) / khác (xám); chạm để mở nơi chỉnh. */
+    private fun statusRow(title: String, sub: String, state: Boolean?, click: () -> Unit): View {
+        val (label, color) = when (state) {
+            true -> "Đã bật" to ui.green
+            false -> "Chưa bật" to ui.orange
+            null -> "Không rõ" to ui.gray
+        }
+        return row(title, sub, tv(label, 15f, color, true), click = click)
     }
 
     private fun seg(opts: List<String>, cur: Int, pick: (Int) -> Unit): View {
@@ -212,16 +216,16 @@ class SettingsActivity : Activity() {
 
     }
 
-    /** Công tắc bật = VietHub thấy được nội dung nhạy cảm; tắt = Android 15+ đang ẩn (xem giải thích khi chạm). */
+    /** Đã bật = VietHub thấy được nội dung nhạy cảm; Chưa bật = Android 15+ đang ẩn (xem giải thích khi chạm). */
     private fun sensitiveRow(): View {
         val v = Help.sensitiveVisible(this)
         val sub = when (v) {
-            true -> if (android.os.Build.VERSION.SDK_INT < 35) "Bật: máy chạy Android dưới 15 nên không có cơ chế ẩn nội dung nhạy cảm."
-                else "Bật: VietHub đang được xem nội dung nhạy cảm (OTP). Chạm để xem giải thích."
-            false -> "Tắt: Android 15+ đang ẩn mã OTP khỏi VietHub. Chạm để xem vì sao và cách bật."
+            true -> if (android.os.Build.VERSION.SDK_INT < 35) "Đã bật: máy chạy Android dưới 15 nên không có cơ chế ẩn nội dung nhạy cảm."
+                else "Đã bật: VietHub đang được xem nội dung nhạy cảm (OTP). Chạm để xem giải thích."
+            false -> "Chưa bật: Android 15+ đang ẩn mã OTP khỏi VietHub. Chạm để xem vì sao và cách bật."
             null -> "Không xác định được trạng thái trên máy này. Chạm để xem giải thích."
         }
-        return statusRow("Vì sao có thông báo “nội dung nhạy cảm bị ẩn”?", sub, v == true) { Help.showSensitive(this, ui.dark) }
+        return statusRow("Vì sao có thông báo “nội dung nhạy cảm bị ẩn”?", sub, v) { Help.showSensitive(this, ui.dark) }
     }
 
     // ---- cập nhật OTA ----
