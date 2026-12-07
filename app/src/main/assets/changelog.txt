@@ -1,3 +1,8 @@
+## Mới trong 1.5
+- Ghim ứng dụng: giữ lâu tên ứng dụng (hoặc một thông báo) để ghim cả ứng dụng, nhóm được ghim luôn nằm trên cùng và có biểu tượng 📌.
+- Giải thích “nội dung nhạy cảm bị ẩn”: do Android 15+ ẩn mã OTP khỏi ứng dụng đọc thông báo. Thông báo bị ẩn có ghi chú chạm để xem lý do và cách xử lý; thêm mục giải thích trong Cài đặt.
+- Cài đặt có thẻ giới thiệu: logo, tên, phiên bản, tác giả HuyArs và liên kết GitHub.
+
 ## Mới trong 1.4
 - Gom thông báo theo ứng dụng: mỗi ứng dụng một nhóm với tên ứng dụng nổi bật (biểu tượng, số thông báo, huy hiệu chưa đọc), thông báo nằm bên dưới, mới nhất ở trên cùng. Chạm tên ứng dụng để thu gọn / mở rộng, mỗi nhóm hiện sẵn 3 thông báo mới nhất kèm nút “Xem thêm”, giữ lâu tên ứng dụng để đọc hết / xoá cả nhóm / ngừng gom. Tắt được ở Cài đặt > Gom theo ứng dụng.
 - Đọc toàn bộ nội dung thông báo: lấy cả cuộc trò chuyện (Zalo, Messenger, Telegram...), danh sách dòng (email) và văn bản dài; màn chi tiết cuộn được, chọn và sao chép được.

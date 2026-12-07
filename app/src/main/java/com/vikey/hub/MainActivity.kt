@@ -48,7 +48,7 @@ class MainActivity : Activity() {
 
     /** Một dòng của danh sách: tiêu đề nhóm ứng dụng, thông báo, hoặc nút "Xem thêm". */
     private sealed class Row {
-        class Head(val pkg: String, val app: String, val total: Int, val unread: Int, val collapsed: Boolean) : Row()
+        class Head(val pkg: String, val app: String, val total: Int, val unread: Int, val collapsed: Boolean, val pinned: Boolean) : Row()
         class Item(val n: NotifStore.Item, val grouped: Boolean) : Row()
         class More(val pkg: String, val hidden: Int, val expanded: Boolean) : Row()
     }
@@ -216,14 +216,15 @@ class MainActivity : Activity() {
         val collapsed = prefs.getStringSet("collapsed", null) ?: emptySet()
         val searching = query.isNotEmpty()
         val oneApp = filter.startsWith("pkg:")
+        val pinnedApps = prefs.getStringSet("pinnedApps", null) ?: emptySet()
         val groups = shown.groupBy { it.pkg }.values
             .map { g -> g.sortedWith(compareByDescending<NotifStore.Item> { it.pinned }.thenByDescending { it.time }) }
-            .sortedByDescending { g -> g.maxOf { it.time } }
+            .sortedWith(compareByDescending<List<NotifStore.Item>> { it[0].pkg in pinnedApps }.thenByDescending { g -> g.maxOf { it.time } })
         val out = ArrayList<Row>()
         for (g in groups) {
             val pkg = g[0].pkg
             val isCol = !searching && pkg in collapsed
-            out.add(Row.Head(pkg, g[0].app, g.size, g.count { !it.read }, isCol))
+            out.add(Row.Head(pkg, g[0].app, g.size, g.count { !it.read }, isCol, pkg in pinnedApps))
             if (isCol) continue
             val all = searching || oneApp || pkg in expanded
             for (n in if (all) g else g.take(PREVIEW)) out.add(Row.Item(n, true))
@@ -253,15 +254,29 @@ class MainActivity : Activity() {
         }
     }
 
+    /** Ghim / bỏ ghim cả ứng dụng: nhóm của ứng dụng luôn nằm trên cùng. */
+    private fun toggleAppPin(pkg: String) {
+        val set = HashSet(prefs.getStringSet("pinnedApps", emptySet()) ?: emptySet())
+        val nowPinned = set.add(pkg)
+        if (!nowPinned) set.remove(pkg)
+        prefs.edit().putStringSet("pinnedApps", set).apply()
+        toast(if (nowPinned) "Đã ghim ứng dụng lên đầu" else "Đã bỏ ghim ứng dụng")
+        refresh()
+        if (!prefs.getBoolean("groupByApp", true)) toast("Bật “Gom theo ứng dụng” trong Cài đặt để thấy nhóm được ghim")
+    }
+
     /** Giữ lâu tên ứng dụng: thao tác cho cả nhóm. */
     private fun showGroupMenu(h: Row.Head) {
-        val labels = arrayOf("Đánh dấu đã đọc hết", "Xoá thông báo của “${h.app}” (giữ mục đã ghim)", "Ngừng gom “${h.app}”")
+        val labels = arrayOf(
+            if (h.pinned) "Bỏ ghim ứng dụng" else "Ghim ứng dụng lên đầu",
+            "Đánh dấu đã đọc hết", "Xoá thông báo của “${h.app}” (giữ mục đã ghim)", "Ngừng gom “${h.app}”")
         val theme = if (ui.dark) AlertDialog.THEME_DEVICE_DEFAULT_DARK else AlertDialog.THEME_DEVICE_DEFAULT_LIGHT
         AlertDialog.Builder(this, theme).setTitle(h.app).setItems(labels) { _, which ->
             when (which) {
-                0 -> NotifStore.readAll(this, h.pkg)
-                1 -> NotifStore.deleteApp(this, h.pkg)
-                2 -> {
+                0 -> toggleAppPin(h.pkg)
+                1 -> NotifStore.readAll(this, h.pkg)
+                2 -> NotifStore.deleteApp(this, h.pkg)
+                3 -> {
                     AppFilter.setAllowed(this, h.pkg, false)
                     toast("Đã ngừng gom ${h.app}. Bật lại trong Cài đặt > Chọn ứng dụng.")
                 }
@@ -293,6 +308,12 @@ class MainActivity : Activity() {
         }
         scroll.addView(body)
         card.addView(scroll, LinearLayout.LayoutParams(MATCH, WRAP))
+        if (Help.looksRedacted(n.title, n.text)) {
+            card.addView(tv("🔒 Android đã ẩn nội dung nhạy cảm của thông báo này (thường là mã OTP). Chạm để biết vì sao và cách xem ›",
+                13f, ui.blue, false).apply {
+                setPadding(0, px(8), 0, px(4)); setOnClickListener { Help.showSensitive(this@MainActivity, ui.dark) }
+            })
+        }
 
         if (ReplyHub.canReply(n.key)) {
             val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, px(10), 0, px(6)) }
@@ -348,6 +369,7 @@ class MainActivity : Activity() {
             if (n.read) "Đánh dấu chưa đọc" else "Đánh dấu đã đọc",
             if (n.pinned) "Bỏ ghim" else "Ghim",
             "Xoá",
+            if ((prefs.getStringSet("pinnedApps", null) ?: emptySet()).contains(n.pkg)) "Bỏ ghim ứng dụng “${n.app}”" else "Ghim ứng dụng “${n.app}”",
             "Ngừng gom “${n.app}”"
         )
         val theme = if (ui.dark) AlertDialog.THEME_DEVICE_DEFAULT_DARK else AlertDialog.THEME_DEVICE_DEFAULT_LIGHT
@@ -356,7 +378,8 @@ class MainActivity : Activity() {
                 0 -> NotifStore.setRead(this, n.id, !n.read)
                 1 -> NotifStore.togglePin(this, n.id)
                 2 -> NotifStore.delete(this, n.id)
-                3 -> {
+                3 -> toggleAppPin(n.pkg)
+                4 -> {
                     AppFilter.setAllowed(this, n.pkg, false)
                     toast("Đã ngừng gom ${n.app}. Bật lại trong Cài đặt > Chọn ứng dụng.")
                 }
@@ -450,7 +473,7 @@ class MainActivity : Activity() {
                     val h = (cv?.tag as? HeadHolder) ?: HeadHolder()
                     h.line.visibility = if (i == 0) View.GONE else View.VISIBLE
                     h.icon.setImageDrawable(Icons.get(this@MainActivity, r.pkg))
-                    h.name.text = r.app
+                    h.name.text = if (r.pinned) "📌 ${r.app}" else r.app
                     h.sub.text = "${r.total} thông báo"
                     h.badge.text = r.unread.toString()
                     h.badge.visibility = if (r.unread > 0) View.VISIBLE else View.GONE

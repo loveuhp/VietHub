@@ -1,4 +1,4 @@
-# VietHub by HuyArs 1.4 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
+# VietHub by HuyArs 1.5 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
 
 Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đẩy lên GitHub để Actions tự build APK.
 
@@ -6,6 +6,7 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 - Chọn ứng dụng nào được gom: gom tất cả (trừ ứng dụng tắt) hoặc chỉ các ứng dụng đã chọn, liệt kê mọi ứng dụng đã cài, có ô tìm kiếm.
 - Cập nhật OTA ngay trong app (Cài đặt > Cập nhật), lấy bản mới từ GitHub Releases của loveuhp/VietHub.
 - Gom theo ứng dụng: tên ứng dụng nổi bật, thông báo bên dưới, mới nhất ở trên cùng; đọc toàn bộ nội dung và trả lời nhanh.
+- Ghim ứng dụng để nhóm luôn nằm trên cùng.
 - Lọc theo ứng dụng, Chưa đọc, Ghim. Tìm kiếm không phân biệt dấu tiếng Việt.
 - Trả lời nhanh ngay trong VietHub cho các ứng dụng có nút "Trả lời" trên thông báo (dùng RemoteInput).
 - Chạm để đọc, giữ để ghim / xoá / ngừng gom một ứng dụng. Gạt thông báo gốc = đánh dấu đã đọc (tắt được).
@@ -14,6 +15,11 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 
 Lần đầu: mở VietHub -> chạm khung cam -> bật "VietHub" trong "Truy cập thông báo". Nếu Android 13+ chặn
 (cài ngoài CH Play): Cài đặt > Ứng dụng > VietHub > ⋮ > Cho phép cài đặt bị hạn chế.
+
+## Mới trong 1.5
+- Ghim ứng dụng: giữ lâu tên ứng dụng (hoặc một thông báo) để ghim cả ứng dụng, nhóm được ghim luôn nằm trên cùng và có biểu tượng 📌.
+- Giải thích “nội dung nhạy cảm bị ẩn”: do Android 15+ ẩn mã OTP khỏi ứng dụng đọc thông báo. Thông báo bị ẩn có ghi chú chạm để xem lý do và cách xử lý; thêm mục giải thích trong Cài đặt.
+- Cài đặt có thẻ giới thiệu: logo, tên, phiên bản, tác giả HuyArs và liên kết GitHub.
 
 ## Mới trong 1.4
 - Gom thông báo theo ứng dụng: mỗi ứng dụng một nhóm với tên ứng dụng nổi bật (biểu tượng, số thông báo, huy hiệu chưa đọc), thông báo nằm bên dưới, mới nhất ở trên cùng. Chạm tên ứng dụng để thu gọn / mở rộng, mỗi nhóm hiện sẵn 3 thông báo mới nhất kèm nút “Xem thêm”, giữ lâu tên ứng dụng để đọc hết / xoá cả nhóm / ngừng gom. Tắt được ở Cài đặt > Gom theo ứng dụng.

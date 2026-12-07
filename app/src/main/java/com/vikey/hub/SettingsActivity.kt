@@ -10,6 +10,7 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
@@ -107,6 +108,23 @@ class SettingsActivity : Activity() {
         content.addView(tv("Cài đặt", 30f, ui.tx, true).apply { setPadding(px(20), px(16), px(20), px(4)) })
 
         val ver = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (e: Exception) { "" }
+        // thẻ giới thiệu: logo + tên + phiên bản + tác giả
+        val about = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(px(16), px(22), px(16), px(18)) }
+        about.addView(ImageView(this).apply {
+            setImageDrawable(packageManager.getApplicationIcon(packageName))
+            background = ui.round(ui.segBg, 20); clipToOutline = true
+        }, LinearLayout.LayoutParams(px(84), px(84)))
+        about.addView(tv("VietHub", 24f, ui.tx, true).apply { gravity = Gravity.CENTER; setPadding(0, px(12), 0, 0) })
+        about.addView(tv("Phiên bản ${ver.orEmpty()}", 13f, ui.gray, false).apply { gravity = Gravity.CENTER; setPadding(0, px(2), 0, 0) })
+        about.addView(tv("Tác giả: HuyArs", 15f, ui.tx, false).apply { gravity = Gravity.CENTER; setPadding(0, px(10), 0, 0) })
+        about.addView(tv("github.com/${Updater.REPO}", 13.5f, ui.blue, false).apply {
+            gravity = Gravity.CENTER; setPadding(px(12), px(8), px(12), px(2))
+            setOnClickListener {
+                try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/${Updater.REPO}"))) } catch (e: Exception) { }
+            }
+        })
+        addCard(about)
+
         val on = Perm.enabled(this)
         content.addView(header("Quyền truy cập"))
         addCard(row("Đọc thông báo", if (on) "VietHub đang gom thông báo của máy" else "Chạm để bật “VietHub” trong danh sách",
@@ -123,7 +141,8 @@ class SettingsActivity : Activity() {
             else if (blockedN == 0) "Gom tất cả ứng dụng" else "Gom tất cả, trừ $blockedN ứng dụng",
             tv("›", 22f, ui.gray, false)) {
             startActivity(Intent(this, AppsActivity::class.java))
-        })
+        }, row("Vì sao có thông báo “nội dung nhạy cảm bị ẩn”?", "Android 15+ ẩn mã OTP khỏi ứng dụng đọc thông báo",
+            tv("›", 22f, ui.gray, false)) { Help.showSensitive(this, ui.dark) })
 
         content.addView(header("Giao diện"))
         addCard(seg(listOf("Tự động", "Sáng", "Tối"), prefs.getInt("appTheme", 0)) { i ->
@@ -171,8 +190,6 @@ class SettingsActivity : Activity() {
             row("Có gì mới", "Lịch sử thay đổi của bản đang cài") { showChangelog() }
         )
 
-        content.addView(tv("VietHub by HuyArs $ver", 12f, ui.gray, false).apply { gravity = Gravity.CENTER; setPadding(0, px(24), 0, 0) },
-            LinearLayout.LayoutParams(MATCH, WRAP))
     }
 
     // ---- cập nhật OTA ----
