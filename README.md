@@ -1,4 +1,4 @@
-# VietHub by HuyArs 1.14 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
+# VietHub by HuyArs 1.15 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
 
 Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đẩy lên GitHub để Actions tự build APK.
 
@@ -18,6 +18,9 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 
 Lần đầu: mở VietHub -> chạm khung cam -> bật "VietHub" trong "Truy cập thông báo". Nếu Android 13+ chặn
 (cài ngoài CH Play): Cài đặt > Ứng dụng > VietHub > ⋮ > Cho phép cài đặt bị hạn chế.
+
+## Mới trong 1.15
+- Cài đặt: “Giữ VietHub chạy nền” và “Vì sao có thông báo nội dung nhạy cảm bị ẩn?” có công tắc hiện trạng thái thật (bật / tắt) và dòng giải thích đi kèm; chạm hàng để mở nơi chỉnh hoặc xem giải thích. Trạng thái tự cập nhật khi quay lại màn Cài đặt.
 
 ## Mới trong 1.14
 - Danh sách sát lề trái: bỏ khoảng trống bên trái, chữ bắt đầu ngay sau chấm chưa đọc; mỗi cuộc trò chuyện chỉ hiện 1 dòng nội dung, chạm để mở và đọc đầy đủ.

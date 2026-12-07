@@ -87,6 +87,12 @@ class SettingsActivity : Activity() {
         return row(title, sub, s) { s.toggle() }
     }
 
+    /** Hàng có công tắc chỉ để HIỂN THỊ trạng thái thật của hệ thống (bật / tắt); chạm hàng để mở nơi chỉnh. */
+    private fun statusRow(title: String, sub: String, checked: Boolean, click: () -> Unit): View {
+        val s = Switch(this).apply { isChecked = checked; isClickable = false; isFocusable = false }
+        return row(title, sub, s, click = click)
+    }
+
     private fun seg(opts: List<String>, cur: Int, pick: (Int) -> Unit): View {
         val box = LinearLayout(this).apply { background = ui.round(ui.segBg, 9); setPadding(px(2), px(2), px(2), px(2)) }
         opts.forEachIndexed { i, t ->
@@ -129,15 +135,16 @@ class SettingsActivity : Activity() {
             else "Chạm để bật “VietHub – Trả lời tự động”. Chỉ cần nếu muốn trả lời Facebook ngay trong VietHub; chỉ chạy khi bạn bấm Gửi.",
             tv(if (ReplyAssist.enabled(this)) "Đã bật" else "Chưa bật", 15f, if (ReplyAssist.enabled(this)) ui.green else ui.gray, true)) {
             try { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } catch (e: Exception) { toast("Không mở được cài đặt Trợ năng") }
-        }, row("Giữ VietHub chạy nền", "Tắt tối ưu pin cho VietHub để thông báo và trạng thái đã đọc cập nhật tức thì, không bị hệ thống tắt ngầm",
-            tv("›", 22f, ui.gray, false)) {
+        }, statusRow("Giữ VietHub chạy nền",
+            if (Help.batteryUnrestricted(this)) "Đã bật: VietHub không bị tối ưu pin nên không bị hệ thống tắt ngầm. Chạm để xem lại."
+            else "Chưa bật: chạm, chọn “Tất cả ứng dụng” > VietHub > “Không tối ưu hoá” để thông báo và trạng thái đã đọc cập nhật tức thì.",
+            Help.batteryUnrestricted(this)) {
             try { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) } catch (e: Exception) { toast("Máy không có màn cài đặt này") }
         })
 
         content.addView(header("Ứng dụng được gom"))
         addCard(*AppFilter.GROUPS.map { (g, apps) -> row(g, apps, null) }.toTypedArray(),
-            row("Vì sao có thông báo “nội dung nhạy cảm bị ẩn”?", "Android 15+ ẩn mã OTP khỏi ứng dụng đọc thông báo",
-            tv("›", 22f, ui.gray, false)) { Help.showSensitive(this, ui.dark) })
+            sensitiveRow())
 
         content.addView(header("Giao diện"))
         addCard(seg(listOf("Tự động", "Sáng", "Tối"), prefs.getInt("appTheme", 0)) { i ->
@@ -203,6 +210,18 @@ class SettingsActivity : Activity() {
             row("Có gì mới", "Lịch sử thay đổi của bản đang cài") { showChangelog() }
         )
 
+    }
+
+    /** Công tắc bật = VietHub thấy được nội dung nhạy cảm; tắt = Android 15+ đang ẩn (xem giải thích khi chạm). */
+    private fun sensitiveRow(): View {
+        val v = Help.sensitiveVisible(this)
+        val sub = when (v) {
+            true -> if (android.os.Build.VERSION.SDK_INT < 35) "Bật: máy chạy Android dưới 15 nên không có cơ chế ẩn nội dung nhạy cảm."
+                else "Bật: VietHub đang được xem nội dung nhạy cảm (OTP). Chạm để xem giải thích."
+            false -> "Tắt: Android 15+ đang ẩn mã OTP khỏi VietHub. Chạm để xem vì sao và cách bật."
+            null -> "Không xác định được trạng thái trên máy này. Chạm để xem giải thích."
+        }
+        return statusRow("Vì sao có thông báo “nội dung nhạy cảm bị ẩn”?", sub, v == true) { Help.showSensitive(this, ui.dark) }
     }
 
     // ---- cập nhật OTA ----

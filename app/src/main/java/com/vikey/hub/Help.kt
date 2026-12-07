@@ -15,6 +15,25 @@ object Help {
      * Android 15+ thay nội dung thông báo có mã xác thực (OTP) / dữ liệu nhạy cảm bằng một dòng
      * kiểu "Sensitive notification content hidden" trước khi đưa cho ứng dụng đọc thông báo.
      */
+    /** VietHub đã được miễn tối ưu pin (không bị hệ thống tắt ngầm) chưa. */
+    fun batteryUnrestricted(ctx: Context): Boolean = try {
+        (ctx.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isIgnoringBatteryOptimizations(ctx.packageName)
+    } catch (e: Exception) { false }
+
+    /**
+     * VietHub có được thấy nội dung nhạy cảm (OTP) không: true = thấy, false = bị ẩn, null = không xác định.
+     * Android dưới 15 không có cơ chế ẩn nên luôn là true.
+     */
+    fun sensitiveVisible(ctx: Context): Boolean? {
+        if (android.os.Build.VERSION.SDK_INT < 35) return true
+        return try {
+            val ao = ctx.getSystemService(Context.APP_OPS_SERVICE) as android.app.AppOpsManager
+            @Suppress("DEPRECATION")
+            ao.checkOpNoThrow("android:receive_sensitive_notifications", android.os.Process.myUid(), ctx.packageName) ==
+                android.app.AppOpsManager.MODE_ALLOWED
+        } catch (e: Exception) { null }
+    }
+
     fun looksRedacted(title: String, text: String): Boolean {
         val s = Fmt.fold("$title $text")
         if (s.length > 120) return false
