@@ -505,15 +505,38 @@ class MainActivity : Activity() {
         bar.addView(btn("Xoá", ui.red) { dlg.dismiss(); NotifStore.deleteIds(this, ids) }, LinearLayout.LayoutParams(0, WRAP, 1f))
         card.addView(bar)
 
-        dlg.setContentView(FrameLayout(this).apply {
-            setPadding(px(12), px(12), px(12), px(12))
-            addView(card, FrameLayout.LayoutParams(MATCH, WRAP))
-        })
+        // Cửa sổ phủ kín màn hình, thẻ nằm sát đáy. Khi bàn phím mở, đẩy cả thẻ lên trên bàn phím
+        // (khung chat tự thu nhỏ) để không có gì bị bàn phím đè; chạm vùng trống để đóng.
+        val basePad = px(12)
+        val root = FrameLayout(this).apply {
+            setPadding(basePad, basePad, basePad, basePad)
+            setOnClickListener { dlg.dismiss() }
+        }
+        card.isClickable = true
+        root.addView(card, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
+        dlg.setContentView(root)
         dlg.window?.apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
             setGravity(Gravity.BOTTOM)
-            setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+            setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or WindowManager.LayoutParams.SOFT_INPUT_STATE_UNCHANGED)
+            // Phòng khi hệ thống không tự co cửa sổ (Android mới / một số hãng): tự đo phần bàn phím che rồi chừa chỗ.
+            val decor = decorView
+            val frame = android.graphics.Rect()
+            val loc = IntArray(2)
+            var lastPad = -1
+            decor.viewTreeObserver.addOnGlobalLayoutListener {
+                decor.getWindowVisibleDisplayFrame(frame)
+                root.getLocationOnScreen(loc)
+                val overlap = maxOf(0, loc[1] + root.height - frame.bottom)
+                val pad = basePad + overlap
+                if (pad != lastPad) {
+                    val grew = lastPad >= 0 && pad > lastPad
+                    lastPad = pad
+                    root.setPadding(basePad, basePad, basePad, pad)
+                    if (grew) scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }   // bàn phím vừa mở: cuộn tới tin mới nhất
+                }
+            }
         }
         dlg.show()
     }
@@ -579,21 +602,23 @@ class MainActivity : Activity() {
         }
 
         init {
-            val row = LinearLayout(this@MainActivity).apply { setPadding(px(if (grouped) 16 else 10), px(10), px(14), px(10)) }
+            // nội dung sát lề trái: chấm chưa đọc nằm trong cột hẹp, chữ bắt đầu ngay sau đó
+            val row = LinearLayout(this@MainActivity).apply { setPadding(px(8), px(9), px(14), px(9)) }
             dot.background = ui.circle(ui.blue)
             if (grouped) {
                 val gutter = FrameLayout(this@MainActivity)
                 gutter.addView(dot, FrameLayout.LayoutParams(px(8), px(8), Gravity.CENTER_HORIZONTAL or Gravity.TOP).apply { topMargin = px(7) })
-                row.addView(gutter, LinearLayout.LayoutParams(px(48), WRAP))
+                row.addView(gutter, LinearLayout.LayoutParams(px(18), WRAP))
             } else {
-                row.addView(dot, LinearLayout.LayoutParams(px(8), px(8)).apply { topMargin = px(16); rightMargin = px(6) })
-                row.addView(icon, LinearLayout.LayoutParams(px(40), px(40)).apply { rightMargin = px(12) })
+                row.addView(dot, LinearLayout.LayoutParams(px(8), px(8)).apply { topMargin = px(16); rightMargin = px(4) })
+                row.addView(icon, LinearLayout.LayoutParams(px(40), px(40)).apply { rightMargin = px(10) })
             }
             val col = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
             val l1 = LinearLayout(this@MainActivity).apply { gravity = Gravity.CENTER_VERTICAL }
             name.maxLines = 1; name.ellipsize = TextUtils.TruncateAt.END
             title.maxLines = 1; title.ellipsize = TextUtils.TruncateAt.END
-            body.maxLines = 2; body.ellipsize = TextUtils.TruncateAt.END
+            // chỉ 1 dòng nội dung; muốn đọc đầy đủ thì chạm để mở cuộc trò chuyện
+            body.maxLines = 1; body.ellipsize = TextUtils.TruncateAt.END; body.setSingleLine(true)
             cnt.background = ui.round(ui.blue, 9); cnt.setPadding(px(6), px(1), px(6), px(1)); cnt.visibility = View.GONE
             val titleRow = LinearLayout(this@MainActivity).apply { gravity = Gravity.CENTER_VERTICAL }
             titleRow.addView(title, LinearLayout.LayoutParams(0, WRAP, 1f))
@@ -609,7 +634,7 @@ class MainActivity : Activity() {
             row.addView(thumb, LinearLayout.LayoutParams(px(52), px(52)).apply { leftMargin = px(10); gravity = Gravity.CENTER_VERTICAL })
             root.addView(row)
             root.addView(View(this@MainActivity).apply { setBackgroundColor(ui.sep) },
-                LinearLayout.LayoutParams(MATCH, 1).apply { leftMargin = px(if (grouped) 64 else 70) })
+                LinearLayout.LayoutParams(MATCH, 1).apply { leftMargin = px(if (grouped) 26 else 70) })
             root.tag = this
         }
     }
@@ -628,8 +653,8 @@ class MainActivity : Activity() {
             root.setBackgroundColor(hdrBg)
             line.setBackgroundColor(ui.sep)
             root.addView(line, LinearLayout.LayoutParams(MATCH, 1))
-            val row = LinearLayout(this@MainActivity).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(px(16), px(12), px(16), px(12)) }
-            row.addView(icon, LinearLayout.LayoutParams(px(36), px(36)).apply { rightMargin = px(12) })
+            val row = LinearLayout(this@MainActivity).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(px(10), px(12), px(14), px(12)) }
+            row.addView(icon, LinearLayout.LayoutParams(px(36), px(36)).apply { rightMargin = px(10) })
             val col = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
             name.maxLines = 1; name.ellipsize = TextUtils.TruncateAt.END
             col.addView(name); col.addView(sub)
@@ -667,7 +692,7 @@ class MainActivity : Activity() {
                     h.root
                 }
                 is Row.More -> {
-                    val t = (cv as? TextView) ?: tv("", 14f, ui.blue, true).apply { setPadding(px(64), px(10), px(16), px(12)) }
+                    val t = (cv as? TextView) ?: tv("", 14f, ui.blue, true).apply { setPadding(px(26), px(10), px(16), px(12)) }
                     t.text = if (r.expanded) "Thu gọn" else "Xem thêm ${r.hidden} mục"
                     t as View
                 }

@@ -1,3 +1,7 @@
+## Mới trong 1.14
+- Danh sách sát lề trái: bỏ khoảng trống bên trái, chữ bắt đầu ngay sau chấm chưa đọc; mỗi cuộc trò chuyện chỉ hiện 1 dòng nội dung, chạm để mở và đọc đầy đủ.
+- Khung trả lời tự đẩy lên trên bàn phím: khi bàn phím mở, cả khung (ô nhập, các nút) nằm trên bàn phím, phần hội thoại tự thu nhỏ và cuộn tới tin mới nhất, không bị bàn phím đè. Chạm vùng trống phía trên để đóng.
+
 ## Mới trong 1.13
 - Tạm thời bỏ tính năng bật thông báo cho tất cả ứng dụng: bỏ màn “Chọn ứng dụng gom thông báo”, bỏ bước chọn ứng dụng khi cài lần đầu và mục “Ngừng gom”.
 - Chỉ gom thông báo của các ứng dụng cơ bản: Cuộc gọi, Tin nhắn; Facebook, TikTok; Zalo, Messenger, Telegram; các ứng dụng Email (Gmail, Outlook, Yahoo Mail... và mọi thông báo loại email). Danh sách này hiện ở Cài đặt > Ứng dụng được gom.
