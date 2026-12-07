@@ -118,8 +118,12 @@ object ReplyHub {
         true
     } catch (e: PendingIntent.CanceledException) { false }
 
-    /** 2 = mở đúng cuộc trò chuyện, 1 = chỉ mở được ứng dụng, 0 = không mở được. */
-    fun open(ctx: Context, key: String, conv: String, pkg: String): Int {
+    /**
+     * 2 = mở đúng cuộc trò chuyện, 5 = mở ứng dụng và đang tự tìm đúng cuộc trò chuyện theo tên (qua Trợ năng),
+     * 1 = chỉ mở được ứng dụng, 0 = không mở được.
+     * Thông báo đã đọc ở ứng dụng chính thì liên kết gốc có thể đã mất: khi đó mở lại ứng dụng đó và bấm vào đúng tên cuộc trò chuyện.
+     */
+    fun open(ctx: Context, key: String, conv: String, pkg: String, title: String = ""): Int {
         val cands = ArrayList<PendingIntent>()
         HubListener.liveRefs(pkg, conv, key).forEach { r -> r.open?.let { cands.add(it) } }
         refs[key]?.open?.let { cands.add(it) }
@@ -127,6 +131,8 @@ object ReplyHub {
         for (pi in cands) if (send(ctx, pi)) return 2
         val i = ctx.packageManager.getLaunchIntentForPackage(pkg) ?: return 0
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        return try { ctx.startActivity(i); 1 } catch (e: Exception) { 0 }
+        val find = title.isNotBlank() && ReplyAssist.enabled(ctx)
+        if (find) ReplyAssist.requestOpen(pkg, title)
+        return try { ctx.startActivity(i); if (find) 5 else 1 } catch (e: Exception) { ReplyAssist.cancelOpen(); 0 }
     }
 }

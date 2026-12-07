@@ -533,11 +533,12 @@ class MainActivity : Activity() {
             cm.setPrimaryClip(ClipData.newPlainText("VietHub", t))
             // gửi tự động chỉ khi mở được ĐÚNG cuộc trò chuyện (tránh điền nhầm vào chỗ khác)
             if (auto) ReplyAssist.request(c.pkg, t, key, c.app, c.title)
-            val r = ReplyHub.open(this, key, c.conv, c.pkg)
+            val r = ReplyHub.open(this, key, c.conv, c.pkg, c.title)
             if (auto && r != 2) ReplyAssist.cancel()
             dlg.dismiss()
             toast(when (r) {
                 2 -> if (auto) "Đang mở cuộc trò chuyện và gửi tự động…" else "Đã chép tin. Dán vào ô nhắn tin của cuộc trò chuyện rồi gửi."
+                5 -> "Đã chép tin. Đang mở đúng cuộc trò chuyện, hãy dán vào ô nhắn tin rồi gửi."
                 1 -> "Đã chép tin và mở ứng dụng. Hãy vào đúng cuộc trò chuyện, dán rồi gửi."
                 else -> "Đã chép tin nhưng không mở được ứng dụng"
             })
@@ -699,6 +700,7 @@ class MainActivity : Activity() {
             3 -> toast("Đang gọi lại bằng ứng dụng ${c.app}…")
             4 -> {}
             2 -> toast("Ứng dụng này không có nút gọi lại. Đã mở cuộc trò chuyện, hãy bấm gọi trong đó.")
+            5 -> toast("Đã mở ${c.app} và đang tìm đúng cuộc trò chuyện “${c.title}”…")
             1 -> toast("Không còn liên kết tới cuộc trò chuyện, đã mở ứng dụng ${c.app}")
             else -> toast("Không gọi lại được")
         }
@@ -706,9 +708,10 @@ class MainActivity : Activity() {
 
     /** Mở đúng cuộc trò chuyện trong ứng dụng gốc (nếu còn liên kết), không thì mở ứng dụng. */
     private fun openConv(c: Conversation) {
-        when (ReplyHub.open(this, c.replyKey, c.conv, c.pkg)) {
+        when (ReplyHub.open(this, c.replyKey, c.conv, c.pkg, c.title)) {
             2 -> {}
-            1 -> toast("Không còn liên kết tới đúng cuộc trò chuyện (thông báo gốc đã bị xoá hoặc máy đã khởi động lại), đã mở ứng dụng")
+            5 -> toast("Thông báo gốc đã mất liên kết. Đã mở ${c.app} và đang tìm đúng cuộc trò chuyện “${c.title}”…")
+            1 -> toast("Không còn liên kết tới đúng cuộc trò chuyện (thông báo gốc đã bị xoá hoặc máy đã khởi động lại), đã mở ứng dụng. Bật Trợ năng của VietHub để tự mở đúng cuộc trò chuyện.")
             else -> toast("Không mở được ứng dụng")
         }
     }

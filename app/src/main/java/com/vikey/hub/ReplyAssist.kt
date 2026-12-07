@@ -22,8 +22,19 @@ class ReplyAssist : AccessibilityService() {
         val until: Long, var filled: Boolean = false
     )
 
+    /** Việc "tìm và mở đúng cuộc trò chuyện" khi thông báo gốc đã mất liên kết: chỉ chạy vài giây sau khi mở ứng dụng. */
+    private class OpenJob(val pkg: String, val title: String, val until: Long)
+
     companion object {
         @Volatile private var job: Job? = null
+        @Volatile private var openJob: OpenJob? = null
+
+        /** Sau khi mở ứng dụng gốc: tìm dòng có đúng tên cuộc trò chuyện rồi bấm vào (tối đa 12 giây). */
+        fun requestOpen(pkg: String, title: String) {
+            openJob = OpenJob(pkg, title.trim(), System.currentTimeMillis() + 12_000L)
+        }
+
+        fun cancelOpen() { openJob = null }
 
         /** Dịch vụ Trợ năng của VietHub đã được người dùng bật chưa. */
         fun enabled(ctx: Context): Boolean =
@@ -44,8 +55,44 @@ class ReplyAssist : AccessibilityService() {
 
     private val handler = Handler(Looper.getMainLooper())
     private val attempt = Runnable { step() }
+    private val openAttempt = Runnable { stepOpen() }
+
+    private fun stepOpen() {
+        val o = openJob ?: return
+        if (System.currentTimeMillis() > o.until) { openJob = null; return }
+        val root = rootInActiveWindow ?: return
+        if (root.packageName?.toString() != o.pkg) return
+        val want = Fmt.fold(o.title).trim()
+        if (want.isEmpty()) { openJob = null; return }
+        var hit: AccessibilityNodeInfo? = null
+        fun walk(x: AccessibilityNodeInfo, depth: Int) {
+            if (depth > 40 || hit != null) return
+            val label = Fmt.fold((x.text?.toString() ?: x.contentDescription?.toString()).orEmpty()).trim()
+            // khớp nguyên tên (không khớp một phần) để không bấm nhầm cuộc trò chuyện khác
+            if (x.isVisibleToUser && !x.isEditable && label == want) {
+                var t: AccessibilityNodeInfo? = x
+                var up = 0
+                while (t != null && !t.isClickable && up < 5) { t = t.parent; up++ }
+                if (t != null && t.isClickable) { hit = t; return }
+            }
+            for (i in 0 until x.childCount) { val c = x.getChild(i) ?: continue; walk(c, depth + 1) }
+        }
+        walk(root, 0)
+        val t = hit
+        if (t != null && t.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+            openJob = null
+        } else {
+            handler.removeCallbacks(openAttempt)
+            handler.postDelayed(openAttempt, 700)   // danh sách còn đang tải: thử lại tới hết hạn
+        }
+    }
 
     override fun onAccessibilityEvent(e: AccessibilityEvent?) {
+        val o = openJob
+        if (o != null && e != null && e.packageName?.toString() == o.pkg) {
+            if (System.currentTimeMillis() > o.until) openJob = null
+            else { handler.removeCallbacks(openAttempt); handler.postDelayed(openAttempt, 500) }
+        }
         val j = job ?: return
         if (e == null || e.packageName?.toString() != j.pkg) return
         if (System.currentTimeMillis() > j.until) { finish(j, false); return }
@@ -53,7 +100,7 @@ class ReplyAssist : AccessibilityService() {
         handler.postDelayed(attempt, 350)
     }
 
-    override fun onInterrupt() { job = null }
+    override fun onInterrupt() { job = null; openJob = null }
 
     private fun toast(s: String) = Toast.makeText(applicationContext, s, Toast.LENGTH_LONG).show()
 
