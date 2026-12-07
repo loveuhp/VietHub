@@ -19,7 +19,8 @@ object Diag {
 
     private fun file(ctx: Context) = File(File(ctx.filesDir, "hub").also { it.mkdirs() }, "diag.txt")
 
-    fun wanted(pkg: String) = pkg.startsWith("com.facebook") || pkg.contains("zalo")
+    fun wanted(pkg: String) = pkg.startsWith("com.facebook") || pkg.contains("zalo") ||
+        pkg.contains("dialer") || pkg.contains("telecom") || pkg.contains("incallui") || pkg.contains("phone")
 
     @Synchronized private fun append(ctx: Context, s: String) {
         try {

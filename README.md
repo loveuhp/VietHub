@@ -1,4 +1,4 @@
-# VietHub by HuyArs 1.20 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
+# VietHub by HuyArs 1.22 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
 
 Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đẩy lên GitHub để Actions tự build APK.
 
@@ -18,6 +18,12 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 
 Lần đầu: mở VietHub -> chạm khung cam -> bật "VietHub" trong "Truy cập thông báo". Nếu Android 13+ chặn
 (cài ngoài CH Play): Cài đặt > Ứng dụng > VietHub > ⋮ > Cho phép cài đặt bị hạn chế.
+
+## Mới trong 1.22
+- Honor / Huawei (MagicOS): nhận thêm ứng dụng gọi điện và tin nhắn có tên gói com.hihonor.* hoặc *.contacts.
+
+## Mới trong 1.21
+- Cuộc gọi: nhận thông báo cuộc gọi / cuộc gọi nhỡ của mọi hãng máy (theo loại thông báo call / missed_call và từ khoá dialer, incallui, telecom... trong tên gói), tự nhớ ứng dụng gọi điện của máy bạn. Chẩn đoán cũng ghi thông báo của ứng dụng gọi điện.
 
 ## Mới trong 1.20
 - Khung hội thoại cập nhật theo thời gian thực: đang mở mà có tin mới (hoặc ảnh, tin bạn trả lời ở ứng dụng gốc) thì tự hiện thêm và cuộn xuống tin mới nhất, tự đánh dấu đã đọc.

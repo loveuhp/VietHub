@@ -44,16 +44,43 @@ object AppFilter {
 
     private val prefixes = listOf("org.telegram", "com.zing.zalo", "com.android.email", "com.samsung.android.email")
 
+    /** Tên gói của ứng dụng điện thoại / tin nhắn mỗi hãng một khác: nhận theo từ khoá trong tên gói. */
+    private val phoneWords = listOf("dialer", "incallui", "telecom", "telephony", "com.android.phone", ".mms", "messaging",
+        "hihonor", "contacts")   // Honor / Huawei: com.hihonor.*, com.android.contacts
+
+    /** Ứng dụng đã học được từ thông báo cuộc gọi (category call / missed_call) của máy này. */
+    @Volatile private var learned: Set<String>? = null
+
+    private fun learnedSet(ctx: Context): Set<String> =
+        learned ?: ctx.getSharedPreferences("hub", Context.MODE_PRIVATE).getStringSet("learnedCallPkgs", emptySet())!!.toSet().also { learned = it }
+
+    private fun isCallCategory(c: String?) = c == "call" || c == "missed_call" || c == "missed call"
+
+    private fun byPackage(pkg: String) = pkg in exact || prefixes.any { pkg.startsWith(it) } || phoneWords.any { pkg.contains(it) }
+
     fun allows(pkg: String, category: String? = null): Boolean {
         if (category == Notification.CATEGORY_EMAIL) return true
-        return pkg in exact || prefixes.any { pkg.startsWith(it) }
+        return byPackage(pkg)
     }
 
-    fun allows(ctx: Context, pkg: String, category: String? = null) = allows(pkg, category)
+    fun allows(ctx: Context, pkg: String, category: String? = null): Boolean =
+        allows(pkg, category) || isCallCategory(category) || pkg in learnedSet(ctx)
 
-    /** Dùng khi gom thông báo. */
-    fun gathers(ctx: Context, pkg: String, category: String? = null) = allows(pkg, category)
+    /** Dùng khi gom thông báo. Thông báo cuộc gọi của ứng dụng lạ (hãng máy khác) được nhận và nhớ lại tên gói. */
+    fun gathers(ctx: Context, pkg: String, category: String? = null): Boolean {
+        if (allows(pkg, category)) return true
+        if (isCallCategory(category)) {
+            val set = learnedSet(ctx)
+            if (pkg !in set) {
+                val n = set + pkg
+                learned = n
+                ctx.getSharedPreferences("hub", Context.MODE_PRIVATE).edit().putStringSet("learnedCallPkgs", n).apply()
+            }
+            return true
+        }
+        return pkg in learnedSet(ctx)
+    }
 
     /** Dùng khi hiện danh sách / đếm chưa đọc (thông báo cũ của ứng dụng đã bỏ không còn hiện). */
-    fun shows(pkg: String) = allows(pkg, null) || pkg == "com.vikey.hub"
+    fun shows(ctx: Context, pkg: String) = byPackage(pkg) || pkg == "com.vikey.hub" || pkg in learnedSet(ctx)
 }

@@ -208,7 +208,7 @@ class MainActivity : Activity() {
     }
 
     private fun refresh() {
-        val all = NotifStore.snapshot(this).filter { AppFilter.shows(it.pkg) }
+        val all = NotifStore.snapshot(this).filter { AppFilter.shows(this, it.pkg) }
         snap = all
         val unread = all.count { !it.read }
         sub.text = (if (unread > 0) "$unread chưa đọc" else "Đã đọc hết") + "  ·  Tác giả HuyArs"
