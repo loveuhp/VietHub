@@ -40,12 +40,12 @@ object Diag {
     private fun cut(s: String, n: Int = 160) = if (s.length > n) s.substring(0, n) + "…" else s
 
     @Suppress("DEPRECATION")
-    private fun describe(v: Any?, depth: Int = 0): String = when (v) {
+    private fun describe(v: Any?, depth: Int = 0, lim: Int = 160): String = when (v) {
         null -> "null"
-        is CharSequence -> "\"" + cut(v.toString().replace("\n", "⏎")) + "\""
-        is Bundle -> if (depth > 2) "Bundle" else v.keySet().joinToString(", ", "{", "}") { k -> k + "=" + describe(v.get(k), depth + 1) }
+        is CharSequence -> "\"" + cut(v.toString().replace("\n", "⏎"), lim) + "\""
+        is Bundle -> if (depth > 2) "Bundle" else v.keySet().joinToString(", ", "{", "}") { k -> k + "=" + describe(v.get(k), depth + 1, lim) }
         is android.graphics.Bitmap -> "Bitmap ${v.width}x${v.height}"
-        is Array<*> -> if (depth > 2) "Array[${v.size}]" else v.take(8).joinToString("; ", "[${v.size}: ", "]") { describe(it, depth + 1) }
+        is Array<*> -> if (depth > 2) "Array[${v.size}]" else v.take(8).joinToString("; ", "[${v.size}: ", "]") { describe(it, depth + 1, lim) }
         is android.os.Parcelable -> v.javaClass.simpleName + ":" + cut(v.toString(), 120)
         else -> v.javaClass.simpleName + ":" + cut(v.toString(), 80)
     }
@@ -61,7 +61,7 @@ object Diag {
                 .append(" allowedByFilter=").append(allowed).append('\n')
             sb.append("ticker=").append(describe(n.tickerText)).append(" largeIcon=").append(n.getLargeIcon() != null).append('\n')
             val ex = n.extras
-            if (ex != null) for (k in ex.keySet().sorted()) sb.append("  ").append(k).append(" = ").append(describe(ex.get(k))).append('\n')
+            if (ex != null) for (k in ex.keySet().sorted()) sb.append("  ").append(k).append(" = ").append(describe(ex.get(k), 0, if (k.startsWith("extra", ignoreCase = true) || k.startsWith("EXTRA")) 2000 else 160)).append('\n')
             n.actions?.forEach { a ->
                 sb.append("  action \"").append(a.title).append("\" remoteInputs=").append(a.remoteInputs?.size ?: 0)
                     .append(" freeForm=").append(a.remoteInputs?.any { it.allowFreeFormInput } == true).append('\n')

@@ -1,4 +1,4 @@
-# VietHub by HuyArs 1.16 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
+# VietHub by HuyArs 1.18 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
 
 Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đẩy lên GitHub để Actions tự build APK.
 
@@ -18,6 +18,12 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 
 Lần đầu: mở VietHub -> chạm khung cam -> bật "VietHub" trong "Truy cập thông báo". Nếu Android 13+ chặn
 (cài ngoài CH Play): Cài đặt > Ứng dụng > VietHub > ⋮ > Cho phép cài đặt bị hạn chế.
+
+## Mới trong 1.18
+- Chẩn đoán: ghi đầy đủ hơn các trường riêng của ứng dụng (ví dụ danh sách tin Zalo có thông tin ảnh) để tìm cách hiện ảnh Zalo và nội dung bình luận Facebook.
+
+## Mới trong 1.17
+- Gửi ảnh: khung trả lời có nút 🖼. Chọn ảnh trong máy, VietHub mở màn Chia sẻ của ứng dụng gốc (Zalo, Messenger, Telegram...) để bạn chọn người nhận và gửi (thông báo chỉ cho trả lời bằng chữ nên không gửi thẳng ảnh được).
 
 ## Mới trong 1.16
 - Sửa Cài đặt: “Giữ VietHub chạy nền” và “Vì sao có thông báo nội dung nhạy cảm bị ẩn?” hiện nhãn trạng thái “Đã bật / Chưa bật” (kiểm tra thật trên máy, không phải công tắc) thay cho công tắc; chạm hàng để mở nơi chỉnh hoặc xem giải thích.

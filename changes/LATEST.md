@@ -1,2 +1,2 @@
-## Mới trong 1.16
-- Sửa Cài đặt: “Giữ VietHub chạy nền” và “Vì sao có thông báo nội dung nhạy cảm bị ẩn?” hiện nhãn trạng thái “Đã bật / Chưa bật” (kiểm tra thật trên máy, không phải công tắc) thay cho công tắc; chạm hàng để mở nơi chỉnh hoặc xem giải thích.
+## Mới trong 1.18
+- Chẩn đoán: ghi đầy đủ hơn các trường riêng của ứng dụng (ví dụ danh sách tin Zalo có thông tin ảnh) để tìm cách hiện ảnh Zalo và nội dung bình luận Facebook.

@@ -480,6 +480,17 @@ class MainActivity : Activity() {
             } else viaClipboard(t)   // thông báo gốc đã hết hiệu lực: chuyển sang cách chép & mở
         }
         row.addView(et, LinearLayout.LayoutParams(0, WRAP, 1f))
+        // Gửi ảnh: thông báo chỉ nhận được chữ nên ảnh đi qua nút Chia sẻ của ứng dụng gốc (chọn ảnh, rồi chọn người nhận trong đó)
+        val pic = tv("🖼", 20f, ui.blue, false).apply {
+            setPadding(px(10), px(6), px(2), px(6))
+            setOnClickListener {
+                pickPkg = c.pkg; pickApp = c.app
+                try {
+                    startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), reqPickImage)
+                } catch (e: Exception) { toast("Không mở được trình chọn ảnh") }
+            }
+        }
+        row.addView(pic)
         row.addView(send)
         card.addView(row)
         if (!quick) {
@@ -539,6 +550,28 @@ class MainActivity : Activity() {
             }
         }
         dlg.show()
+    }
+
+    private val reqPickImage = 21
+    private var pickPkg = ""
+    private var pickApp = ""
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(req: Int, res: Int, data: Intent?) {
+        super.onActivityResult(req, res, data)
+        if (req != reqPickImage || res != RESULT_OK) return
+        val uri = data?.data ?: return
+        val pkg = pickPkg
+        if (pkg.isEmpty()) return
+        try {
+            val send = Intent(Intent.ACTION_SEND).setType(contentResolver.getType(uri) ?: "image/*")
+                .putExtra(Intent.EXTRA_STREAM, uri).setPackage(pkg)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(send)
+            toast("Chọn đúng người nhận trong $pickApp để gửi ảnh")
+        } catch (e: Exception) {
+            toast("$pickApp không nhận ảnh chia sẻ từ VietHub")
+        }
     }
 
     /** Gọi lại cuộc gọi nhỡ: bấm nút "Gọi lại" của ứng dụng gốc, không có thì quay số, không có số thì mở cuộc trò chuyện. */
