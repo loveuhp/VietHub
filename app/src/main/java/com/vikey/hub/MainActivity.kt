@@ -98,6 +98,9 @@ class MainActivity : Activity() {
         window.decorView.systemUiVisibility = if (ui.dark) 0 else
             View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         setContentView(build())
+        // lần cài đầu: chọn ứng dụng nào được nhận thông báo trước khi dùng
+        if (b == null && AppFilter.needsSetup(this))
+            startActivity(Intent(this, AppsActivity::class.java).putExtra("setup", true))
         NotifStore.listen(onChange)
         NotifStore.purge(this)
         // OTA: tự kiểm tra bản mới trên GitHub (nền, tối đa 6 giờ một lần)
@@ -331,7 +334,7 @@ class MainActivity : Activity() {
     }
 
     /** Một bong bóng tin nhắn: tin đến nằm trái, tin do bạn gửi nằm phải (màu xanh). */
-    private fun bubble(text: String, out: Boolean, time: Long, img: String = ""): View {
+    private fun bubble(text: String, out: Boolean, time: Long, img: String = "", call: Boolean = false): View {
         val wrap = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = if (out) Gravity.END else Gravity.START
@@ -356,6 +359,12 @@ class MainActivity : Activity() {
             wrap.addView(iv, LinearLayout.LayoutParams(WRAP, WRAP).apply { bottomMargin = px(4) })
         }
         if (text.isNotBlank() || bmp == null) wrap.addView(t, LinearLayout.LayoutParams(WRAP, WRAP))
+        if (call && !out) {
+            // cuộc gọi: hiện giữa khung chat, đỏ nếu là cuộc gọi nhỡ
+            wrap.gravity = Gravity.CENTER_HORIZONTAL
+            t.text = "📞 $text"
+            t.setTextColor(if (Calls.missed(text)) ui.red else ui.tx)
+        }
         wrap.addView(tv(Fmt.time(time), 11f, ui.gray, false).apply { setPadding(px(6), px(2), px(6), 0) },
             LinearLayout.LayoutParams(WRAP, WRAP))
         return wrap
@@ -423,7 +432,7 @@ class MainActivity : Activity() {
         for (m in msgs) {
             // chỉ có một tin đến: hiện bản đầy đủ (cả lịch sử / văn bản dài) nếu có
             val body = if (incoming == 1 && !m.out && m.full.isNotBlank()) m.full else m.text.ifBlank { m.full }
-            chat.addView(bubble(body, m.out, m.time, m.img), LinearLayout.LayoutParams(MATCH, WRAP))
+            chat.addView(bubble(body, m.out, m.time, m.img, m.call), LinearLayout.LayoutParams(MATCH, WRAP))
         }
         val scroll = ScrollView(this)
         card.chat = scroll   // khung chat co giãn theo chỗ còn trống (bàn phím mở thì thu nhỏ), ô nhập và nút luôn hiện
@@ -494,6 +503,9 @@ class MainActivity : Activity() {
         bar.addView(btn("Mở ứng dụng", ui.blue) {
             dlg.dismiss(); openConv(c)
         }, LinearLayout.LayoutParams(0, WRAP, 1f))
+        if (c.items.any { it.call && !it.out }) bar.addView(btn("📞 Gọi lại", ui.green) {
+            dlg.dismiss(); callBack(c)
+        }, LinearLayout.LayoutParams(0, WRAP, 1f))
         bar.addView(btn(if (c.pinned) "Bỏ ghim" else "Ghim", ui.blue) {
             dlg.dismiss(); NotifStore.setPinned(this, ids, !c.pinned)
         }, LinearLayout.LayoutParams(0, WRAP, 1f))
@@ -511,6 +523,18 @@ class MainActivity : Activity() {
             setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         }
         dlg.show()
+    }
+
+    /** Gọi lại cuộc gọi nhỡ: bấm nút "Gọi lại" của ứng dụng gốc, không có thì quay số, không có số thì mở cuộc trò chuyện. */
+    private fun callBack(c: Conversation) {
+        val txt = c.items.filter { it.call && !it.out }.joinToString(" ") { it.title + " " + it.text }
+        when (ReplyHub.callBack(this, c.replyKey, c.conv, c.pkg, txt)) {
+            3 -> toast("Đang gọi lại bằng ứng dụng ${c.app}…")
+            4 -> {}
+            2 -> toast("Ứng dụng này không có nút gọi lại. Đã mở cuộc trò chuyện, hãy bấm gọi trong đó.")
+            1 -> toast("Không còn liên kết tới cuộc trò chuyện, đã mở ứng dụng ${c.app}")
+            else -> toast("Không gọi lại được")
+        }
     }
 
     /** Mở đúng cuộc trò chuyện trong ứng dụng gốc (nếu còn liên kết), không thì mở ứng dụng. */
@@ -673,7 +697,8 @@ class MainActivity : Activity() {
                     h.cnt.text = c.unread.toString()
                     h.cnt.visibility = if (c.unread > 1) View.VISIBLE else View.GONE
                     val prev = p.text.ifBlank { p.full.lineSequence().firstOrNull().orEmpty() }
-                    h.body.text = (if (p.out) "Bạn: " else "") + prev
+                    h.body.text = (if (p.out) "Bạn: " else "") + (if (p.call) "📞 " else "") + prev
+                    h.body.setTextColor(if (p.call && (Calls.missed(p.text) || Calls.missed(p.title))) ui.red else ui.gray)
                     h.body.visibility = if (prev.isBlank()) View.GONE else View.VISIBLE
                     val pic = c.items.firstOrNull { it.img.isNotEmpty() }
                     val pb = if (pic != null) Images.load(this@MainActivity, pic.img, 160) else null

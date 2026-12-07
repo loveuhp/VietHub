@@ -20,7 +20,9 @@ object NotifStore {
         /** Tin do chính bạn gửi (trả lời), không phải tin đến. */
         var out: Boolean = false,
         /** Tên file ảnh đính kèm (trong files/hub/img), rỗng nếu không có ảnh. */
-        var img: String = ""
+        var img: String = "",
+        /** Là thông báo cuộc gọi (nhỡ / đến). */
+        var call: Boolean = false
     ) {
         /** Cuộc trò chuyện: cùng ứng dụng + cùng tên người gửi / nhóm. */
         val conv: String get() = convId(pkg, title, key)
@@ -51,7 +53,7 @@ object NotifStore {
                 o.getLong("id"), o.getString("key"), o.getString("pkg"), o.optString("app"),
                 o.optString("title"), o.optString("text"), o.getLong("time"),
                 o.optBoolean("read"), o.optBoolean("pinned"), o.optString("full"), o.optBoolean("out"),
-                o.optString("img")
+                o.optString("img"), o.optBoolean("call")
             ))
         }
         return out
@@ -62,7 +64,7 @@ object NotifStore {
         for (n in items) a.put(JSONObject()
             .put("id", n.id).put("key", n.key).put("pkg", n.pkg).put("app", n.app)
             .put("title", n.title).put("text", n.text).put("time", n.time)
-            .put("read", n.read).put("pinned", n.pinned).put("full", n.full).put("out", n.out).put("img", n.img))
+            .put("read", n.read).put("pinned", n.pinned).put("full", n.full).put("out", n.out).put("img", n.img).put("call", n.call))
         return a
     }
 
@@ -108,7 +110,7 @@ object NotifStore {
     }
 
     /** Thêm thông báo mới. Bỏ qua nếu y hệt thông báo gần nhất của cùng cuộc trò chuyện (app cập nhật lại). */
-    @Synchronized fun add(ctx: Context, key: String, pkg: String, app: String, title: String, text: String, time: Long, full: String = "", img: String = "") {
+    @Synchronized fun add(ctx: Context, key: String, pkg: String, app: String, title: String, text: String, time: Long, full: String = "", img: String = "", call: Boolean = false) {
         load(ctx)
         val last = items.firstOrNull { it.key == key && !it.out }
         if (last != null && last.title == title && last.text == text) {
@@ -119,7 +121,7 @@ object NotifStore {
             if (ch) changed(ctx)
             return
         }
-        items.add(0, Item(nextId++, key, pkg, app, title, text, time, false, false, full, false, img))
+        items.add(0, Item(nextId++, key, pkg, app, title, text, time, false, false, full, false, img, call))
         trim(ctx)
         changed(ctx)
     }
@@ -181,7 +183,7 @@ object NotifStore {
             val tol = if (m.out) 180_000L else 2_000L
             if (items.any { it.conv == cid && it.out == m.out && it.text == t && Math.abs(it.time - m.time) < tol }) return@forEachIndexed
             val read = m.out || (!known && i != lastIn)
-            items.add(0, Item(nextId++, key, pkg, app, title.trim(), t, m.time, read, false, "", m.out))
+            items.add(0, Item(nextId++, key, pkg, app, title.trim(), t, m.time, read, false, "", m.out, "", !m.out && Calls.isCallText(t)))
             ch = true
         }
         if (ch) {

@@ -30,7 +30,7 @@ class HubListener : NotificationListenerService() {
                     val title = ex?.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
                         .ifBlank { ex?.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString().orEmpty() }
                     if (sbn.key == key || NotifStore.convId(pkg, title, sbn.key) == conv)
-                        out.add(ReplyHub.Ref(n.contentIntent, ReplyHub.findReply(n)))
+                        out.add(ReplyHub.Ref(n.contentIntent, ReplyHub.findReply(n), ReplyHub.findCall(n)))
                 }
             } catch (e: Exception) { }
             return out
@@ -204,9 +204,9 @@ class HubListener : NotificationListenerService() {
                 Diag.record(this, sbn, AppFilter.allows(this, sbn.packageName))
             val n = sbn.notification ?: return
             // bỏ thông báo đang chạy (nhạc, cuộc gọi, tiến trình) và thông báo tóm tắt nhóm
-            if (sbn.isOngoing || n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
+            if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
             if (n.category in skipCategories) return
-            if (!AppFilter.allows(this, sbn.packageName)) return
+            if (!AppFilter.gathers(this, sbn.packageName)) return
 
             val ex: Bundle = n.extras ?: return
             var title = ex.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
@@ -218,10 +218,13 @@ class HubListener : NotificationListenerService() {
                 ex.getCharSequence(Notification.EXTRA_SUB_TEXT), ex.getCharSequence(Notification.EXTRA_SUMMARY_TEXT),
                 ex.getCharSequence(Notification.EXTRA_INFO_TEXT), n.tickerText
             ).firstOrNull { !it.isNullOrBlank() }?.toString().orEmpty()
+            // thông báo đang chạy (nhạc, tiến trình) bị bỏ, trừ cuộc gọi đang đổ chuông
+            val callN = Calls.isCall(n.category, title, text)
+            if (sbn.isOngoing && !(callN && Calls.ringing(title, text))) return
             val full = fullText(ex, text)
             if (title.isBlank() && text.isBlank() && full.isBlank()) return
 
-            val ref = ReplyHub.Ref(n.contentIntent, ReplyHub.findReply(n))
+            val ref = ReplyHub.Ref(n.contentIntent, ReplyHub.findReply(n), ReplyHub.findCall(n))
             ReplyHub.put(sbn.key, ref)
             ReplyHub.putConv(NotifStore.convId(sbn.packageName, title, sbn.key), ref)
             val appCtx = applicationContext
@@ -252,7 +255,7 @@ class HubListener : NotificationListenerService() {
                 }
                 return
             }
-            NotifStore.add(this, sbn.key, sbn.packageName, appLabel, title.trim(), text.trim(), sbn.postTime, full)
+            NotifStore.add(this, sbn.key, sbn.packageName, appLabel, title.trim(), text.trim(), sbn.postTime, full, "", callN)
             // ảnh (ảnh bài đăng, ảnh trong tin nhắn): giải mã ở luồng nền rồi gắn vào tin vừa thêm
             val key = sbn.key
             Images.io.execute {

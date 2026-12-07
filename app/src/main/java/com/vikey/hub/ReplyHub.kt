@@ -16,7 +16,7 @@ import android.os.Bundle
  * PendingIntent không lưu ra file được, nên sau khi khởi động lại máy thì chỉ còn \"Mở ứng dụng\".
  */
 object ReplyHub {
-    class Ref(val open: PendingIntent?, val reply: Notification.Action?)
+    class Ref(val open: PendingIntent?, val reply: Notification.Action?, val call: Notification.Action? = null)
 
     private fun lru(): MutableMap<String, Ref> = java.util.Collections.synchronizedMap(
         object : LinkedHashMap<String, Ref>() {
@@ -32,7 +32,7 @@ object ReplyHub {
     /** Ghi liên kết mới nhất của một cuộc trò chuyện; không ghi đè bằng thông báo thiếu nút trả lời / mở. */
     fun putConv(conv: String, ref: Ref) {
         val old = convRefs[conv]
-        val merged = Ref(ref.open ?: old?.open, ref.reply ?: old?.reply)
+        val merged = Ref(ref.open ?: old?.open, ref.reply ?: old?.reply, ref.call ?: old?.call)
         convRefs.remove(conv); convRefs[conv] = merged
     }
 
@@ -57,6 +57,38 @@ object ReplyHub {
             a.remoteInputs?.isNotEmpty() == true && replyWords.any { w -> a.title?.toString().orEmpty().lowercase().contains(w) }
         }?.let { return it }
         return null
+    }
+
+    /** Nút "Gọi lại" trên thông báo cuộc gọi nhỡ (điện thoại, Zalo...). */
+    fun findCall(n: Notification): Notification.Action? {
+        val lists = ArrayList<List<Notification.Action>>()
+        n.actions?.let { lists.add(it.toList()) }
+        try { lists.add(Notification.WearableExtender(n).actions) } catch (e: Exception) { }
+        for (l in lists) l.firstOrNull { a ->
+            a.remoteInputs.isNullOrEmpty() && a.actionIntent != null &&
+                a.title?.toString().orEmpty().let { t -> Fmt.fold(t).let { f -> f.contains("goi lai") || f.contains("call back") || f.contains("callback") } }
+        }?.let { return it }
+        return null
+    }
+
+    /** Gọi lại: 3 = đã bấm nút "Gọi lại" của ứng dụng, 4 = đã mở trình quay số với số trong thông báo, còn lại như open(). */
+    fun callBack(ctx: Context, key: String, conv: String, pkg: String, text: String): Int {
+        val cands = ArrayList<Notification.Action>()
+        HubListener.liveRefs(pkg, conv, key).forEach { r -> r.call?.let { cands.add(it) } }
+        refs[key]?.call?.let { cands.add(it) }
+        convRefs[conv]?.call?.let { cands.add(it) }
+        for (a in cands) {
+            val pi = a.actionIntent ?: continue
+            if (send(ctx, pi)) return 3
+        }
+        val num = Calls.number(text)
+        if (num != null) {
+            try {
+                ctx.startActivity(Intent(Intent.ACTION_DIAL, android.net.Uri.parse("tel:" + android.net.Uri.encode(num))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                return 4
+            } catch (e: Exception) { }
+        }
+        return open(ctx, key, conv, pkg)
     }
 
     private val replyWords = listOf("trả lời", "tra loi", "reply", "respond", "phản hồi")

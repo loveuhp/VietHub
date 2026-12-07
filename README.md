@@ -1,4 +1,4 @@
-# VietHub by HuyArs 1.10 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
+# VietHub by HuyArs 1.12 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
 
 Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đẩy lên GitHub để Actions tự build APK.
 
@@ -18,6 +18,13 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 
 Lần đầu: mở VietHub -> chạm khung cam -> bật "VietHub" trong "Truy cập thông báo". Nếu Android 13+ chặn
 (cài ngoài CH Play): Cài đặt > Ứng dụng > VietHub > ⋮ > Cho phép cài đặt bị hạn chế.
+
+## Mới trong 1.12
+- Nhận diện cuộc gọi: thông báo cuộc gọi nhỡ / cuộc gọi đến của điện thoại, Zalo, Messenger, Telegram... hiện với biểu tượng 📞 (đỏ nếu nhỡ) ở danh sách và giữa khung chat. Cuộc gọi đang đổ chuông trước đây bị bỏ qua nay cũng được ghi lại.
+- Nút “📞 Gọi lại” trong cuộc trò chuyện có cuộc gọi: bấm nút “Gọi lại” của ứng dụng gốc nếu có, không thì quay số theo số trong thông báo, không có số thì mở đúng cuộc trò chuyện.
+
+## Mới trong 1.11
+- Cài đặt lần đầu: VietHub yêu cầu chọn ứng dụng nào được nhận thông báo (mặc định chưa gom ứng dụng nào cho tới khi bạn chọn xong). Người đang dùng bản cũ không bị hỏi lại. Đổi lại bất cứ lúc nào ở Cài đặt > Chọn ứng dụng gom thông báo.
 
 ## Mới trong 1.10
 - Sửa khung trả lời: khi bàn phím mở, khung chat tự thu nhỏ để ô nhập tin và các nút (Gửi, Mở ứng dụng, Ghim, Xoá) luôn hiện, không bị bàn phím che.

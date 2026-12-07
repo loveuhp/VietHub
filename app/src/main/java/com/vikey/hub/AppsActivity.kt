@@ -18,6 +18,7 @@ import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.Switch
 import android.widget.TextView
+import android.widget.Toast
 
 /** Chọn ứng dụng nào được gom thông báo: liệt kê MỌI ứng dụng đã cài (không chỉ ứng dụng đã từng gửi thông báo). */
 class AppsActivity : Activity() {
@@ -32,6 +33,7 @@ class AppsActivity : Activity() {
     private lateinit var modeHolder: FrameLayout
     private lateinit var modeNote: TextView
     private lateinit var empty: TextView
+    private val setup by lazy { intent.getBooleanExtra("setup", false) }
 
     private val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
     private val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
@@ -46,6 +48,8 @@ class AppsActivity : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         ui = Ui(this)
+        // thiết lập lần đầu: mặc định "chỉ ứng dụng chọn", chưa chọn gì thì chưa gom gì
+        if (setup) AppFilter.setMode(this, true)
         window.statusBarColor = ui.bg
         window.navigationBarColor = ui.bg
         window.decorView.systemUiVisibility = if (ui.dark) 0 else
@@ -56,7 +60,9 @@ class AppsActivity : Activity() {
 
     private fun build(): View {
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(ui.bg) }
-        root.addView(tv("Chọn ứng dụng", 30f, ui.tx, true).apply { setPadding(px(20), px(16), px(20), px(2)) })
+        root.addView(tv(if (setup) "Chọn ứng dụng nhận thông báo" else "Chọn ứng dụng", if (setup) 26f else 30f, ui.tx, true).apply { setPadding(px(20), px(16), px(20), px(2)) })
+        if (setup) root.addView(tv("VietHub chỉ gom thông báo của những ứng dụng bạn bật dưới đây. Bạn có thể đổi lại bất cứ lúc nào trong Cài đặt > Chọn ứng dụng gom thông báo.",
+            13.5f, ui.gray, false).apply { setPadding(px(20), px(2), px(20), px(6)) })
         summary = tv("", 13f, ui.gray, false).apply { setPadding(px(20), 0, px(20), px(6)) }
         root.addView(summary)
 
@@ -119,6 +125,17 @@ class AppsActivity : Activity() {
         box.addView(empty, FrameLayout.LayoutParams(MATCH, MATCH))
         list.emptyView = empty
         root.addView(box, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { setMargins(0, px(6), 0, 0) })
+        if (setup) root.addView(tv("Xong", 17f, 0xFFFFFFFF.toInt(), true).apply {
+            gravity = Gravity.CENTER; background = ui.round(ui.blue, 12); setPadding(0, px(13), 0, px(13))
+            setOnClickListener {
+                if (all.none { AppFilter.allows(this@AppsActivity, it.pkg) }) {
+                    Toast.makeText(this@AppsActivity, "Hãy bật ít nhất một ứng dụng", Toast.LENGTH_SHORT).show()
+                } else {
+                    getSharedPreferences("hub", MODE_PRIVATE).edit().putBoolean("setupDone", true).apply()
+                    finish()
+                }
+            }
+        }, LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(px(16), px(8), px(16), px(12)) })
         return root
     }
 

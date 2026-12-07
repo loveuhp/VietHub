@@ -13,6 +13,26 @@ object AppFilter {
 
     fun onlySelected(ctx: Context) = p(ctx).getBoolean("onlySelected", false)
 
+    private fun isFresh(ctx: Context): Boolean = try {
+        val i = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
+        i.firstInstallTime == i.lastUpdateTime
+    } catch (e: Exception) { false }
+
+    /**
+     * Cài mới và chưa chọn ứng dụng nào: bắt buộc chọn ứng dụng nhận thông báo trước (chưa chọn thì chưa gom gì).
+     * Người đã dùng các bản trước (đã có lựa chọn, hoặc đã cài từ trước) được coi là đã thiết lập xong.
+     */
+    fun needsSetup(ctx: Context): Boolean {
+        val p = p(ctx)
+        if (p.getBoolean("setupDone", false)) return false
+        if (isFresh(ctx)) return true
+        p.edit().putBoolean("setupDone", true).apply()
+        return false
+    }
+
+    /** Dùng khi gom thông báo: chưa thiết lập xong (cài mới) thì chưa gom gì. */
+    fun gathers(ctx: Context, pkg: String) = !needsSetup(ctx) && allows(ctx, pkg)
+
     fun allows(ctx: Context, pkg: String): Boolean {
         val p = p(ctx)
         return if (p.getBoolean("onlySelected", false)) p.getStringSet("allowed", null)?.contains(pkg) == true
