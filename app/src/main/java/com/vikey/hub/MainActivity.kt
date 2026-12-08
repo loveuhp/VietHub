@@ -626,6 +626,8 @@ class MainActivity : Activity() {
         pagerFrom = filter; pagerTo = target; pagerDir = dir
         pagerFromPos = list.firstVisiblePosition; pagerFromOff = list.getChildAt(0)?.top ?: 0
         pagerActive = true
+        springOn = false
+        indicator.scaleX = 1f; indicator.scaleY = 1f
         filter = target
         refresh(); list.setSelection(0)
         applyPager(0f)
@@ -641,7 +643,15 @@ class MainActivity : Activity() {
         frame.translationX = off + pagerDir * travel
         val fi = idxOf(pagerFrom); val ti = idxOf(pagerTo)
         val fc = tabBgs[fi]; val tc = tabBgs[ti]
-        indicator.translationX = fc.left + (tc.left - fc.left) * p
+        if (springOn) {
+            // giọt kính chạy theo lò xo: vọt quá đích một chút rồi nảy về, giữa đường giãn dài ra như giọt nước
+            val ip = springEase.getInterpolation(p)
+            indicator.translationX = fc.left + (tc.left - fc.left) * ip
+            val s = Math.sin(Math.PI * p).toFloat()
+            indicator.scaleX = 1f + 0.22f * s; indicator.scaleY = 1f - 0.08f * s
+        } else {
+            indicator.translationX = fc.left + (tc.left - fc.left) * p
+        }
         if (fi != ti) {
             val ev = ArgbEvaluator()
             val cf = ev.evaluate(p, ui.blue, ui.gray) as Int
@@ -653,11 +663,15 @@ class MainActivity : Activity() {
         }
     }
 
+    private var springOn = false
+    private val springEase = OvershootInterpolator(2.2f)
+
     private fun animatePager(to: Float) {
         pagerAnim?.cancel()
+        springOn = to >= 1f
         val from = pagerP
         val a = ValueAnimator.ofFloat(from, to)
-        a.duration = (150 + 230 * Math.abs(to - from)).toLong()
+        a.duration = (if (springOn) 220 + 300 * Math.abs(to - from) else 150 + 230 * Math.abs(to - from)).toLong()
         a.interpolator = DecelerateInterpolator(1.4f)
         a.addUpdateListener { applyPager(it.animatedValue as Float) }
         a.addListener(object : android.animation.AnimatorListenerAdapter() {
@@ -677,6 +691,8 @@ class MainActivity : Activity() {
         }
         pagerGhost = null
         pagerActive = false
+        springOn = false
+        indicator.scaleX = 1f; indicator.scaleY = 1f
         frame.translationX = 0f; frame.alpha = 1f
         val fi = idxOf(pagerFrom); val ti = idxOf(pagerTo)
         if (commit) {
@@ -727,7 +743,7 @@ class MainActivity : Activity() {
         indicator.background = ui.blob(ui.blue, if (ui.dark) 0.38f else 0.28f)
         val x = cell.left.toFloat()
         indicator.animate().cancel()
-        if (animate) indicator.animate().translationX(x).setDuration(300).setInterpolator(OvershootInterpolator(0.9f)).start()
+        if (animate) indicator.animate().translationX(x).setDuration(420).setInterpolator(OvershootInterpolator(2.2f)).start()
         else indicator.translationX = x
     }
 
