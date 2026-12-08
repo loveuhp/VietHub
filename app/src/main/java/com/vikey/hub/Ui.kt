@@ -58,6 +58,9 @@ class Ui(private val ctx: Context) {
         }
     }
 
+    /** Nền thanh tab nổi: thẻ bo tròn; ở giao diện tối có thêm viền trắng nhẹ cho dễ nhìn. */
+    fun tabBarBg(): GradientDrawable = round(cardBg, 30).apply { if (dark) setStroke(Math.max(1, px(1)), 0x55FFFFFF) }
+
     /** Màu chữ / biểu tượng trên thanh tab: ở nền tối dùng màu sáng hơn để dễ đọc. */
     val tabGray: Int get() = if (dark) 0xFFD1D1D6.toInt() else gray
     val tabBlue: Int get() = if (dark) 0xFF64B5FF.toInt() else blue

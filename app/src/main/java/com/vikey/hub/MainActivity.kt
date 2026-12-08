@@ -521,7 +521,7 @@ class MainActivity : Activity() {
 
         // Thanh tab nổi ở đáy: Tất cả / Chưa đọc / Ghim / Ứng dụng
         tabBox = FrameLayout(this).apply {
-            setPadding(px(6), px(6), px(6), px(6)); background = ui.round(ui.cardBg, 30); elevation = px(10).toFloat()
+            setPadding(px(6), px(6), px(6), px(6)); background = ui.tabBarBg(); elevation = px(10).toFloat()
         }
         indicator = View(this)
         tabBar = LinearLayout(this).apply { gravity = Gravity.CENTER }

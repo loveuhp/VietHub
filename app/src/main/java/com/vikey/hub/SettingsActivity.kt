@@ -128,7 +128,7 @@ class SettingsActivity : Activity() {
     /** Thanh 4 tab nổi ở đáy (cùng phong cách màn chính): biểu tượng + chữ, ô xanh trượt nảy theo trang. */
     private fun buildTabs(): View {
         val box = FrameLayout(this).apply {
-            setPadding(px(6), px(6), px(6), px(6)); background = ui.round(ui.cardBg, 30); elevation = px(10).toFloat()
+            setPadding(px(6), px(6), px(6), px(6)); background = ui.tabBarBg(); elevation = px(10).toFloat()
         }
         tabBox = box
         indicator = View(this).apply { background = ui.round((((if (ui.dark) 0x33 else 0x1F) shl 24) or (ui.blue and 0xFFFFFF)), 22) }
