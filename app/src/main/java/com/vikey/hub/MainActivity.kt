@@ -455,18 +455,18 @@ class MainActivity : Activity() {
         root.addView(head)
 
         // Hai nút thao tác nhanh: Đọc hết / Xoá tất cả (bấm 2 lần để xác nhận)
-        btnRead = tv("", 13.5f, ui.blue, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
-        btnDel = tv("", 13.5f, ui.red, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+        btnRead = tv("", 12f, ui.blue, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+        btnDel = tv("", 12f, ui.red, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
         icRead = ImageView(this).apply { setImageResource(R.drawable.ic_btn_read) }
         icDel = ImageView(this).apply { setImageResource(R.drawable.ic_btn_trash) }
         cellRead = actionCell(icRead, btnRead) { markAllRead() }
         cellDel = actionCell(icDel, btnDel) { onDeleteTap() }
         val bar = LinearLayout(this).apply {
-            setPadding(px(6), px(6), px(6), px(6)); background = ui.glass(24); elevation = px(4).toFloat()
+            setPadding(px(6), px(6), px(6), px(6)); background = ui.glass(40); elevation = px(8).toFloat()
         }
-        bar.addView(cellRead, LinearLayout.LayoutParams(0, WRAP, 1f).apply { rightMargin = px(6) })
+        bar.addView(cellRead, LinearLayout.LayoutParams(0, WRAP, 1f).apply { rightMargin = px(4) })
         bar.addView(cellDel, LinearLayout.LayoutParams(0, WRAP, 1f))
-        root.addView(bar, LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(px(16), px(8), px(16), px(2)) })
+        root.addView(bar, LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(px(22), px(8), px(22), px(4)) })
 
         banner = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; background = ui.round(ui.orange, 12)
@@ -504,7 +504,7 @@ class MainActivity : Activity() {
         }
         empty = tv("", 15f, ui.gray, false).apply { gravity = Gravity.CENTER; setPadding(px(32), 0, px(32), 0) }
         frame = FrameLayout(this)   // trong suốt: mỗi ứng dụng là một thẻ bo 24 nổi trên nền
-        list.clipToPadding = false; list.setPadding(0, 0, 0, px(84))
+        list.clipToPadding = false; list.setPadding(0, 0, 0, px(100))
         frame.addView(list, FrameLayout.LayoutParams(MATCH, MATCH))
         frame.addView(empty, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.CENTER))
         root.addView(frame, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { setMargins(px(16), px(6), px(16), px(0)) })
@@ -512,7 +512,7 @@ class MainActivity : Activity() {
 
         // Thanh tab nổi ở đáy: Tất cả / Chưa đọc / Ghim / Ứng dụng
         tabBox = FrameLayout(this).apply {
-            setPadding(px(8), px(8), px(8), px(8)); background = ui.glass(30); elevation = px(10).toFloat()
+            setPadding(px(6), px(6), px(6), px(6)); background = ui.glass(40); elevation = px(12).toFloat()
         }
         indicator = View(this)
         tabBar = LinearLayout(this).apply { gravity = Gravity.CENTER }
@@ -523,7 +523,7 @@ class MainActivity : Activity() {
         val names = listOf("Tất cả", "Chưa đọc", "Ghim", "Ứng dụng")
         val icons = listOf(R.drawable.ic_tab_all, R.drawable.ic_tab_unread, R.drawable.ic_tab_pin, R.drawable.ic_tab_apps)
         for (i in tabKeys.indices) {
-            val cell = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(px(4), px(8), px(4), px(6)) }
+            val cell = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(px(4), px(9), px(4), px(7)) }
             val ic = ImageView(this).apply { setImageResource(icons[i]) }
             val iconBox = FrameLayout(this)
             iconBox.addView(ic, FrameLayout.LayoutParams(px(26), px(26), Gravity.CENTER))
@@ -715,7 +715,7 @@ class MainActivity : Activity() {
         if (cell.width == 0) return
         val lp = indicator.layoutParams as FrameLayout.LayoutParams
         if (lp.width != cell.width || lp.height != cell.height) { lp.width = cell.width; lp.height = cell.height; indicator.layoutParams = lp }
-        indicator.background = ui.glass(22, ui.blue, if (ui.dark) 0.34f else 0.24f)
+        indicator.background = ui.blob(ui.blue, if (ui.dark) 0.38f else 0.28f)
         val x = cell.left.toFloat()
         indicator.animate().cancel()
         if (animate) indicator.animate().translationX(x).setDuration(300).setInterpolator(OvershootInterpolator(0.9f)).start()
@@ -802,9 +802,9 @@ class MainActivity : Activity() {
 
     /** Ô thao tác cùng phong cách thanh tab: nền bo tròn, biểu tượng + chữ, chạm có hiệu ứng nảy. */
     private fun actionCell(ic: ImageView, label: TextView, f: () -> Unit) = LinearLayout(this).apply {
-        gravity = Gravity.CENTER; setPadding(px(8), px(10), px(8), px(10))
-        addView(ic, LinearLayout.LayoutParams(px(20), px(20)).apply { rightMargin = px(7) })
-        addView(label, LinearLayout.LayoutParams(WRAP, WRAP))
+        orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(px(6), px(8), px(6), px(6))
+        addView(ic, LinearLayout.LayoutParams(px(24), px(24)))
+        addView(label, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = px(2) })
         setOnClickListener { v ->
             v.animate().cancel()
             v.animate().scaleX(0.94f).scaleY(0.94f).setDuration(70).withEndAction {
@@ -818,18 +818,18 @@ class MainActivity : Activity() {
         val unread = scope().count { !it.read }
         btnRead.text = if (unread > 0) "Đọc hết ($unread)" else "Đọc hết"
         btnRead.setTextColor(ui.blue); icRead.setColorFilter(ui.blue)
-        cellRead.background = ui.glass(18, ui.blue, if (ui.dark) 0.34f else 0.24f)
+        cellRead.background = ui.blob(ui.blue, if (ui.dark) 0.36f else 0.26f, 3f)
         cellRead.alpha = if (unread > 0) 1f else 0.45f
 
         val can = scope().any { !it.pinned }
         if (armed) {
             btnDel.text = "Xoá ${scope().count { !it.pinned }} tin?"
             btnDel.setTextColor(Color.WHITE); icDel.setColorFilter(Color.WHITE)
-            cellDel.background = ui.glass(18, ui.red, 0.9f)
+            cellDel.background = ui.blob(ui.red, 0.92f, 3f)
         } else {
             btnDel.text = "Xoá tất cả"
             btnDel.setTextColor(ui.red); icDel.setColorFilter(ui.red)
-            cellDel.background = ui.glass(18, ui.red, if (ui.dark) 0.34f else 0.24f)
+            cellDel.background = ui.blob(ui.red, if (ui.dark) 0.36f else 0.26f, 3f)
         }
         cellDel.alpha = if (can) 1f else 0.45f
     }

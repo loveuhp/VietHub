@@ -1,4 +1,4 @@
-# VietHub by HuyArs 1.45 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
+# VietHub by HuyArs 1.46 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
 
 Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đẩy lên GitHub để Actions tự build APK.
 
@@ -18,6 +18,10 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 
 Lần đầu: mở VietHub -> chạm khung cam -> bật "VietHub" trong "Truy cập thông báo". Nếu Android 13+ chặn
 (cài ngoài CH Play): Cài đặt > Ứng dụng > VietHub > ⋮ > Cho phép cài đặt bị hạn chế.
+
+## Mới trong 1.46
+- Thiết kế lại thanh tab (Tất cả / Chưa đọc / Ghim / Ứng dụng) theo thanh tab của VietKey: thanh kính mờ bo tròn hết cỡ, biểu tượng dạng viền mảnh, ô đang chọn là “giọt kính” xanh mềm, rìa nhoè dần, chữ xanh đậm.
+- Thanh “Đọc hết / Xoá tất cả” cùng phong cách: thanh kính bo tròn, biểu tượng trên – chữ dưới, nút Đọc hết là giọt kính xanh, Xoá tất cả là giọt kính đỏ (đậm lên khi chờ bấm lần hai).
 
 ## Mới trong 1.45
 - Thanh tab 4 chức năng (Tất cả / Chưa đọc / Ghim / Ứng dụng) và thanh “Đọc hết / Xoá tất cả” chuyển sang phong cách Liquid Glass: kính mờ trong, vệt phản chiếu sáng ở nửa trên, bóng nhẹ ở đáy và viền sáng chạy chéo. Ô đang chọn của thanh tab, nút Đọc hết (kính xanh) và Xoá tất cả (kính đỏ, đậm lên khi chờ xác nhận) cũng là kính màu. Có bản sáng và tối.

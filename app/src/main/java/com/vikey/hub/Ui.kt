@@ -61,6 +61,9 @@ class Ui(private val ctx: Context) {
     /** Nền kính lỏng bo [r] dp. [tint] != 0 thì phủ kính màu đậm [strength] (0..1). */
     fun glass(r: Int, tint: Int = 0, strength: Float = 0.22f): Drawable = GlassDrawable(d, r.toFloat(), tint, strength, dark)
 
+    /** Giọt kính mềm (ô đang chọn / nút hành động). [strength] = độ đặc ở tâm (0..1). */
+    fun blob(tint: Int, strength: Float, coreDp: Float = 8f): Drawable = BlobDrawable(d, tint, strength, dark, coreDp)
+
     fun circle(color: Int): GradientDrawable =
         GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(color) }
 }

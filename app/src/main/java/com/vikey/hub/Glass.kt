@@ -90,3 +90,51 @@ class GlassDrawable(
     @Deprecated("Deprecated in Java")
     override fun getOpacity() = PixelFormat.TRANSLUCENT
 }
+
+/**
+ * "Giọt kính" mềm của ô đang chọn (như thanh tab iOS 26): khối bo tròn hết cỡ, màu [tint], rìa nhoè dần ra ngoài,
+ * tâm đậm nhất ([strength] = độ đặc ở tâm, 0..1) và một vệt sáng mờ ở nửa trên. Vẽ bằng nhiều lớp mỏng chồng nhau nên không cần blur.
+ */
+class BlobDrawable(
+    private val d: Float, private val tint: Int, private val strength: Float, private val dark: Boolean,
+    private val coreDp: Float = 8f
+) : Drawable() {
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val sheen = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val box = RectF()
+    private var a = 255
+    private val layers = 7
+
+    override fun draw(c: Canvas) {
+        val b = bounds
+        val w = b.width().toFloat(); val h = b.height().toFloat()
+        if (w <= 0f || h <= 0f) return
+        c.save(); c.translate(b.left.toFloat(), b.top.toFloat())
+        val per = 1f - Math.pow((1f - strength.coerceIn(0f, 0.95f)).toDouble(), 1.0 / layers).toFloat()
+        val core = coreDp * d
+        val step = Math.min(1.25f * d, core / (layers - 1))
+        p.color = tint
+        for (k in 0 until layers) {             // k = 0: lớp ngoài cùng, mỏng nhất
+            val inset = core - (layers - 1 - k) * step
+            box.set(inset, inset, w - inset, h - inset)
+            if (box.width() <= 0f || box.height() <= 0f) continue
+            p.alpha = ((per * 255f) * a / 255f).toInt()
+            val r = box.height() / 2f
+            c.drawRoundRect(box, r, r, p)
+        }
+        // vệt sáng mờ ở nửa trên lõi
+        box.set(core, core, w - core, h - core)
+        val r = box.height() / 2f
+        sheen.shader = LinearGradient(
+            0f, box.top, 0f, box.bottom,
+            (((if (dark) 0x26 else 0x7A) * a / 255) shl 24) or 0xFFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP
+        )
+        c.drawRoundRect(box, r, r, sheen)
+        c.restore()
+    }
+
+    override fun setAlpha(alpha: Int) { a = alpha; invalidateSelf() }
+    override fun setColorFilter(cf: ColorFilter?) {}
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity() = PixelFormat.TRANSLUCENT
+}
