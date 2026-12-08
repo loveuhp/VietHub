@@ -19,7 +19,9 @@ import android.text.Editable
 import android.text.InputType
 import android.text.TextUtils
 import android.text.TextWatcher
+import android.view.GestureDetector
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
@@ -41,7 +43,15 @@ class MainActivity : Activity() {
     private var builtDark = false
     private lateinit var sub: TextView
     private lateinit var banner: LinearLayout
-    private lateinit var chipRow: LinearLayout
+    private lateinit var frame: FrameLayout
+    private lateinit var backBar: TextView
+    private lateinit var tabBar: LinearLayout
+    private val tabKeys = listOf("all", "unread", "pinned", "apps")
+    private val tabBgs = ArrayList<LinearLayout>()
+    private val tabIcons = ArrayList<ImageView>()
+    private val tabLabels = ArrayList<TextView>()
+    private lateinit var unreadBadge: TextView
+    private lateinit var swipe: GestureDetector
     private lateinit var list: ListView
     private lateinit var empty: TextView
     private lateinit var btnRead: TextView
@@ -57,7 +67,7 @@ class MainActivity : Activity() {
     private var armed = false                       // nút Xoá tất cả đang chờ bấm lần 2
     private val disarmTask = Runnable { armed = false; styleButtons() }
 
-    /** all | unread | pinned | pkg:<tên gói> */
+    /** all | unread | pinned | apps (danh sách ứng dụng) | pkg:<tên gói> (trong tab Ứng dụng) */
     private var filter = "all"
     private var query = ""
     private var shown: List<NotifStore.Item> = emptyList()
@@ -67,6 +77,7 @@ class MainActivity : Activity() {
         class Head(val pkg: String, val app: String, val total: Int, val unread: Int, val collapsed: Boolean, val pinned: Boolean) : Row()
         class Conv(val c: Conversation, val grouped: Boolean) : Row()
         class More(val pkg: String, val hidden: Int, val expanded: Boolean) : Row()
+        class App(val pkg: String, val app: String, val total: Int, val unread: Int, val pinned: Boolean) : Row()
     }
     /** Một cuộc trò chuyện = mọi tin (đến và do bạn gửi) của cùng một đối tượng trong cùng ứng dụng, mới nhất ở đầu. */
     private class Conversation(val items: List<NotifStore.Item>) {
@@ -157,7 +168,8 @@ class MainActivity : Activity() {
     }
 
     private fun build(): View {
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(ui.bg) }
+        val outer = FrameLayout(this).apply { setBackgroundColor(ui.bg) }
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
         val head = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL; setPadding(px(20), px(12), px(10), px(4))
@@ -210,8 +222,11 @@ class MainActivity : Activity() {
         }
         root.addView(search, LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(px(16), px(8), px(16), px(4)) })
 
-        chipRow = LinearLayout(this).apply { setPadding(px(16), px(6), px(16), px(8)) }
-        root.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(chipRow) })
+        backBar = tv("‹  Ứng dụng", 15f, ui.blue, true).apply {
+            setPadding(px(20), px(10), px(20), px(6)); visibility = View.GONE
+            setOnClickListener { filter = "apps"; disarmNow(); refresh() }
+        }
+        root.addView(backBar, LinearLayout.LayoutParams(WRAP, WRAP))
 
         list = ListView(this).apply {
             divider = null; dividerHeight = 0
@@ -221,21 +236,93 @@ class MainActivity : Activity() {
             setOnItemLongClickListener { _, _, pos, _ -> rows.getOrNull(pos)?.let { onRowLong(it) }; true }
         }
         empty = tv("", 15f, ui.gray, false).apply { gravity = Gravity.CENTER; setPadding(px(32), 0, px(32), 0) }
-        val frame = FrameLayout(this).apply { background = ui.round(ui.cardBg, 14); clipToOutline = true }
+        frame = FrameLayout(this).apply { background = ui.round(ui.cardBg, 14); clipToOutline = true }
+        list.clipToPadding = false; list.setPadding(0, 0, 0, px(84))
         frame.addView(list, FrameLayout.LayoutParams(MATCH, MATCH))
         frame.addView(empty, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.CENTER))
-        root.addView(frame, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { setMargins(px(16), px(0), px(16), px(16)) })
-        return root
+        root.addView(frame, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { setMargins(px(16), px(8), px(16), px(16)) })
+        outer.addView(root, FrameLayout.LayoutParams(MATCH, MATCH))
+
+        // Thanh tab nổi ở đáy: Tất cả / Chưa đọc / Ghim / Ứng dụng
+        tabBar = LinearLayout(this).apply {
+            gravity = Gravity.CENTER; setPadding(px(8), px(8), px(8), px(8))
+            background = ui.round(ui.cardBg, 30); elevation = px(10).toFloat()
+        }
+        tabBgs.clear(); tabIcons.clear(); tabLabels.clear()
+        val names = listOf("Tất cả", "Chưa đọc", "Ghim", "Ứng dụng")
+        val icons = listOf(R.drawable.ic_tab_all, R.drawable.ic_tab_unread, R.drawable.ic_tab_pin, R.drawable.ic_tab_apps)
+        for (i in tabKeys.indices) {
+            val cell = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(px(4), px(8), px(4), px(6)) }
+            val ic = ImageView(this).apply { setImageResource(icons[i]) }
+            val iconBox = FrameLayout(this)
+            iconBox.addView(ic, FrameLayout.LayoutParams(px(26), px(26), Gravity.CENTER))
+            if (i == 1) {
+                unreadBadge = tv("", 10f, Color.WHITE, true).apply {
+                    gravity = Gravity.CENTER; background = ui.round(ui.red, 9); setPadding(px(5), 0, px(5), 0)
+                    minWidth = px(18); maxLines = 1; visibility = View.GONE
+                }
+                iconBox.addView(unreadBadge, FrameLayout.LayoutParams(WRAP, px(18), Gravity.TOP or Gravity.END).apply { rightMargin = px(2) })
+            }
+            val lb = tv(names[i], 11.5f, ui.gray, false).apply { gravity = Gravity.CENTER; maxLines = 1 }
+            cell.addView(iconBox, LinearLayout.LayoutParams(px(46), px(28)))
+            cell.addView(lb, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = px(2) })
+            cell.setOnClickListener { selectTab(tabKeys[i]) }
+            tabBgs.add(cell); tabIcons.add(ic); tabLabels.add(lb)
+            tabBar.addView(cell, LinearLayout.LayoutParams(0, WRAP, 1f))
+        }
+        outer.addView(tabBar, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM).apply { setMargins(px(22), 0, px(22), px(14)) })
+
+        // Vuốt trái / phải trong khung danh sách để đổi tab
+        swipe = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean {
+                if (e1 == null) return false
+                val dx = e2.x - e1.x; val dy = e2.y - e1.y
+                if (Math.abs(dx) < px(80) || Math.abs(dx) < Math.abs(dy) * 2f || Math.abs(vx) < px(500)) return false
+                val r = android.graphics.Rect()
+                if (!frame.getGlobalVisibleRect(r) || !r.contains(e1.rawX.toInt(), e1.rawY.toInt())) return false
+                swipeTab(if (dx < 0) 1 else -1)
+                return false
+            }
+        })
+        return outer
     }
 
-    private fun chip(label: String, key: String, count: Int = 0): TextView {
-        val sel = filter == key
-        return tv(if (count > 0) "$label  $count" else label, 13.5f, if (sel) Color.WHITE else ui.tx, false).apply {
-            background = ui.round(if (sel) ui.blue else ui.segBg, 16)
-            setPadding(px(14), px(7), px(14), px(7))
-            setOnClickListener { filter = key; disarmNow(); refresh() }
-            layoutParams = LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = px(8) }
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (::swipe.isInitialized) swipe.onTouchEvent(ev)
+        return super.dispatchTouchEvent(ev)
+    }
+
+    private fun tabIndex(): Int = when {
+        filter.startsWith("pkg:") -> 3
+        else -> tabKeys.indexOf(filter).coerceAtLeast(0)
+    }
+
+    private fun selectTab(key: String) { filter = key; disarmNow(); refresh() }
+
+    /** Vuốt: dir = +1 sang tab kế (vuốt trái), -1 về tab trước (vuốt phải). Đang xem một ứng dụng thì vuốt phải = quay về danh sách ứng dụng. */
+    private fun swipeTab(dir: Int) {
+        val from = tabIndex()
+        val target = when {
+            filter.startsWith("pkg:") -> if (dir < 0) "apps" else return
+            else -> tabKeys.getOrNull(from + dir) ?: return
         }
+        selectTab(target)
+        frame.translationX = -dir * px(48).toFloat(); frame.alpha = 0.4f
+        frame.animate().translationX(0f).alpha(1f).setDuration(180).start()
+    }
+
+    private fun styleTabs(unread: Int) {
+        val cur = tabIndex()
+        for (i in tabKeys.indices) {
+            val sel = i == cur
+            val col = if (sel) ui.blue else ui.gray
+            tabBgs[i].background = if (sel) ui.round(tint(ui.blue, if (ui.dark) 0x33 else 0x1F), 22) else null
+            tabIcons[i].setColorFilter(col)
+            tabLabels[i].setTextColor(col)
+            tabLabels[i].setTypeface(null, if (sel) Typeface.BOLD else Typeface.NORMAL)
+        }
+        unreadBadge.text = if (unread > 99) "99+" else unread.toString()
+        unreadBadge.visibility = if (unread > 0) View.VISIBLE else View.GONE
     }
 
     private fun refresh() {
@@ -245,8 +332,7 @@ class MainActivity : Activity() {
         sub.text = (if (unread > 0) "$unread chưa đọc" else "Đã đọc hết") + "  ·  Tác giả HuyArs"
 
         val byApp = all.groupBy { it.pkg }
-        if (filter.startsWith("pkg:") && !byApp.containsKey(filter.substring(4))) filter = "all"
-        if (filter == "pinned" && all.none { it.pinned }) filter = "all"
+        if (filter.startsWith("pkg:") && !byApp.containsKey(filter.substring(4))) filter = "apps"
 
         val q = Fmt.fold(query)
         shown = all.filter { n ->
@@ -260,18 +346,19 @@ class MainActivity : Activity() {
         }.sortedByDescending { it.pinned }
         buildRows()
 
-        chipRow.removeAllViews()
-        chipRow.addView(chip("Tất cả", "all"))
-        chipRow.addView(chip("Chưa đọc", "unread", unread))
-        if (all.any { it.pinned }) chipRow.addView(chip("Ghim", "pinned"))
-        for (e in byApp.entries.sortedByDescending { it.value.size }.take(12))
-            chipRow.addView(chip(e.value[0].app, "pkg:" + e.key, e.value.count { !it.read }))
+        styleTabs(unread)
+        backBar.visibility = if (filter.startsWith("pkg:")) View.VISIBLE else View.GONE
+        if (filter.startsWith("pkg:")) backBar.text = "‹  Ứng dụng  ·  " + (byApp[filter.substring(4)]?.firstOrNull()?.app ?: "")
 
         val enabled = Perm.enabled(this)
         banner.visibility = if (enabled) View.GONE else View.VISIBLE
         empty.text = when {
             !enabled -> "Bật quyền đọc thông báo để bắt đầu gom."
-            query.isNotEmpty() || filter != "all" -> "Không có thông báo phù hợp."
+            query.isNotEmpty() -> "Không có thông báo phù hợp."
+            filter == "pinned" -> "Chưa có tin nào được ghim.\nGiữ lâu một thông báo để ghim."
+            filter == "unread" -> "Không còn tin chưa đọc."
+            filter == "apps" -> "Chưa có ứng dụng nào gửi thông báo."
+            filter != "all" -> "Không có thông báo phù hợp."
             else -> "Chưa có thông báo nào.\nThông báo mới sẽ hiện ở đây."
         }
         empty.visibility = if (rows.isEmpty()) View.VISIBLE else View.GONE
@@ -353,6 +440,13 @@ class MainActivity : Activity() {
             .map { Conversation(it.sortedByDescending { n -> n.time }) }
             .filter { c -> c.items.any { it.id in ids } }
         val byPin = compareByDescending<Conversation> { it.pinned }.thenByDescending { it.time }
+        if (filter == "apps") {
+            val pinnedA = prefs.getStringSet("pinnedApps", null) ?: emptySet()
+            rows = convs.groupBy { it.pkg }.values
+                .sortedWith(compareByDescending<List<Conversation>> { it[0].pkg in pinnedA }.thenByDescending { g -> g.maxOf { it.time } })
+                .map { g -> Row.App(g[0].pkg, g[0].app, g.size, g.sumOf { it.unread }, g[0].pkg in pinnedA) }
+            return
+        }
         if (!prefs.getBoolean("groupByApp", true)) { rows = convs.sortedWith(byPin).map { Row.Conv(it, false) }; return }
 
         val collapsed = prefs.getStringSet("collapsed", null) ?: emptySet()
@@ -379,6 +473,7 @@ class MainActivity : Activity() {
         when (r) {
             is Row.Conv -> showConversation(r.c)
             is Row.More -> { if (!expanded.remove(r.pkg)) expanded.add(r.pkg); refresh() }
+            is Row.App -> { filter = "pkg:" + r.pkg; disarmNow(); refresh(); list.setSelection(0) }
             is Row.Head -> {
                 val set = HashSet(prefs.getStringSet("collapsed", emptySet()) ?: emptySet())
                 if (!set.remove(r.pkg)) set.add(r.pkg)
@@ -393,6 +488,7 @@ class MainActivity : Activity() {
             is Row.Conv -> showConvMenu(r.c)
             is Row.Head -> showGroupMenu(r)
             is Row.More -> {}
+            is Row.App -> showGroupMenu(Row.Head(r.pkg, r.app, r.total, r.unread, false, r.pinned))
         }
     }
 
@@ -900,15 +996,43 @@ class MainActivity : Activity() {
         }
     }
 
+    /** Dòng ứng dụng trong tab Ứng dụng: logo app, tên, số mục, huy hiệu số tin chưa đọc. */
+    private inner class AppHolder {
+        val root = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
+        val line = View(this@MainActivity)
+        val icon = ImageView(this@MainActivity)
+        val name = tv("", 17f, ui.tx, true)
+        val sub = tv("", 12.5f, ui.gray, false)
+        val badge = tv("", 13f, Color.WHITE, true)
+
+        init {
+            line.setBackgroundColor(ui.sep)
+            val row = LinearLayout(this@MainActivity).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(px(16), px(12), px(16), px(12)) }
+            row.addView(icon, LinearLayout.LayoutParams(px(46), px(46)).apply { rightMargin = px(14) })
+            val col = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
+            name.maxLines = 1; name.ellipsize = TextUtils.TruncateAt.END
+            col.addView(name); col.addView(sub)
+            row.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
+            badge.gravity = Gravity.CENTER; badge.background = ui.round(ui.red, 12)
+            badge.setPadding(px(9), px(3), px(9), px(3)); badge.minWidth = px(26)
+            row.addView(badge, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = px(10) })
+            row.addView(tv("›", 20f, ui.gray, false))
+            root.addView(row)
+            root.addView(line, LinearLayout.LayoutParams(MATCH, 1).apply { leftMargin = px(76) })
+            root.tag = this
+        }
+    }
+
     private inner class Adapter : BaseAdapter() {
         override fun getCount() = rows.size
         override fun getItem(i: Int): Any = rows[i]
         override fun getItemId(i: Int) = i.toLong()
-        override fun getViewTypeCount() = 4
+        override fun getViewTypeCount() = 5
         override fun getItemViewType(i: Int) = when (val r = rows[i]) {
             is Row.Head -> 0
             is Row.Conv -> if (r.grouped) 1 else 3
             is Row.More -> 2
+            is Row.App -> 4
         }
 
         override fun getView(i: Int, cv: View?, parent: ViewGroup?): View {
@@ -922,6 +1046,16 @@ class MainActivity : Activity() {
                     h.badge.text = r.unread.toString()
                     h.badge.visibility = if (r.unread > 0) View.VISIBLE else View.GONE
                     h.arrow.text = if (r.collapsed) "▸" else "▾"
+                    h.root
+                }
+                is Row.App -> {
+                    val h = (cv?.tag as? AppHolder) ?: AppHolder()
+                    h.line.visibility = if (i == 0) View.GONE else View.VISIBLE
+                    h.icon.setImageDrawable(Icons.get(this@MainActivity, r.pkg))
+                    h.name.text = if (r.pinned) "📌 ${r.app}" else r.app
+                    h.sub.text = if (r.unread > 0) "${r.total} mục  ·  ${r.unread} chưa đọc" else "${r.total} mục"
+                    h.badge.text = if (r.unread > 99) "99+" else r.unread.toString()
+                    h.badge.visibility = if (r.unread > 0) View.VISIBLE else View.GONE
                     h.root
                 }
                 is Row.More -> {

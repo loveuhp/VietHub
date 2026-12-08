@@ -1,4 +1,4 @@
-# VietHub by HuyArs 1.33 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
+# VietHub by HuyArs 1.34 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
 
 Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đẩy lên GitHub để Actions tự build APK.
 
@@ -10,7 +10,7 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 - Trả lời mọi ứng dụng (gửi thẳng hoặc “Chép & mở” cuộc trò chuyện) và hiện số tin chưa đọc trên biểu tượng.
 - Đồng bộ đã đọc theo thời gian thực (đọc ở laptop / ứng dụng chính chủ thì VietHub tự đã đọc), hiện ảnh bài đăng và ảnh tin nhắn, trả lời Facebook trực tiếp (qua nút trả lời hoặc Trợ năng).
 - Ghim ứng dụng để nhóm luôn nằm trên cùng.
-- Lọc theo ứng dụng, Chưa đọc, Ghim. Tìm kiếm không phân biệt dấu tiếng Việt.
+- Thanh tab nổi ở đáy: Tất cả, Chưa đọc, Ghim, Ứng dụng (vuốt trái phải để đổi tab). Tìm kiếm không phân biệt dấu tiếng Việt.
 - Trả lời nhanh ngay trong VietHub cho các ứng dụng có nút "Trả lời" trên thông báo (dùng RemoteInput).
 - Chạm để đọc, giữ để ghim / xoá một ứng dụng. Gạt thông báo gốc = đánh dấu đã đọc (tắt được).
 - Giao diện kiểu iOS, sáng / tối / tự động. Sao lưu và khôi phục bằng file zip.
@@ -18,6 +18,11 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 
 Lần đầu: mở VietHub -> chạm khung cam -> bật "VietHub" trong "Truy cập thông báo". Nếu Android 13+ chặn
 (cài ngoài CH Play): Cài đặt > Ứng dụng > VietHub > ⋮ > Cho phép cài đặt bị hạn chế.
+
+## Mới trong 1.34
+- Giao diện mới: thay hàng chip lọc bằng thanh tab nổi ở đáy màn hình (Tất cả, Chưa đọc, Ghim, Ứng dụng), mỗi tab có biểu tượng và chữ, tab đang chọn nền xanh nhạt; tab Chưa đọc có huy hiệu số tin chưa đọc.
+- Vuốt trái / phải trong danh sách để đổi tab. Đang xem một ứng dụng thì vuốt phải để quay về danh sách ứng dụng.
+- Tab Ứng dụng: liệt kê mọi ứng dụng kèm logo và huy hiệu số tin chưa đọc; chạm một ứng dụng để xem thông báo của ứng dụng đó, giữ lâu để ghim / đọc hết / xoá / loại trừ. Tab Ghim luôn hiện (trống thì báo chưa có tin ghim).
 
 ## Mới trong 1.33
 - Gom thông báo của VietHub trên thanh thông báo Android thành một cụm “VietHub · N tin chưa đọc” ở mức thấp nhất: không biểu tượng trên thanh trạng thái, không kêu, chỉ nằm gọn ở cuối khung thông báo; mỗi dòng con chỉ ghi tên ứng dụng và người gửi nên không lặp với thông báo gốc. Thông báo của các ứng dụng khác không bị đụng tới. Số trên biểu tượng vẫn đếm theo số tin chưa đọc.
