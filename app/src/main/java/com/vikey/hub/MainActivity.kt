@@ -638,7 +638,7 @@ class MainActivity : Activity() {
         bar.addView(btn("Mở ứng dụng", ui.blue) {
             dlg.dismiss(); openConv(c)
         }, LinearLayout.LayoutParams(0, WRAP, 1f))
-        if (c.items.any { it.call && !it.out }) bar.addView(btn("📞 Gọi lại", ui.green) {
+        if (canCallBack(c)) bar.addView(btn("📞 Gọi lại", ui.green) {
             dlg.dismiss(); callBack(c)
         }, LinearLayout.LayoutParams(0, WRAP, 1f))
         bar.addView(btn(if (c.pinned) "Bỏ ghim" else "Ghim", ui.blue) {
@@ -734,8 +734,14 @@ class MainActivity : Activity() {
     }
 
     /** Gọi lại cuộc gọi nhỡ: bấm nút "Gọi lại" của ứng dụng gốc, không có thì quay số, không có số thì mở cuộc trò chuyện. */
+    /** Có nút "Gọi lại": cuộc gọi nhận diện được, hoặc tin của ứng dụng gọi điện (Honor... nội dung cuộc gọi nhỡ khác mẫu). */
+    private fun canCallBack(c: Conversation): Boolean =
+        c.items.any { it.call && !it.out } || (isDialerPkg(c.pkg) && c.items.any { !it.out && Calls.number(it.title + " " + it.text) != null })
+
+    private fun isDialerPkg(p: String) = listOf("dialer", "incallui", "telecom", "com.android.phone", "contacts").any { p.contains(it) }
+
     private fun callBack(c: Conversation) {
-        val txt = c.items.filter { it.call && !it.out }.joinToString(" ") { it.title + " " + it.text }
+        val txt = c.items.filter { !it.out && (it.call || isDialerPkg(it.pkg)) }.joinToString(" ") { it.title + " " + it.text }
         when (ReplyHub.callBack(this, c.replyKey, c.conv, c.pkg, txt)) {
             3 -> toast("Đang gọi lại bằng ứng dụng ${c.app}…")
             4 -> {}

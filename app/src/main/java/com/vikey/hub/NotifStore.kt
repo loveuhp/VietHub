@@ -141,6 +141,26 @@ object NotifStore {
         return false
     }
 
+    private const val CALL_WINDOW = 10 * 60_000L
+
+    private fun isMissedItem(i: Item) = i.call && !i.out && (Calls.missed(i.text) || Calls.missed(i.title))
+
+    /**
+     * Cuộc gọi nhỡ thì chỉ hiện "nhỡ": xoá thông báo "cuộc gọi đến / đang đổ chuông" cùng người gọi trước đó.
+     * Trả về true nếu thông báo mới là cuộc gọi thường nhưng đã có "nhỡ" của cùng người (bỏ qua, không thêm).
+     */
+    private fun dedupeCall(title: String, text: String, time: Long): Boolean {
+        val id = Calls.identity(title, text)
+        val missedNew = Calls.missed(title) || Calls.missed(text)
+        fun same(i: Item): Boolean {
+            if (!i.call || i.out || Math.abs(i.time - time) > CALL_WINDOW) return false
+            val o = Calls.identity(i.title, i.text)
+            return id.isEmpty() || o.isEmpty() || id.any { it in o }
+        }
+        if (missedNew) { items.removeAll { !isMissedItem(it) && same(it) }; return false }
+        return items.any { isMissedItem(it) && same(it) }
+    }
+
     /** Thêm thông báo mới. Bỏ qua nếu y hệt thông báo gần nhất của cùng cuộc trò chuyện (app cập nhật lại). */
     @Synchronized fun add(ctx: Context, key: String, pkg: String, app: String, title: String, text: String, time: Long, full: String = "", img: String = "", call: Boolean = false) {
         load(ctx)
@@ -148,6 +168,7 @@ object NotifStore {
             2 -> return
             1 -> { if (applyRecall(ctx, key, pkg, app, title, text, time)) { trim(ctx); changed(ctx) }; return }
         }
+        if (call && dedupeCall(title, text, time)) return
         val last = items.firstOrNull { it.key == key && !it.out }
         if (last != null && last.title == title && last.text == text) {
             // cùng nội dung nhưng app cập nhật phần đầy đủ (thêm tin trong cuộc trò chuyện): giữ bản mới nhất
@@ -221,8 +242,10 @@ object NotifStore {
             if (rk == 1) { if (applyRecall(ctx, key, pkg, app, title, t, m.time)) ch = true; return@forEachIndexed }
             val tol = if (m.out) 180_000L else 2_000L
             if (items.any { it.conv == cid && it.out == m.out && it.text == t && Math.abs(it.time - m.time) < tol }) return@forEachIndexed
+            val isCall = !m.out && Calls.isCallText(t)
+            if (isCall && dedupeCall(title, t, m.time)) return@forEachIndexed
             val read = m.out || (!known && i != lastIn)
-            items.add(0, Item(nextId++, key, pkg, app, title.trim(), t, m.time, read, false, "", m.out, "", !m.out && Calls.isCallText(t)))
+            items.add(0, Item(nextId++, key, pkg, app, title.trim(), t, m.time, read, false, "", m.out, "", isCall))
             ch = true
         }
         if (ch) {

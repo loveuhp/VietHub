@@ -1,4 +1,4 @@
-# VietHub by HuyArs 1.28 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
+# VietHub by HuyArs 1.29 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
 
 Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đẩy lên GitHub để Actions tự build APK.
 
@@ -18,6 +18,10 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 
 Lần đầu: mở VietHub -> chạm khung cam -> bật "VietHub" trong "Truy cập thông báo". Nếu Android 13+ chặn
 (cài ngoài CH Play): Cài đặt > Ứng dụng > VietHub > ⋮ > Cho phép cài đặt bị hạn chế.
+
+## Mới trong 1.29
+- Samsung: cuộc gọi nhỡ chỉ hiện một dòng “nhỡ”. Khi có cuộc gọi nhỡ của một người, VietHub tự xoá thông báo “cuộc gọi đến / đang đổ chuông” trước đó của cùng người (so theo số hoặc tên, trong 10 phút), không báo trùng nữa.
+- Honor: nhận diện cuộc gọi nhỡ rộng hơn (“1 cuộc gọi nhỡ”, “Nhỡ cuộc gọi”, “Missed call”...) nên nút “📞 Gọi lại” hiện đúng; tin của ứng dụng gọi điện có số điện thoại cũng có nút gọi lại (quay số bằng số trong thông báo).
 
 ## Mới trong 1.28
 - Giữ lại tin bị thu hồi: khi người gửi thu hồi một tin (Zalo, Messenger...), VietHub vẫn giữ nội dung đã nhận và ghi chú “🚫 Người gửi đã thu hồi tin này” dưới tin đó, thay vì để thông báo “đã thu hồi” thay chỗ. Tắt được ở Cài đặt > Tuỳ chọn > “Giữ tin bị thu hồi”.
