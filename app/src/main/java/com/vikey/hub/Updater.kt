@@ -111,6 +111,8 @@ object Updater {
         val installer = ctx.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
         params.setAppPackageName(ctx.packageName)
+        // Android 12+: cập nhật chính app do app này cài thì không cần hộp thoại xác nhận, % cài đặt chỉ chạy trên nút
+        if (Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
         val id = installer.createSession(params)
         installer.openSession(id).use { s ->
             f.inputStream().use { ins ->

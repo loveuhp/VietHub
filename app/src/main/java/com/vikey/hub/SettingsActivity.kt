@@ -51,7 +51,6 @@ class SettingsActivity : Activity() {
         content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, px(32)) }
         setContentView(ScrollView(this).apply { setBackgroundColor(ui.bg); addView(content) })
         // mở từ nút "Cập nhật" ở màn chính: kiểm tra và hỏi cài ngay
-        if (intent.getBooleanExtra("checkUpdate", false)) content.post { checkUpdate() }
     }
 
     override fun onResume() { super.onResume(); render() }
@@ -254,76 +253,6 @@ class SettingsActivity : Activity() {
         val text = try { assets.open("changelog.txt").bufferedReader().use { it.readText() } } catch (e: Exception) { "" }
         AlertDialog.Builder(this, theme()).setTitle("Có gì mới")
             .setMessage(text.ifBlank { "Chưa có ghi chú." }).setPositiveButton("Đóng", null).show()
-    }
-
-    private fun checkUpdate() {
-        if (updBusy) return
-        updBusy = true
-        updStatus = "Đang kiểm tra…"; render()
-        Thread {
-            val r = try { Result.success(Updater.latest()) } catch (e: Exception) { Result.failure<Updater.Info>(e) }
-            runOnUiThread {
-                updBusy = false
-                if (isFinishing) return@runOnUiThread
-                val info = r.getOrNull()
-                if (info != null) Updater.remember(this, info)
-                if (info == null) {
-                    val e = r.exceptionOrNull()
-                    updStatus = "Lỗi: " + (e?.message ?: e?.javaClass?.simpleName ?: "không rõ")
-                    render()
-                } else if (info.build > Updater.currentBuild(this)) {
-                    updStatus = "Có bản mới ${info.version} (build ${info.build})"
-                    render(); offerUpdate(info)
-                } else {
-                    updStatus = "Bạn đang dùng bản mới nhất"; render()
-                }
-            }
-        }.start()
-    }
-
-    private fun offerUpdate(info: Updater.Info) {
-        val mb = if (info.size > 0) "  (%.1f MB)".format(info.size / 1048576.0) else ""
-        val notes = if (info.notes.isBlank()) "" else "\n\n" + info.notes
-        AlertDialog.Builder(this, theme()).setTitle("VietHub ${info.version} (build ${info.build})")
-            .setMessage("Đã có bản mới$mb.$notes")
-            .setPositiveButton("Cập nhật") { _, _ -> startUpdate(info) }
-            .setNegativeButton("Để sau", null).show()
-    }
-
-    private fun startUpdate(info: Updater.Info) {
-        if (!packageManager.canRequestPackageInstalls()) {
-            AlertDialog.Builder(this, theme()).setTitle("Cho phép cài đặt")
-                .setMessage("Android cần bạn cho phép VietHub cài ứng dụng. Bật “Cho phép từ nguồn này”, rồi quay lại và chạm Kiểm tra cập nhật.")
-                .setPositiveButton("Mở cài đặt") { _, _ ->
-                    startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
-                }
-                .setNegativeButton("Huỷ", null).show()
-            return
-        }
-        val bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { max = 100 }
-        val txt = tv("Đang tải 0%", 14f, ui.tx, false)
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(px(24), px(20), px(24), px(8))
-            addView(txt); addView(bar, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = px(10) })
-        }
-        val dlg = AlertDialog.Builder(this, theme()).setTitle("Đang tải bản cập nhật").setView(box).setCancelable(false).show()
-        Thread {
-            val r = try {
-                Result.success(Updater.download(this, info) { p -> runOnUiThread { bar.progress = p; txt.text = "Đang tải $p%" } })
-            } catch (e: Exception) { Result.failure<java.io.File>(e) }
-            runOnUiThread {
-                try { dlg.dismiss() } catch (e: Exception) { }
-                val f = r.getOrNull()
-                if (f == null) {
-                    val e = r.exceptionOrNull()
-                    toast("Lỗi tải: " + (e?.message ?: e?.javaClass?.simpleName ?: "không rõ"))
-                } else try {
-                    Updater.install(this, f)
-                } catch (e: Exception) {
-                    toast("Lỗi cài đặt: " + (e.message ?: e.javaClass.simpleName))
-                }
-            }
-        }.start()
     }
 
     @Deprecated("Deprecated in Java")

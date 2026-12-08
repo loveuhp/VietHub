@@ -1,3 +1,6 @@
+## Mới trong 1.39
+- Cập nhật chỉ chạy trong nút: bỏ hẳn hộp thoại tải riêng ở màn Cài đặt, và yêu cầu Android 12+ cài bản mới không hiện cửa sổ xác nhận của hệ thống khi điều kiện cho phép (VietHub đã tự cài các bản trước), nên % tải và % cài đặt chỉ chạy ngay trên nút Cập nhật.
+
 ## Mới trong 1.38
 - Hai nút “Đọc hết” và “Xoá tất cả” thiết kế lại cùng phong cách thanh tab: thẻ nổi bo tròn, mỗi ô có biểu tượng + chữ trên nền màu nhạt, chạm có hiệu ứng nảy. Xoá tất cả vẫn bấm 2 lần: lần đầu ô chuyển đỏ “Xoá N tin?”.
 - Sửa tab Ghim trống dù đã ghim ứng dụng (như Zalo): tab Ghim giờ hiện cả thông báo đã ghim lẫn mọi thông báo của ứng dụng đã ghim.
