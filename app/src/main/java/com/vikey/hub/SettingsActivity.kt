@@ -15,6 +15,7 @@ import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.ViewConfiguration
 import android.view.animation.DecelerateInterpolator
+import android.view.animation.OvershootInterpolator
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -47,6 +48,8 @@ class SettingsActivity : Activity() {
     private val pageContent = ArrayList<LinearLayout>()
     private val pageViews = ArrayList<View>()
     private val tabLabels = ArrayList<TextView>()
+    private val tabIcons = ArrayList<ImageView>()
+    private lateinit var tabBox: FrameLayout
     private lateinit var pagesBox: FrameLayout
     private lateinit var tabBar: LinearLayout
     private lateinit var indicator: View
@@ -72,17 +75,19 @@ class SettingsActivity : Activity() {
 
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(ui.bg) }
         root.addView(buildAbout(), LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(px(16), px(12), px(16), 0) })
-        root.addView(buildTabs(), LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(px(16), px(10), px(16), px(2)) })
 
         pagesBox = FrameLayout(this)
         for (i in tabNames.indices) {
-            val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, px(32)) }
+            val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, px(110)) }
             val sv = ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(c) }
             pagesBox.addView(sv, FrameLayout.LayoutParams(MATCH, MATCH))
             pageContent.add(c); pageViews.add(sv)
         }
         root.addView(pagesBox, LinearLayout.LayoutParams(MATCH, 0, 1f))
-        setContentView(root)
+        val outer = FrameLayout(this).apply { setBackgroundColor(ui.bg) }
+        outer.addView(root, FrameLayout.LayoutParams(MATCH, MATCH))
+        outer.addView(buildTabs(), FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM).apply { setMargins(px(22), 0, px(22), px(14)) })
+        setContentView(outer)
 
         pos = (b?.getInt("tab", 0) ?: 0).coerceIn(0, tabNames.size - 1).toFloat()
         pagesBox.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> applyPos(pos) }
@@ -120,29 +125,35 @@ class SettingsActivity : Activity() {
         return card
     }
 
-    /** Thanh 4 tab dạng viên thuốc nổi (cùng phong cách thanh tab ở màn chính); viên xanh trượt theo trang. */
+    /** Thanh 4 tab kính lỏng nổi ở đáy (cùng phong cách màn chính): biểu tượng + chữ, giọt kính xanh trượt nảy theo trang. */
     private fun buildTabs(): View {
         val box = FrameLayout(this).apply {
-            setPadding(px(5), px(5), px(5), px(5)); background = ui.round(ui.cardBg, Ui.CARD_R); elevation = px(4).toFloat()
+            setPadding(px(6), px(6), px(6), px(6)); background = ui.glass(40); elevation = px(8).toFloat()
         }
-        indicator = View(this).apply { background = ui.round(0x00000000 or ((if (ui.dark) 0x33 else 0x1F) shl 24) or (ui.blue and 0xFFFFFF), 19) }
+        tabBox = box
+        indicator = View(this).apply { background = ui.blob(ui.blue, if (ui.dark) 0.38f else 0.28f) }
         tabBar = LinearLayout(this)
         box.addView(indicator, FrameLayout.LayoutParams(px(10), px(10)))
         box.addView(tabBar, FrameLayout.LayoutParams(MATCH, WRAP))
-        tabLabels.clear()
+        tabLabels.clear(); tabIcons.clear()
+        val icons = listOf(R.drawable.ic_set_perm, R.drawable.ic_set_look, R.drawable.ic_set_msg, R.drawable.ic_set_sys)
         tabNames.forEachIndexed { i, n ->
-            val t = tv(n, 14f, ui.gray, false).apply {
-                gravity = Gravity.CENTER; maxLines = 1; setPadding(0, px(10), 0, px(10))
+            val cell = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(px(4), px(9), px(4), px(7))
                 setOnClickListener { animateTo(i.toFloat()) }
             }
-            tabLabels.add(t)
-            tabBar.addView(t, LinearLayout.LayoutParams(0, WRAP, 1f))
+            val ic = ImageView(this).apply { setImageResource(icons[i]) }
+            val t = tv(n, 11.5f, ui.gray, false).apply { gravity = Gravity.CENTER; maxLines = 1 }
+            cell.addView(ic, LinearLayout.LayoutParams(px(26), px(28)))
+            cell.addView(t, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = px(2) })
+            tabLabels.add(t); tabIcons.add(ic)
+            tabBar.addView(cell, LinearLayout.LayoutParams(0, WRAP, 1f))
         }
         return box
     }
 
     /** Một nguồn duy nhất cho vị trí các trang, viên xanh và màu chữ: luôn khớp nhau khi vuốt hay chạm. */
-    private fun applyPos(p: Float) {
+    private fun applyPos(p: Float, ip: Float = p, stretch: Float = 0f) {
         pos = p
         val w = pagesBox.width.toFloat()
         for (i in pageViews.indices) {
@@ -158,24 +169,35 @@ class SettingsActivity : Activity() {
                 lp.width = cw.toInt(); lp.height = tabBar.height   // FrameLayout đã tự trừ phần đệm nên không cần lề
                 indicator.layoutParams = lp
             }
-            indicator.translationX = p.coerceIn(-0.2f, tabNames.size - 0.8f) * cw
+            indicator.translationX = ip.coerceIn(-0.4f, tabNames.size - 0.6f) * cw
+            indicator.scaleX = 1f + 0.22f * stretch; indicator.scaleY = 1f - 0.08f * stretch
         }
         val ev = ArgbEvaluator()
         for (i in tabLabels.indices) {
             val t = (1f - Math.abs(i - p)).coerceIn(0f, 1f)
-            tabLabels[i].setTextColor(ev.evaluate(t, ui.gray, ui.blue) as Int)
+            val col = ev.evaluate(t, ui.gray, ui.blue) as Int
+            tabLabels[i].setTextColor(col); tabIcons[i].setColorFilter(col)
+            tabIcons[i].scaleX = 1f + 0.12f * t; tabIcons[i].scaleY = 1f + 0.12f * t
             tabLabels[i].setTypeface(null, if (t > 0.5f) Typeface.BOLD else Typeface.NORMAL)
         }
     }
+
+    private val pageEase = DecelerateInterpolator(1.4f)
+    private val springEase = OvershootInterpolator(2.2f)
 
     private fun animateTo(target: Float) {
         anim?.cancel()
         val from = pos
         if (from == target) return
-        anim = ValueAnimator.ofFloat(from, target).apply {
-            duration = (170 + 200 * Math.abs(target - from)).toLong().coerceAtMost(520)
-            interpolator = DecelerateInterpolator(1.4f)
-            addUpdateListener { applyPos(it.animatedValue as Float) }
+        anim = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = (260 + 300 * Math.abs(target - from)).toLong().coerceAtMost(720)
+            addUpdateListener {
+                val v = it.animatedValue as Float
+                // trang trượt êm; giọt kính vọt quá đích một chút rồi nảy về, giữa đường giãn dài ra
+                applyPos(from + (target - from) * pageEase.getInterpolation(v),
+                    from + (target - from) * springEase.getInterpolation(v),
+                    Math.sin(Math.PI * v).toFloat())
+            }
             start()
         }
     }

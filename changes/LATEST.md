@@ -1,2 +1,2 @@
-## Mới trong 1.48
-- Giọt kính xanh trên thanh tab di chuyển kiểu lò xo: vọt quá ô đích một chút rồi nảy về, giữa đường giãn dài ra như giọt nước, giống thanh tab trong video.
+## Mới trong 1.49
+- Cài đặt: thanh tab (Quyền / Giao diện / Tin nhắn / Hệ thống) chuyển xuống đáy màn hình, kiểu kính lỏng nổi giống màn chính: biểu tượng viền + chữ, giọt kính xanh trượt nảy theo trang, nội dung cuộn được dưới thanh kính.
