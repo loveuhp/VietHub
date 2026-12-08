@@ -1,2 +1,2 @@
-## Mới trong 1.51
-- Thanh “Đọc hết / Xoá tất cả” trở về giao diện cũ (thẻ nổi bo tròn, mỗi nút nền màu nhạt, Xoá tất cả đỏ đặc khi chờ xác nhận), không dùng Liquid Glass; vẫn cao bằng ô tìm kiếm. Các thanh trượt kính lỏng trong Cài đặt chỉ còn áp dụng cho thanh tab.
+## Mới trong 1.52
+- Bỏ hoàn toàn Liquid Glass: thanh tab (màn chính và Cài đặt) dùng lại nền thẻ nổi bo tròn thông thường, ô đang chọn là nền xanh nhạt; xoá toàn bộ tuỳ chỉnh Liquid Glass trong Cài đặt > Giao diện. Giữ biểu tượng viền mảnh, thanh tab Cài đặt ở đáy, và hiệu ứng ô xanh trượt nảy.

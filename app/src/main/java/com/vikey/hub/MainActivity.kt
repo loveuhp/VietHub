@@ -376,7 +376,6 @@ class MainActivity : Activity() {
         } catch (e: Exception) { }
         // đối chiếu với thanh thông báo thật (bắt lần lỡ sự kiện xoá khi app bị hệ thống tắt nền)
         Thread { HubListener.instance?.reconcile() }.start()
-        applyGlassStyle()
         refresh()
         showUpdateButton()
         if (prefs.getBoolean("doUpdateCheck", false)) {
@@ -522,7 +521,7 @@ class MainActivity : Activity() {
 
         // Thanh tab nổi ở đáy: Tất cả / Chưa đọc / Ghim / Ứng dụng
         tabBox = FrameLayout(this).apply {
-            setPadding(px(6), px(6), px(6), px(6)); background = ui.glass(40); elevation = ui.shadow(8)
+            setPadding(px(6), px(6), px(6), px(6)); background = ui.round(ui.cardBg, 30); elevation = px(10).toFloat()
         }
         indicator = View(this)
         tabBar = LinearLayout(this).apply { gravity = Gravity.CENTER }
@@ -645,11 +644,11 @@ class MainActivity : Activity() {
         val fi = idxOf(pagerFrom); val ti = idxOf(pagerTo)
         val fc = tabBgs[fi]; val tc = tabBgs[ti]
         if (springOn) {
-            // giọt kính chạy theo lò xo: vọt quá đích một chút rồi nảy về, giữa đường giãn dài ra như giọt nước
+            // ô xanh chạy theo lò xo: vọt quá đích một chút rồi nảy về, giữa đường giãn dài ra như giọt nước
             val ip = springEase().getInterpolation(p)
             indicator.translationX = fc.left + (tc.left - fc.left) * ip
             val s = Math.sin(Math.PI * p).toFloat()
-            indicator.scaleX = 1f + 0.22f * ui.bounce * s; indicator.scaleY = 1f - 0.08f * ui.bounce * s
+            indicator.scaleX = 1f + 0.22f * s; indicator.scaleY = 1f - 0.08f * s
         } else {
             indicator.translationX = fc.left + (tc.left - fc.left) * p
         }
@@ -665,7 +664,7 @@ class MainActivity : Activity() {
     }
 
     private var springOn = false
-    private fun springEase() = OvershootInterpolator(2.2f * ui.bounce)
+    private fun springEase() = OvershootInterpolator(2.2f)
 
     private fun animatePager(to: Float) {
         pagerAnim?.cancel()
@@ -735,23 +734,16 @@ class MainActivity : Activity() {
         animatePager(1f)
     }
 
-    /** Áp lại các núm chỉnh kính lỏng (độ đặc, bóng, viền, bóng đổ, giọt xanh) sau khi đổi trong Cài đặt. */
-    private fun applyGlassStyle() {
-        if (!::tabBox.isInitialized) return
-        tabBox.background = ui.glass(40); tabBox.elevation = ui.shadow(8)
-        placeIndicator(false); styleButtons()
-    }
-
     private fun placeIndicator(animate: Boolean) {
         if (tabBgs.isEmpty() || pagerActive) return
         val cell = tabBgs[tabIndex()]
         if (cell.width == 0) return
         val lp = indicator.layoutParams as FrameLayout.LayoutParams
         if (lp.width != cell.width || lp.height != cell.height) { lp.width = cell.width; lp.height = cell.height; indicator.layoutParams = lp }
-        indicator.background = ui.blob(ui.blue, if (ui.dark) 0.38f else 0.28f)
+        indicator.background = ui.round((((if (ui.dark) 0x33 else 0x1F) shl 24) or (ui.blue and 0xFFFFFF)), 22)
         val x = cell.left.toFloat()
         indicator.animate().cancel()
-        if (animate) indicator.animate().translationX(x).setDuration(420).setInterpolator(OvershootInterpolator(2.2f * ui.bounce)).start()
+        if (animate) indicator.animate().translationX(x).setDuration(420).setInterpolator(OvershootInterpolator(2.2f)).start()
         else indicator.translationX = x
     }
 
