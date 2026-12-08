@@ -1,5 +1,7 @@
 package com.vikey.hub
 
+import android.animation.ArgbEvaluator
+import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
@@ -7,9 +9,15 @@ import android.net.Uri
 import android.graphics.Typeface
 import android.os.Bundle
 import android.provider.Settings
+import android.graphics.Rect
 import android.view.Gravity
+import android.view.MotionEvent
+import android.view.VelocityTracker
+import android.view.ViewConfiguration
+import android.view.animation.DecelerateInterpolator
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
@@ -21,16 +29,29 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Cài đặt dạng iOS: nhóm bo góc, hàng phân cách, công tắc, thanh chọn. */
+/**
+ * Cài đặt dạng iOS: phần giới thiệu (logo, tên, phiên bản, tác giả) thu nhỏ và cố định ở trên cùng,
+ * dưới là thanh 4 tab (Quyền / Giao diện / Tin nhắn / Hệ thống), nội dung từng tab trượt ngang theo ngón tay.
+ */
 class SettingsActivity : Activity() {
     private lateinit var ui: Ui
-    private lateinit var content: LinearLayout
+    private lateinit var content: LinearLayout          // nội dung của tab đang dựng
     private val prefs by lazy { getSharedPreferences("hub", MODE_PRIVATE) }
     private val reqSave = 11
     private val reqOpen = 12
 
     private val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
     private val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
+
+    private val tabNames = listOf("Quyền", "Giao diện", "Tin nhắn", "Hệ thống")
+    private val pageContent = ArrayList<LinearLayout>()
+    private val pageViews = ArrayList<View>()
+    private val tabLabels = ArrayList<TextView>()
+    private lateinit var pagesBox: FrameLayout
+    private lateinit var tabBar: LinearLayout
+    private lateinit var indicator: View
+    private var pos = 0f                                 // vị trí trang (số thực: 1.4 = đang trượt giữa tab 1 và 2)
+    private var anim: ValueAnimator? = null
 
     private fun px(v: Int) = ui.px(v)
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
@@ -48,29 +69,184 @@ class SettingsActivity : Activity() {
         window.navigationBarColor = ui.bg
         window.decorView.systemUiVisibility = if (ui.dark) 0 else
             View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-        content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, px(32)) }
-        setContentView(ScrollView(this).apply { setBackgroundColor(ui.bg); addView(content) })
-        // mở từ nút "Cập nhật" ở màn chính: kiểm tra và hỏi cài ngay
+
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(ui.bg) }
+        root.addView(buildAbout(), LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(px(16), px(12), px(16), 0) })
+        root.addView(buildTabs(), LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(px(16), px(10), px(16), px(2)) })
+
+        pagesBox = FrameLayout(this)
+        for (i in tabNames.indices) {
+            val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, px(32)) }
+            val sv = ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(c) }
+            pagesBox.addView(sv, FrameLayout.LayoutParams(MATCH, MATCH))
+            pageContent.add(c); pageViews.add(sv)
+        }
+        root.addView(pagesBox, LinearLayout.LayoutParams(MATCH, 0, 1f))
+        setContentView(root)
+
+        pos = (b?.getInt("tab", 0) ?: 0).coerceIn(0, tabNames.size - 1).toFloat()
+        pagesBox.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> applyPos(pos) }
+        tabBar.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> applyPos(pos) }
+        applyPos(pos)
+    }
+
+    override fun onSaveInstanceState(out: Bundle) {
+        super.onSaveInstanceState(out)
+        out.putInt("tab", Math.round(pos))
     }
 
     override fun onResume() { super.onResume(); render() }
 
+    // ---- khung cố định: giới thiệu + thanh tab ----
+
+    /** Thẻ giới thiệu thu nhỏ, cố định: logo, tên, phiên bản, tác giả. */
+    private fun buildAbout(): View {
+        val ver = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (e: Exception) { "" }
+        val card = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL; setPadding(px(12), px(10), px(16), px(10))
+            background = ui.round(ui.cardBg, Ui.CARD_R); elevation = px(4).toFloat()
+        }
+        card.addView(ImageView(this).apply {
+            setImageDrawable(packageManager.getApplicationIcon(packageName))
+            background = ui.round(ui.segBg, 12); clipToOutline = true
+        }, LinearLayout.LayoutParams(px(44), px(44)).apply { rightMargin = px(12) })
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        col.addView(tv("VietHub", 19f, ui.tx, true))
+        col.addView(tv("Phiên bản ${ver.orEmpty()}  ·  Tác giả HuyArs", 12f, ui.gray, false).apply {
+            maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
+        })
+        card.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
+        card.addView(tv("Cài đặt", 13f, ui.gray, true))
+        return card
+    }
+
+    /** Thanh 4 tab dạng viên thuốc nổi (cùng phong cách thanh tab ở màn chính); viên xanh trượt theo trang. */
+    private fun buildTabs(): View {
+        val box = FrameLayout(this).apply {
+            setPadding(px(5), px(5), px(5), px(5)); background = ui.round(ui.cardBg, Ui.CARD_R); elevation = px(4).toFloat()
+        }
+        indicator = View(this).apply { background = ui.round(0x00000000 or ((if (ui.dark) 0x33 else 0x1F) shl 24) or (ui.blue and 0xFFFFFF), 19) }
+        tabBar = LinearLayout(this)
+        box.addView(indicator, FrameLayout.LayoutParams(px(10), px(10)))
+        box.addView(tabBar, FrameLayout.LayoutParams(MATCH, WRAP))
+        tabLabels.clear()
+        tabNames.forEachIndexed { i, n ->
+            val t = tv(n, 14f, ui.gray, false).apply {
+                gravity = Gravity.CENTER; maxLines = 1; setPadding(0, px(10), 0, px(10))
+                setOnClickListener { animateTo(i.toFloat()) }
+            }
+            tabLabels.add(t)
+            tabBar.addView(t, LinearLayout.LayoutParams(0, WRAP, 1f))
+        }
+        return box
+    }
+
+    /** Một nguồn duy nhất cho vị trí các trang, viên xanh và màu chữ: luôn khớp nhau khi vuốt hay chạm. */
+    private fun applyPos(p: Float) {
+        pos = p
+        val w = pagesBox.width.toFloat()
+        for (i in pageViews.indices) {
+            val v = pageViews[i]
+            val vis = if (Math.abs(i - p) < 1f) View.VISIBLE else View.INVISIBLE
+            if (v.visibility != vis) v.visibility = vis
+            v.translationX = (i - p) * w
+        }
+        val cw = tabBar.width / tabNames.size.toFloat()
+        if (cw > 0f) {
+            val lp = indicator.layoutParams as FrameLayout.LayoutParams
+            if (lp.width != cw.toInt() || lp.height != tabBar.height) {
+                lp.width = cw.toInt(); lp.height = tabBar.height   // FrameLayout đã tự trừ phần đệm nên không cần lề
+                indicator.layoutParams = lp
+            }
+            indicator.translationX = p.coerceIn(-0.2f, tabNames.size - 0.8f) * cw
+        }
+        val ev = ArgbEvaluator()
+        for (i in tabLabels.indices) {
+            val t = (1f - Math.abs(i - p)).coerceIn(0f, 1f)
+            tabLabels[i].setTextColor(ev.evaluate(t, ui.gray, ui.blue) as Int)
+            tabLabels[i].setTypeface(null, if (t > 0.5f) Typeface.BOLD else Typeface.NORMAL)
+        }
+    }
+
+    private fun animateTo(target: Float) {
+        anim?.cancel()
+        val from = pos
+        if (from == target) return
+        anim = ValueAnimator.ofFloat(from, target).apply {
+            duration = (170 + 200 * Math.abs(target - from)).toLong().coerceAtMost(520)
+            interpolator = DecelerateInterpolator(1.4f)
+            addUpdateListener { applyPos(it.animatedValue as Float) }
+            start()
+        }
+    }
+
+    // ---- vuốt ngang: nội dung đi theo ngón tay, thả ra thì trượt hết sang tab kế hoặc bật về ----
+
+    private var x0 = 0f; private var y0 = 0f
+    private var armed = false; private var drag = false
+    private var startPos = 0f
+    private var vt: VelocityTracker? = null
+    private val slop by lazy { ViewConfiguration.get(this).scaledTouchSlop }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (!::pagesBox.isInitialized) return super.dispatchTouchEvent(ev)
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                x0 = ev.rawX; y0 = ev.rawY; drag = false
+                val r = Rect()
+                armed = pagesBox.getGlobalVisibleRect(r) && r.contains(ev.rawX.toInt(), ev.rawY.toInt())
+                vt?.recycle(); vt = if (armed) VelocityTracker.obtain() else null
+                vt?.addMovement(ev)
+            }
+            MotionEvent.ACTION_MOVE -> if (armed) {
+                vt?.addMovement(ev)
+                val dx = ev.rawX - x0; val dy = ev.rawY - y0
+                if (!drag && Math.abs(dx) > slop * 2 && Math.abs(dx) > Math.abs(dy) * 1.6f) {
+                    drag = true; anim?.cancel(); startPos = pos
+                    val c = MotionEvent.obtain(ev); c.action = MotionEvent.ACTION_CANCEL
+                    super.dispatchTouchEvent(c); c.recycle()
+                }
+                if (drag) {
+                    val raw = startPos - dx / pagesBox.width.coerceAtLeast(1)
+                    val max = (tabNames.size - 1).toFloat()
+                    // ở rìa thì kéo giãn nhẹ (0.25) rồi bật về
+                    applyPos(if (raw < 0f) raw * 0.25f else if (raw > max) max + (raw - max) * 0.25f else raw)
+                    return true
+                }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (drag) {
+                    vt?.addMovement(ev); vt?.computeCurrentVelocity(1000)
+                    val vx = vt?.xVelocity ?: 0f
+                    val base = Math.round(startPos)
+                    val t = if (ev.actionMasked != MotionEvent.ACTION_CANCEL && Math.abs(vx) > px(700)) base + (if (vx < 0) 1 else -1)
+                            else Math.round(pos)
+                    animateTo(t.coerceIn(0, tabNames.size - 1).toFloat())
+                    drag = false; armed = false; vt?.recycle(); vt = null
+                    return true
+                }
+                armed = false; vt?.recycle(); vt = null
+            }
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
     // ---- khối dựng giao diện ----
 
-    private fun header(t: String) = tv(t.uppercase(), 12.5f, ui.gray, false).apply { setPadding(px(32), px(22), px(16), px(6)) }
+    private fun header(t: String) = tv(t.uppercase(), 12.5f, ui.gray, false).apply { setPadding(px(32), px(18), px(16), px(6)) }
 
     private fun addCard(vararg rows: View) {
-        val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = ui.round(ui.cardBg, 12) }
+        val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = ui.round(ui.cardBg, Ui.CARD_R) }
         rows.forEachIndexed { i, r ->
             if (i > 0) c.addView(View(this).apply { setBackgroundColor(ui.sep) },
-                LinearLayout.LayoutParams(MATCH, 1).apply { leftMargin = px(16) })
+                LinearLayout.LayoutParams(MATCH, 1).apply { leftMargin = px(18); rightMargin = px(18) })
             c.addView(r)
         }
         content.addView(c, LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(px(16), 0, px(16), 0) })
     }
 
     private fun row(title: String, sub: String? = null, right: View? = null, titleColor: Int = ui.tx, click: (() -> Unit)? = null): View {
-        val r = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(px(16), px(12), px(16), px(12)) }
+        val r = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(px(18), px(13), px(18), px(13)) }
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         col.addView(tv(title, 16f, titleColor, false))
         if (sub != null) col.addView(tv(sub, 12.5f, ui.gray, false))
@@ -99,37 +275,35 @@ class SettingsActivity : Activity() {
     }
 
     private fun seg(opts: List<String>, cur: Int, pick: (Int) -> Unit): View {
-        val box = LinearLayout(this).apply { background = ui.round(ui.segBg, 9); setPadding(px(2), px(2), px(2), px(2)) }
+        val box = LinearLayout(this).apply { background = ui.round(ui.segBg, 14); setPadding(px(3), px(3), px(3), px(3)) }
         opts.forEachIndexed { i, t ->
             box.addView(tv(t, 13.5f, ui.tx, i == cur).apply {
-                gravity = Gravity.CENTER; setPadding(0, px(7), 0, px(7))
-                if (i == cur) background = ui.round(ui.segSel, 8)
+                gravity = Gravity.CENTER; setPadding(0, px(8), 0, px(8))
+                if (i == cur) background = ui.round(ui.segSel, 12)
                 setOnClickListener { pick(i) }
             }, LinearLayout.LayoutParams(0, WRAP, 1f))
         }
-        val w = LinearLayout(this).apply { setPadding(px(16), px(10), px(16), px(10)) }
+        val w = LinearLayout(this).apply { setPadding(px(16), px(12), px(16), px(12)) }
         w.addView(box, LinearLayout.LayoutParams(MATCH, WRAP))
         return w
     }
 
-    // ---- nội dung ----
+    // ---- nội dung 4 tab ----
 
     private fun render() {
-        content.removeAllViews()
-        content.addView(tv("Cài đặt", 30f, ui.tx, true).apply { setPadding(px(20), px(16), px(20), px(4)) })
-
         val ver = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (e: Exception) { "" }
-        // thẻ giới thiệu: logo + tên + phiên bản + tác giả
-        val about = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(px(16), px(22), px(16), px(18)) }
-        about.addView(ImageView(this).apply {
-            setImageDrawable(packageManager.getApplicationIcon(packageName))
-            background = ui.round(ui.segBg, 20); clipToOutline = true
-        }, LinearLayout.LayoutParams(px(84), px(84)))
-        about.addView(tv("VietHub", 24f, ui.tx, true).apply { gravity = Gravity.CENTER; setPadding(0, px(12), 0, 0) })
-        about.addView(tv("Phiên bản ${ver.orEmpty()}", 13f, ui.gray, false).apply { gravity = Gravity.CENTER; setPadding(0, px(2), 0, 0) })
-        about.addView(tv("Tác giả: HuyArs", 15f, ui.tx, false).apply { gravity = Gravity.CENTER; setPadding(0, px(10), 0, 0) })
-        addCard(about)
+        for (i in tabNames.indices) {
+            content = pageContent[i]; content.removeAllViews()
+            when (i) {
+                0 -> tabPerm()
+                1 -> tabLook()
+                2 -> tabMsg()
+                else -> tabSystem(ver.orEmpty())
+            }
+        }
+    }
 
+    private fun tabPerm() {
         val on = Perm.enabled(this)
         content.addView(header("Quyền truy cập"))
         addCard(row("Đọc thông báo", if (on) "VietHub đang gom thông báo của máy" else "Chạm để bật “VietHub” trong danh sách",
@@ -161,11 +335,20 @@ class SettingsActivity : Activity() {
                 }
             }.toTypedArray())
         }
+    }
 
+    private fun tabLook() {
         content.addView(header("Giao diện"))
         addCard(seg(listOf("Tự động", "Sáng", "Tối"), prefs.getInt("appTheme", 0)) { i ->
             prefs.edit().putInt("appTheme", i).apply(); recreate()
         })
+
+        content.addView(header("Hiển thị"))
+        addCard(
+            sw("Hiện số tin chưa đọc trên biểu tượng", "Đăng một thông báo yên lặng để biểu tượng VietHub có số. Một số launcher chỉ hiện chấm.", "badge", true),
+            sw("Gom theo ứng dụng", "Mỗi ứng dụng một nhóm: tên ứng dụng nổi bật, thông báo mới nhất ở trên cùng.", "groupByApp", true),
+            sw("Nút nhanh dưới tin nhắn", "Tự nhận số điện thoại, link, email, mã OTP và địa chỉ trong tin đến, hiện thành nút để gọi, mở, chép hoặc mở bản đồ.", "extract", true)
+        )
 
         content.addView(header("Thời gian lưu giữ"))
         val days = listOf(7, 30, 90, 0)
@@ -175,33 +358,19 @@ class SettingsActivity : Activity() {
             },
             row("Thông báo đã ghim không bao giờ bị xoá tự động")
         )
+    }
 
-        content.addView(header("Tuỳ chọn"))
+    private fun tabMsg() {
+        content.addView(header("Tin nhắn"))
         addCard(
-            sw("Hiện số tin chưa đọc trên biểu tượng", "Đăng một thông báo yên lặng để biểu tượng VietHub có số. Một số launcher chỉ hiện chấm.", "badge", true),
-            sw("Gom theo ứng dụng", "Mỗi ứng dụng một nhóm: tên ứng dụng nổi bật, thông báo mới nhất ở trên cùng.", "groupByApp", true),
             sw("Gạt thông báo gốc = đã đọc", "Khi bạn gạt thông báo khỏi thanh trạng thái, bản trong VietHub cũng thành đã đọc.", "swipeRead", true),
             sw("Đồng bộ đã đọc theo thời gian thực", "Tin đã đọc ở laptop, ứng dụng chính chủ hay đồng hồ (thông báo gốc tự biến mất) cũng thành đã đọc trong VietHub, với mọi ứng dụng.", "syncRead", true),
             sw("Giữ tin bị thu hồi", "Khi người gửi thu hồi một tin (Zalo, Messenger...), VietHub vẫn giữ nội dung đã nhận và ghi chú “đã thu hồi”. Tắt thì tin đó bị xoá khỏi VietHub.", "recallKeep", true),
-            sw("Nút nhanh dưới tin nhắn", "Tự nhận số điện thoại, link, email, mã OTP và địa chỉ trong tin đến, hiện thành nút để gọi, mở, chép hoặc mở bản đồ.", "extract", true),
-            sw("Gửi tự động qua Trợ năng", "Khi ứng dụng không có nút trả lời (Facebook...), bấm Gửi trong VietHub sẽ điền và gửi giúp. Cần bật Trợ năng ở trên.", "autoSend", true)
+            sw("Gửi tự động qua Trợ năng", "Khi ứng dụng không có nút trả lời (Facebook...), bấm Gửi trong VietHub sẽ điền và gửi giúp. Cần bật Trợ năng ở tab Quyền.", "autoSend", true)
         )
+    }
 
-        content.addView(header("Chẩn đoán Facebook / Zalo"))
-        addCard(
-            sw("Ghi chẩn đoán thông báo", "Ghi lại cấu trúc thông báo Facebook / Zalo (có nội dung gì, có ảnh không) để biết vì sao thiếu. Chỉ ghi khi bật.", "diag", false),
-            row("Chép chẩn đoán vào bộ nhớ tạm", "Có cả nội dung tin nhắn: hãy xoá phần riêng tư trước khi gửi cho ai") {
-                val d = Diag.read(this)
-                if (d.isBlank()) toast("Chưa có dữ liệu. Bật công tắc trên, chờ vài thông báo Facebook / Zalo rồi thử lại")
-                else {
-                    val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                    cm.setPrimaryClip(android.content.ClipData.newPlainText("VietHub", d.takeLast(30_000)))
-                    toast("Đã chép ${d.takeLast(30_000).length} ký tự")
-                }
-            },
-            row("Xoá dữ liệu chẩn đoán", titleColor = ui.red) { Diag.clear(this); toast("Đã xoá") }
-        )
-
+    private fun tabSystem(ver: String) {
         content.addView(header("Dữ liệu"))
         addCard(
             row("Sao lưu ra file zip") {
@@ -220,14 +389,28 @@ class SettingsActivity : Activity() {
             }
         )
 
+        content.addView(header("Chẩn đoán Facebook / Zalo"))
+        addCard(
+            sw("Ghi chẩn đoán thông báo", "Ghi lại cấu trúc thông báo Facebook / Zalo (có nội dung gì, có ảnh không) để biết vì sao thiếu. Chỉ ghi khi bật.", "diag", false),
+            row("Chép chẩn đoán vào bộ nhớ tạm", "Có cả nội dung tin nhắn: hãy xoá phần riêng tư trước khi gửi cho ai") {
+                val d = Diag.read(this)
+                if (d.isBlank()) toast("Chưa có dữ liệu. Bật công tắc trên, chờ vài thông báo Facebook / Zalo rồi thử lại")
+                else {
+                    val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText("VietHub", d.takeLast(30_000)))
+                    toast("Đã chép ${d.takeLast(30_000).length} ký tự")
+                }
+            },
+            row("Xoá dữ liệu chẩn đoán", titleColor = ui.red) { Diag.clear(this); toast("Đã xoá") }
+        )
+
         content.addView(header("Cập nhật"))
         addCard(
-            row("Phiên bản đang cài", null, tv(ver.orEmpty(), 14f, ui.gray, false)),
+            row("Phiên bản đang cài", null, tv(ver, 14f, ui.gray, false)),
             row("Kiểm tra cập nhật", "Kiểm tra và cài ngay trên nút Cập nhật ở màn hình chính") { prefs.edit().putBoolean("doUpdateCheck", true).apply(); finish() },
             sw("Tự kiểm tra khi mở ứng dụng", "Tối đa 6 giờ một lần.", "autoUpdate", true),
             row("Có gì mới", "Lịch sử thay đổi của bản đang cài") { showChangelog() }
         )
-
     }
 
     /** Đã bật = VietHub thấy được nội dung nhạy cảm; Chưa bật = Android 15+ đang ẩn (xem giải thích khi chạm). */

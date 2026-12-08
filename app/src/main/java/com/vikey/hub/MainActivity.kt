@@ -286,7 +286,6 @@ class MainActivity : Activity() {
     private val expanded = HashSet<String>()   // nhóm đã bấm "Xem thêm"
     private val PREVIEW = 3                    // số thông báo mới nhất hiện sẵn trong mỗi nhóm
     private val prefs by lazy { getSharedPreferences("hub", MODE_PRIVATE) }
-    private val hdrBg: Int get() = if (ui.dark) 0xFF232325.toInt() else 0xFFF4F4F8.toInt()
     private val adapter = Adapter()
     private val onChange: () -> Unit = { refresh() }
 
@@ -435,7 +434,7 @@ class MainActivity : Activity() {
 
         val search = EditText(this).apply {
             hint = "Tìm thông báo"; textSize = 15f; setTextColor(ui.tx); setHintTextColor(ui.gray)
-            background = ui.round(ui.segBg, 10); setPadding(px(12), px(8), px(12), px(8)); setSingleLine(true)
+            background = ui.round(ui.cardBg, 22); elevation = px(2).toFloat(); setPadding(px(18), px(10), px(18), px(10)); setSingleLine(true)
             addTextChangedListener(object : TextWatcher {
                 override fun afterTextChanged(s: Editable?) { query = s?.toString().orEmpty().trim(); refresh() }
                 override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
@@ -452,17 +451,17 @@ class MainActivity : Activity() {
 
         list = ListView(this).apply {
             divider = null; dividerHeight = 0
-            selector = ColorDrawable(if (ui.dark) 0x22FFFFFF else 0x14000000)
+            selector = ColorDrawable(Color.TRANSPARENT)   // hiệu ứng chạm nằm trong nền thẻ (đúng góc bo)
             adapter = this@MainActivity.adapter
             setOnItemClickListener { _, _, pos, _ -> rows.getOrNull(pos)?.let { onRowClick(it) } }
             setOnItemLongClickListener { _, _, pos, _ -> rows.getOrNull(pos)?.let { onRowLong(it) }; true }
         }
         empty = tv("", 15f, ui.gray, false).apply { gravity = Gravity.CENTER; setPadding(px(32), 0, px(32), 0) }
-        frame = FrameLayout(this).apply { background = ui.round(ui.cardBg, 14); clipToOutline = true }
+        frame = FrameLayout(this)   // trong suốt: mỗi ứng dụng là một thẻ bo 24 nổi trên nền
         list.clipToPadding = false; list.setPadding(0, 0, 0, px(84))
         frame.addView(list, FrameLayout.LayoutParams(MATCH, MATCH))
         frame.addView(empty, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.CENTER))
-        root.addView(frame, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { setMargins(px(16), px(8), px(16), px(16)) })
+        root.addView(frame, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { setMargins(px(16), px(6), px(16), px(0)) })
         outer.addView(root, FrameLayout.LayoutParams(MATCH, MATCH))
 
         // Thanh tab nổi ở đáy: Tất cả / Chưa đọc / Ghim / Ứng dụng
@@ -566,7 +565,6 @@ class MainActivity : Activity() {
         for (ic in tabIcons) ic.animate().cancel()
         val g = ImageView(this).apply {
             setImageBitmap(bmp); scaleType = ImageView.ScaleType.FIT_XY
-            background = ui.round(ui.cardBg, 14); clipToOutline = true
         }
         outerView.addView(g, FrameLayout.LayoutParams(w, h).apply { leftMargin = frame.left; topMargin = frame.top })
         pagerGhost = g
@@ -1306,7 +1304,10 @@ class MainActivity : Activity() {
 
     /** Dòng cuộc trò chuyện. grouped = nằm dưới tên ứng dụng (không lặp biểu tượng / tên app). */
     private inner class Holder(val grouped: Boolean) {
+        val outer = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
+        val gap = View(this@MainActivity)
         val root = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
+        val sep = View(this@MainActivity).apply { setBackgroundColor(ui.sep) }
         val dot = View(this@MainActivity)
         val icon = ImageView(this@MainActivity)
         val name = tv("", 12.5f, ui.gray, true)
@@ -1317,7 +1318,7 @@ class MainActivity : Activity() {
         val thumb = ImageView(this@MainActivity).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP; visibility = View.GONE
             outlineProvider = object : android.view.ViewOutlineProvider() {
-                override fun getOutline(v: View, o: android.graphics.Outline) { o.setRoundRect(0, 0, v.width, v.height, px(10).toFloat()) }
+                override fun getOutline(v: View, o: android.graphics.Outline) { o.setRoundRect(0, 0, v.width, v.height, px(12).toFloat()) }
             }
             clipToOutline = true
         }
@@ -1354,16 +1355,18 @@ class MainActivity : Activity() {
             row.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
             row.addView(thumb, LinearLayout.LayoutParams(px(52), px(52)).apply { leftMargin = px(10); gravity = Gravity.CENTER_VERTICAL })
             root.addView(row)
-            root.addView(View(this@MainActivity).apply { setBackgroundColor(ui.sep) },
-                LinearLayout.LayoutParams(MATCH, 1).apply { leftMargin = px(if (grouped) 26 else 70) })
-            root.tag = this
+            root.addView(sep, LinearLayout.LayoutParams(MATCH, 1).apply { leftMargin = px(if (grouped) 26 else 70) })
+            outer.addView(gap, LinearLayout.LayoutParams(MATCH, 0))
+            outer.addView(root, LinearLayout.LayoutParams(MATCH, WRAP))
+            outer.tag = this
         }
     }
 
     /** Tiêu đề nhóm: biểu tượng + TÊN ỨNG DỤNG nổi bật, số mục, huy hiệu chưa đọc. */
     private inner class HeadHolder {
+        val outer = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
+        val gap = View(this@MainActivity)
         val root = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
-        val line = View(this@MainActivity)
         val icon = ImageView(this@MainActivity)
         val name = tv("", 18f, ui.tx, true)
         val sub = tv("", 12.5f, ui.gray, false)
@@ -1371,10 +1374,7 @@ class MainActivity : Activity() {
         val arrow = tv("", 16f, ui.gray, false)
 
         init {
-            root.setBackgroundColor(hdrBg)
-            line.setBackgroundColor(ui.sep)
-            root.addView(line, LinearLayout.LayoutParams(MATCH, 1))
-            val row = LinearLayout(this@MainActivity).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(px(10), px(12), px(14), px(12)) }
+            val row = LinearLayout(this@MainActivity).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(px(14), px(14), px(16), px(12)) }
             row.addView(icon, LinearLayout.LayoutParams(px(36), px(36)).apply { rightMargin = px(10) })
             val col = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
             name.maxLines = 1; name.ellipsize = TextUtils.TruncateAt.END
@@ -1384,12 +1384,16 @@ class MainActivity : Activity() {
             row.addView(badge, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = px(10) })
             row.addView(arrow)
             root.addView(row)
-            root.tag = this
+            outer.addView(gap, LinearLayout.LayoutParams(MATCH, 0))
+            outer.addView(root, LinearLayout.LayoutParams(MATCH, WRAP))
+            outer.tag = this
         }
     }
 
     /** Dòng ứng dụng trong tab Ứng dụng: logo app, tên, số mục, huy hiệu số tin chưa đọc. */
     private inner class AppHolder {
+        val outer = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
+        val gap = View(this@MainActivity)
         val root = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
         val line = View(this@MainActivity)
         val icon = ImageView(this@MainActivity)
@@ -1411,7 +1415,37 @@ class MainActivity : Activity() {
             row.addView(tv("›", 20f, ui.gray, false))
             root.addView(row)
             root.addView(line, LinearLayout.LayoutParams(MATCH, 1).apply { leftMargin = px(76) })
-            root.tag = this
+            outer.addView(gap, LinearLayout.LayoutParams(MATCH, 0))
+            outer.addView(root, LinearLayout.LayoutParams(MATCH, WRAP))
+            outer.tag = this
+        }
+    }
+
+    /** Dòng i mở đầu một thẻ: tiêu đề nhóm, dòng đầu tiên; các dòng tiếp theo (cuộc trò chuyện, "Xem thêm", ứng dụng) cùng thẻ với dòng trước. */
+    private fun startsCard(i: Int) = i == 0 || rows[i] is Row.Head
+    private fun endsCard(i: Int) = i == rows.size - 1 || startsCard(i + 1)
+
+    /** Áp nền thẻ bo (theo vị trí trong thẻ), khe giữa các thẻ và đường kẻ (bỏ ở dòng cuối thẻ). */
+    private fun placeCard(i: Int, gap: View, card: View, sep: View?) {
+        val st = startsCard(i); val en = endsCard(i)
+        card.background = ui.card(if (st && en) 0 else if (st) 1 else if (en) 3 else 2)
+        val h = if (st && i > 0) px(10) else 0
+        val lp = gap.layoutParams as? LinearLayout.LayoutParams
+        if (lp == null || lp.height != h) gap.layoutParams = LinearLayout.LayoutParams(MATCH, h)
+        sep?.visibility = if (en) View.GONE else View.VISIBLE
+    }
+
+    /** Dòng "Xem thêm N mục" / "Thu gọn": nằm cuối thẻ của nhóm. */
+    private inner class MoreHolder {
+        val outer = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
+        val gap = View(this@MainActivity)
+        val card = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
+        val text = tv("", 14f, ui.blue, true).apply { setPadding(px(26), px(10), px(16), px(14)) }
+        init {
+            outer.addView(gap, LinearLayout.LayoutParams(MATCH, 0))
+            card.addView(text, LinearLayout.LayoutParams(MATCH, WRAP))
+            outer.addView(card, LinearLayout.LayoutParams(MATCH, WRAP))
+            outer.tag = this
         }
     }
 
@@ -1431,38 +1465,43 @@ class MainActivity : Activity() {
             return when (val r = rows[i]) {
                 is Row.Head -> {
                     val h = (cv?.tag as? HeadHolder) ?: HeadHolder()
-                    h.line.visibility = if (i == 0) View.GONE else View.VISIBLE
+                    placeCard(i, h.gap, h.root, null)
                     h.icon.setImageDrawable(Icons.get(this@MainActivity, r.pkg))
                     h.name.text = if (r.pinned) "📌 ${r.app}" else r.app
                     h.sub.text = "${r.total} mục"
                     h.badge.text = r.unread.toString()
                     h.badge.visibility = if (r.unread > 0) View.VISIBLE else View.GONE
                     h.arrow.text = if (r.collapsed) "▸" else "▾"
-                    h.root
+                    h.outer
                 }
                 is Row.App -> {
                     val h = (cv?.tag as? AppHolder) ?: AppHolder()
-                    h.line.visibility = if (i == 0) View.GONE else View.VISIBLE
+                    placeCard(i, h.gap, h.root, h.line)
                     h.icon.setImageDrawable(Icons.get(this@MainActivity, r.pkg))
                     h.name.text = if (r.pinned) "📌 ${r.app}" else r.app
                     h.sub.text = if (r.unread > 0) "${r.total} mục  ·  ${r.unread} chưa đọc" else "${r.total} mục"
                     h.badge.text = if (r.unread > 99) "99+" else r.unread.toString()
                     h.badge.visibility = if (r.unread > 0) View.VISIBLE else View.GONE
-                    h.root
+                    h.outer
                 }
                 is Row.More -> {
-                    val t = (cv as? TextView) ?: tv("", 14f, ui.blue, true).apply { setPadding(px(26), px(10), px(16), px(12)) }
-                    t.text = if (r.expanded) "Thu gọn" else "Xem thêm ${r.hidden} mục"
-                    t as View
+                    val h = (cv?.tag as? MoreHolder) ?: MoreHolder()
+                    placeCard(i, h.gap, h.card, null)
+                    h.text.text = if (r.expanded) "Thu gọn" else "Xem thêm ${r.hidden} mục"
+                    h.outer
                 }
                 is Row.Conv -> {
                     val c = r.c
                     val h = (cv?.tag as? Holder) ?: Holder(r.grouped)
+                    placeCard(i, h.gap, h.root, h.sep)
                     val p = c.latest
                     h.dot.visibility = if (c.unread > 0) View.VISIBLE else View.INVISIBLE
                     h.icon.setImageDrawable(Icons.get(this@MainActivity, c.pkg))
                     h.name.text = if (c.pinned) "📌 ${c.app}" else c.app
-                    h.time.text = (if (ReplyHub.canReply(c.replyKey, c.conv)) "↩  " else "") + Fmt.time(p.time)
+                    h.time.text = Fmt.time(p.time)
+                    // biểu tượng trả lời 3D đứng trước giờ nếu trả lời trực tiếp được
+                    h.time.setCompoundDrawablesWithIntrinsicBounds(if (ReplyHub.canReply(c.replyKey, c.conv)) R.drawable.ic_reply_3d else 0, 0, 0, 0)
+                    h.time.compoundDrawablePadding = px(5)
                     val ttl = c.title.ifBlank { c.app }
                     h.title.text = if (r.grouped && c.pinned) "📌 $ttl" else ttl
                     h.title.setTypeface(null, if (c.unread > 0) Typeface.BOLD else Typeface.NORMAL)
@@ -1475,7 +1514,7 @@ class MainActivity : Activity() {
                     val pic = c.items.firstOrNull { it.img.isNotEmpty() }
                     val pb = if (pic != null) Images.load(this@MainActivity, pic.img, 160) else null
                     if (pb != null) { h.thumb.setImageBitmap(pb); h.thumb.visibility = View.VISIBLE } else { h.thumb.setImageDrawable(null); h.thumb.visibility = View.GONE }
-                    h.root as View
+                    h.outer
                 }
             }
         }

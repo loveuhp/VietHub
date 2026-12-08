@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.StateListDrawable
 import android.provider.Settings
 import android.util.LruCache
 import java.text.Normalizer
@@ -14,6 +15,8 @@ class Ui(private val ctx: Context) {
     private val prefs = ctx.getSharedPreferences("hub", Context.MODE_PRIVATE)
     private val d = ctx.resources.displayMetrics.density
     fun px(v: Int) = (v * d).toInt()
+
+    companion object { const val CARD_R = 24 }
 
     /** 0 theo hệ thống, 1 luôn sáng, 2 luôn tối. */
     val dark: Boolean get() = when (prefs.getInt("appTheme", 0)) {
@@ -35,6 +38,25 @@ class Ui(private val ctx: Context) {
 
     fun round(color: Int, r: Int): GradientDrawable =
         GradientDrawable().apply { setColor(color); cornerRadius = px(r).toFloat() }
+
+    /** Màu nền dòng khi đang chạm (đặc, để khớp góc bo của thẻ). */
+    val press: Int get() = if (dark) 0xFF2C2C2E.toInt() else 0xFFEDEDF2.toInt()
+
+    /**
+     * Nền thẻ nổi bo 24: pos 0 = thẻ một dòng (bo 4 góc), 1 = dòng đầu (bo trên), 2 = giữa (vuông), 3 = dòng cuối (bo dưới).
+     * Có sẵn trạng thái chạm để hiệu ứng bấm không tràn ra khỏi góc bo.
+     */
+    fun card(pos: Int): Drawable {
+        val r = px(CARD_R).toFloat()
+        val t = if (pos == 0 || pos == 1) r else 0f
+        val b = if (pos == 0 || pos == 3) r else 0f
+        val radii = floatArrayOf(t, t, t, t, b, b, b, b)
+        fun shape(c: Int) = GradientDrawable().apply { setColor(c); cornerRadii = radii }
+        return StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_pressed), shape(press))
+            addState(intArrayOf(), shape(cardBg))
+        }
+    }
 
     fun circle(color: Int): GradientDrawable =
         GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(color) }
