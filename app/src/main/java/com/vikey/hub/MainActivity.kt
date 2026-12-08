@@ -115,7 +115,7 @@ class MainActivity : Activity() {
         val target = if (v == null) Upd.IDLE else Upd.NEW
         if (target == upd && (target != Upd.NEW || updPulse != null)) return
         if (v == null) setUpd(Upd.IDLE, "Phiên bản mới nhất")
-        else setUpd(Upd.NEW, "⬆  Cập nhật" + if (v.isNotBlank()) "  $v" else "")
+        else setUpd(Upd.NEW, "⬆ Cập nhật")
     }
 
     /** Chuyển trạng thái nút kèm chuyển động: chữ mờ dần đổi, nút bật ra khi có bản mới, nhịp thở khi chờ. */
@@ -127,9 +127,9 @@ class MainActivity : Activity() {
         updBox.scaleX = 1f; updBox.scaleY = 1f
         val solid = s == Upd.NEW || s == Upd.DL || s == Upd.INST
         val bg = when (s) { Upd.NEW -> ui.green; Upd.DL -> 0xFF1E7A3A.toInt(); Upd.INST -> 0xFF0A4A99.toInt(); else -> Color.TRANSPARENT }
-        updBox.background = ui.round(bg, 16)
-        updBox.elevation = if (solid) px(2).toFloat() else 0f
-        updBox.minimumWidth = if (s == Upd.DL || s == Upd.INST) px(150) else 0
+        updBox.background = ui.round(bg, 13)
+        updBox.elevation = if (solid) px(1).toFloat() else 0f
+        updBox.minimumWidth = if (s == Upd.DL || s == Upd.INST) px(104) else 0
         updFill.setBackgroundColor(if (s == Upd.INST) ui.blue else ui.green)
         updFill.visibility = if (s == Upd.DL || s == Upd.INST) View.VISIBLE else View.GONE
         updFill.scaleX = 0f
@@ -138,8 +138,8 @@ class MainActivity : Activity() {
         val apply = Runnable {
             if (tok != updTok) return@Runnable
             updLabel.text = text; updLabel.setTextColor(col)
-            updLabel.textSize = if (s == Upd.IDLE) 11.5f else 13f
-            updLabel.maxWidth = if (s == Upd.IDLE) px(86) else px(400)
+            updLabel.textSize = if (s == Upd.IDLE) 11f else 12f
+            updLabel.maxWidth = if (s == Upd.IDLE) px(76) else px(400)
             updLabel.animate().alpha(a).setDuration(180).start()
             when (s) {
                 Upd.CHECKING -> updPulse = ObjectAnimator.ofFloat(updLabel, "alpha", 0.35f, 0.9f).apply {
@@ -151,7 +151,7 @@ class MainActivity : Activity() {
                         updBox.animate().scaleX(1f).scaleY(1f).setDuration(380).setInterpolator(OvershootInterpolator(2.2f)).start()
                     }
                     updPulse = ObjectAnimator.ofPropertyValuesHolder(updBox,
-                        PropertyValuesHolder.ofFloat("scaleX", 1f, 1.05f), PropertyValuesHolder.ofFloat("scaleY", 1f, 1.05f)).apply {
+                        PropertyValuesHolder.ofFloat("scaleX", 1f, 1.04f), PropertyValuesHolder.ofFloat("scaleY", 1f, 1.04f)).apply {
                         duration = 900; startDelay = 450; repeatCount = ValueAnimator.INFINITE; repeatMode = ValueAnimator.REVERSE; start()
                     }
                 }
@@ -173,13 +173,13 @@ class MainActivity : Activity() {
             Upd.IDLE, Upd.NONE -> checkUpdateNow(false)
             Upd.NEW -> {
                 val i = updInfo
-                if (i != null && i.build > Updater.currentBuild(this)) showOffer(i) else checkUpdateNow(true)
+                if (i != null && i.build > Updater.currentBuild(this)) startUpdate(i) else checkUpdateNow(true)
             }
             else -> {}
         }
     }
 
-    private fun checkUpdateNow(thenOffer: Boolean) {
+    private fun checkUpdateNow(thenStart: Boolean) {
         if (updBusy()) return
         setUpd(Upd.CHECKING, "Đang kiểm tra…")
         val t0 = System.currentTimeMillis()
@@ -197,32 +197,17 @@ class MainActivity : Activity() {
                 } else {
                     Updater.remember(this, info); updInfo = info
                     showUpdateButton()
-                    if (info.build > Updater.currentBuild(this)) { if (thenOffer) showOffer(info) }
+                    if (info.build > Updater.currentBuild(this)) { if (thenStart) startUpdate(info) }
                     else toast("Bạn đang dùng bản mới nhất")
                 }
             }, wait)
         }.start()
     }
 
-    private fun showOffer(info: Updater.Info) {
-        val theme = if (ui.dark) AlertDialog.THEME_DEVICE_DEFAULT_DARK else AlertDialog.THEME_DEVICE_DEFAULT_LIGHT
-        val mb = if (info.size > 0) "  (%.1f MB)".format(info.size / 1048576.0) else ""
-        val notes = if (info.notes.isBlank()) "" else "\n\n" + info.notes
-        AlertDialog.Builder(this, theme).setTitle("VietHub ${info.version} (build ${info.build})")
-            .setMessage("Đã có bản mới$mb.$notes")
-            .setPositiveButton("Cập nhật") { _, _ -> startUpdate(info) }
-            .setNegativeButton("Để sau", null).show()
-    }
-
     private fun startUpdate(info: Updater.Info) {
-        val theme = if (ui.dark) AlertDialog.THEME_DEVICE_DEFAULT_DARK else AlertDialog.THEME_DEVICE_DEFAULT_LIGHT
         if (!packageManager.canRequestPackageInstalls()) {
-            AlertDialog.Builder(this, theme).setTitle("Cho phép cài đặt")
-                .setMessage("Android cần bạn cho phép VietHub cài ứng dụng. Bật “Cho phép từ nguồn này”, rồi quay lại và chạm nút Cập nhật.")
-                .setPositiveButton("Mở cài đặt") { _, _ ->
-                    startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:$packageName")))
-                }
-                .setNegativeButton("Huỷ", null).show()
+            Toast.makeText(this, "Bật “Cho phép từ nguồn này”, rồi quay lại chạm nút Cập nhật", Toast.LENGTH_LONG).show()
+            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:$packageName")))
             return
         }
         setUpd(Upd.DL, "Đang tải 0%")
@@ -238,7 +223,7 @@ class MainActivity : Activity() {
                     toast("Lỗi tải: " + (e?.message ?: e?.javaClass?.simpleName ?: "không rõ"))
                     upd = Upd.NONE; showUpdateButton(); return@runOnUiThread
                 }
-                setUpd(Upd.INST, "Chờ xác nhận cài đặt…")
+                setUpd(Upd.INST, "Chờ xác nhận…")
                 try { instSession = Updater.install(this, f) } catch (e: Exception) {
                     toast("Lỗi cài đặt: " + (e.message ?: e.javaClass.simpleName))
                     instSession = -1; upd = Upd.NONE; showUpdateButton()
@@ -255,7 +240,7 @@ class MainActivity : Activity() {
         override fun onProgressChanged(id: Int, progress: Float) {
             if (id != instSession || upd != Upd.INST) return
             val p = (progress * 100).toInt().coerceIn(0, 100)
-            updProgress("Đang cài đặt $p%", p)
+            updProgress("Đang cài $p%", p)
         }
         override fun onFinished(id: Int, success: Boolean) {
             if (id != instSession) return
@@ -356,6 +341,10 @@ class MainActivity : Activity() {
         Thread { HubListener.instance?.reconcile() }.start()
         refresh()
         showUpdateButton()
+        if (prefs.getBoolean("doUpdateCheck", false)) {
+            prefs.edit().remove("doUpdateCheck").apply()
+            updBox.post { checkUpdateNow(true) }
+        }
         gearView?.animate()?.rotation(0f)?.setDuration(320)?.setInterpolator(DecelerateInterpolator())?.start()
         askPostNotifications()
         Badge.update(this)
@@ -395,11 +384,11 @@ class MainActivity : Activity() {
         sub = tv("", 13f, ui.gray, false); titles.addView(sub)
         head.addView(titles, LinearLayout.LayoutParams(0, WRAP, 1f))
         updBox = FrameLayout(this).apply {
-            clipToOutline = true; setPadding(px(13), px(7), px(13), px(7))
+            clipToOutline = true; setPadding(px(10), px(4), px(10), px(4))
             setOnClickListener { onUpdTap() }
         }
         updFill = View(this).apply { pivotX = 0f; scaleX = 0f; visibility = View.GONE }
-        updLabel = tv("", 13f, Color.WHITE, true).apply { gravity = Gravity.CENTER; maxLines = 2 }
+        updLabel = tv("", 12f, Color.WHITE, true).apply { gravity = Gravity.CENTER; maxLines = 2 }
         updBox.addView(updFill, FrameLayout.LayoutParams(MATCH, MATCH))
         updBox.addView(updLabel, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER))
         head.addView(updBox, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = px(2) })

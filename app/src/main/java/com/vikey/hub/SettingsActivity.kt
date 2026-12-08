@@ -224,7 +224,7 @@ class SettingsActivity : Activity() {
         content.addView(header("Cập nhật"))
         addCard(
             row("Phiên bản đang cài", null, tv(ver.orEmpty(), 14f, ui.gray, false)),
-            row("Kiểm tra cập nhật", updStatus ?: "Kiểm tra và cài bản mới nhất") { checkUpdate() },
+            row("Kiểm tra cập nhật", "Kiểm tra và cài ngay trên nút Cập nhật ở màn hình chính") { prefs.edit().putBoolean("doUpdateCheck", true).apply(); finish() },
             sw("Tự kiểm tra khi mở ứng dụng", "Tối đa 6 giờ một lần.", "autoUpdate", true),
             row("Có gì mới", "Lịch sử thay đổi của bản đang cài") { showChangelog() }
         )
