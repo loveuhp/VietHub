@@ -409,7 +409,7 @@ class SettingsActivity : Activity() {
             prefs.edit().putInt("appTheme", i).apply(); recreate()
         })
 
-        content.addView(header("Kính lỏng (thanh tab, thanh Đọc hết / Xoá tất cả)"))
+        content.addView(header("Kính lỏng (thanh tab)"))
         addCard(
             slider("Độ đặc của kính", "Thấp: trong suốt, thấy nội dung phía sau. Cao: đặc, dễ nhìn.", "glassFrost", 90),
             slider("Độ bóng", "Vệt sáng phía trên và ánh sáng ở mép đáy.", "glassGloss", 80),
