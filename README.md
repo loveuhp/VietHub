@@ -1,4 +1,4 @@
-# VietHub by HuyArs 1.34 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
+# VietHub by HuyArs 1.35 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
 
 Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đẩy lên GitHub để Actions tự build APK.
 
@@ -18,6 +18,11 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 
 Lần đầu: mở VietHub -> chạm khung cam -> bật "VietHub" trong "Truy cập thông báo". Nếu Android 13+ chặn
 (cài ngoài CH Play): Cài đặt > Ứng dụng > VietHub > ⋮ > Cho phép cài đặt bị hạn chế.
+
+## Mới trong 1.35
+- Hiệu ứng trượt ngang mượt: vuốt trong danh sách thì nội dung đi theo ngón tay, thả ra trượt sang tab kế (hoặc bật về nếu chưa đủ đà); chạm tab hoặc chạm một ứng dụng cũng trượt vào / ra. Nền xanh của thanh tab trượt theo tab đang chọn, biểu tượng đổi màu và phóng nhẹ.
+- Nút cập nhật mới ở đầu màn hình: đang dùng bản mới nhất thì hiện chữ mờ “Phiên bản mới nhất”, chạm để kiểm tra (chữ nhấp nháy khi đang kiểm tra). Có bản mới thì chuyển thành nút xanh “⬆ Cập nhật” bật ra và nhịp nhẹ; chạm để xem ghi chú rồi cập nhật ngay trên nút: thanh xanh chạy theo “Đang tải N%”, sau đó thanh xanh dương “Đang cài đặt N%” (số % do hệ thống báo).
+- Đổi biểu tượng bánh răng sang kiểu 3D kim loại có đổ bóng; chạm vào thì bánh răng xoay rồi mở Cài đặt.
 
 ## Mới trong 1.34
 - Giao diện mới: thay hàng chip lọc bằng thanh tab nổi ở đáy màn hình (Tất cả, Chưa đọc, Ghim, Ứng dụng), mỗi tab có biểu tượng và chữ, tab đang chọn nền xanh nhạt; tab Chưa đọc có huy hiệu số tin chưa đọc.

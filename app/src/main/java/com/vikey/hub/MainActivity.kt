@@ -1,10 +1,16 @@
 package com.vikey.hub
 
+import android.animation.ArgbEvaluator
+import android.animation.LayoutTransition
+import android.animation.ObjectAnimator
+import android.animation.PropertyValuesHolder
+import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.Dialog
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.content.ComponentName
 import android.content.Intent
@@ -13,6 +19,8 @@ import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.text.Editable
@@ -22,6 +30,12 @@ import android.text.TextWatcher
 import android.view.GestureDetector
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.VelocityTracker
+import android.view.ViewConfiguration
+import android.view.animation.AccelerateDecelerateInterpolator
+import android.view.animation.AccelerateInterpolator
+import android.view.animation.DecelerateInterpolator
+import android.view.animation.OvershootInterpolator
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
@@ -46,22 +60,195 @@ class MainActivity : Activity() {
     private lateinit var frame: FrameLayout
     private lateinit var backBar: TextView
     private lateinit var tabBar: LinearLayout
+    private lateinit var tabBox: FrameLayout
+    private lateinit var indicator: View
+    private val tabCol = IntArray(4)
+    private var lastTab = -1
+    private var lastUnread = 0
+    private var slideToken = 0
+    private var slideBusy = false
+    private var dragX0 = 0f
+    private var dragY0 = 0f
+    private var dragArmed = false
+    private var dragging = false
+    private var vt: VelocityTracker? = null
+    private val touchSlop by lazy { ViewConfiguration.get(this).scaledTouchSlop }
     private val tabKeys = listOf("all", "unread", "pinned", "apps")
     private val tabBgs = ArrayList<LinearLayout>()
     private val tabIcons = ArrayList<ImageView>()
     private val tabLabels = ArrayList<TextView>()
     private lateinit var unreadBadge: TextView
-    private lateinit var swipe: GestureDetector
     private lateinit var list: ListView
     private lateinit var empty: TextView
     private lateinit var btnRead: TextView
-    private lateinit var btnUpd: TextView
+    // ---- nút cập nhật ở đầu màn hình: Phiên bản mới nhất / Cập nhật / Đang tải % / Đang cài đặt % ----
+    private enum class Upd { NONE, IDLE, CHECKING, NEW, DL, INST }
+    private var upd = Upd.NONE
+    private var updInfo: Updater.Info? = null
+    private var updPulse: android.animation.Animator? = null
+    private var updTok = 0
+    private var instSession = -1
+    private lateinit var updBox: FrameLayout
+    private lateinit var updFill: View
+    private lateinit var updLabel: TextView
+    private var gearView: ImageView? = null
 
-    /** Nút xanh "⬆ Cập nhật" cạnh bánh răng, chỉ hiện khi đã biết có bản mới hơn bản đang cài. */
+    private fun updBusy() = upd == Upd.CHECKING || upd == Upd.DL || upd == Upd.INST
+
+    /** Đồng bộ nút theo việc đã biết có bản mới hay chưa (không đụng khi đang kiểm tra / tải / cài). */
     private fun showUpdateButton() {
+        if (updBusy()) return
         val v = Updater.pending(this)
-        btnUpd.visibility = if (v == null) View.GONE else View.VISIBLE
-        if (v != null) btnUpd.text = "⬆  Cập nhật" + if (v.isNotBlank()) "  $v" else ""
+        val target = if (v == null) Upd.IDLE else Upd.NEW
+        if (target == upd && (target != Upd.NEW || updPulse != null)) return
+        if (v == null) setUpd(Upd.IDLE, "Phiên bản mới nhất")
+        else setUpd(Upd.NEW, "⬆  Cập nhật" + if (v.isNotBlank()) "  $v" else "")
+    }
+
+    /** Chuyển trạng thái nút kèm chuyển động: chữ mờ dần đổi, nút bật ra khi có bản mới, nhịp thở khi chờ. */
+    private fun setUpd(s: Upd, text: String) {
+        val was = upd; upd = s
+        val tok = ++updTok
+        updPulse?.cancel(); updPulse = null
+        updBox.animate().cancel(); updLabel.animate().cancel(); updFill.animate().cancel()
+        updBox.scaleX = 1f; updBox.scaleY = 1f
+        val solid = s == Upd.NEW || s == Upd.DL || s == Upd.INST
+        val bg = when (s) { Upd.NEW -> ui.green; Upd.DL -> 0xFF1E7A3A.toInt(); Upd.INST -> 0xFF0A4A99.toInt(); else -> Color.TRANSPARENT }
+        updBox.background = ui.round(bg, 16)
+        updBox.elevation = if (solid) px(2).toFloat() else 0f
+        updBox.minimumWidth = if (s == Upd.DL || s == Upd.INST) px(150) else 0
+        updFill.setBackgroundColor(if (s == Upd.INST) ui.blue else ui.green)
+        updFill.visibility = if (s == Upd.DL || s == Upd.INST) View.VISIBLE else View.GONE
+        updFill.scaleX = 0f
+        val col = if (solid) Color.WHITE else ui.gray
+        val a = when (s) { Upd.IDLE -> 0.55f; Upd.CHECKING -> 0.9f; else -> 1f }
+        val apply = Runnable {
+            if (tok != updTok) return@Runnable
+            updLabel.text = text; updLabel.setTextColor(col)
+            updLabel.textSize = if (s == Upd.IDLE) 11.5f else 13f
+            updLabel.maxWidth = if (s == Upd.IDLE) px(86) else px(400)
+            updLabel.animate().alpha(a).setDuration(180).start()
+            when (s) {
+                Upd.CHECKING -> updPulse = ObjectAnimator.ofFloat(updLabel, "alpha", 0.35f, 0.9f).apply {
+                    duration = 650; repeatCount = ValueAnimator.INFINITE; repeatMode = ValueAnimator.REVERSE; start()
+                }
+                Upd.NEW -> {
+                    if (was != Upd.NEW) {
+                        updBox.scaleX = 0.6f; updBox.scaleY = 0.6f
+                        updBox.animate().scaleX(1f).scaleY(1f).setDuration(380).setInterpolator(OvershootInterpolator(2.2f)).start()
+                    }
+                    updPulse = ObjectAnimator.ofPropertyValuesHolder(updBox,
+                        PropertyValuesHolder.ofFloat("scaleX", 1f, 1.05f), PropertyValuesHolder.ofFloat("scaleY", 1f, 1.05f)).apply {
+                        duration = 900; startDelay = 450; repeatCount = ValueAnimator.INFINITE; repeatMode = ValueAnimator.REVERSE; start()
+                    }
+                }
+                else -> {}
+            }
+        }
+        if (updLabel.text.isNullOrEmpty()) { updLabel.alpha = 0f; apply.run() }
+        else updLabel.animate().alpha(0f).setDuration(110).withEndAction(apply).start()
+    }
+
+    private fun updProgress(label: String, p: Int) {
+        updLabel.text = label
+        updFill.animate().cancel()
+        updFill.animate().scaleX(p.coerceIn(0, 100) / 100f).setDuration(200).setInterpolator(DecelerateInterpolator()).start()
+    }
+
+    private fun onUpdTap() {
+        when (upd) {
+            Upd.IDLE, Upd.NONE -> checkUpdateNow(false)
+            Upd.NEW -> {
+                val i = updInfo
+                if (i != null && i.build > Updater.currentBuild(this)) showOffer(i) else checkUpdateNow(true)
+            }
+            else -> {}
+        }
+    }
+
+    private fun checkUpdateNow(thenOffer: Boolean) {
+        if (updBusy()) return
+        setUpd(Upd.CHECKING, "Đang kiểm tra…")
+        val t0 = System.currentTimeMillis()
+        Thread {
+            val r = try { Result.success(Updater.latest()) } catch (e: Exception) { Result.failure<Updater.Info>(e) }
+            val wait = (800 - (System.currentTimeMillis() - t0)).coerceAtLeast(0)
+            updBox.postDelayed({
+                if (isFinishing) return@postDelayed
+                val info = r.getOrNull()
+                upd = Upd.NONE
+                if (info == null) {
+                    val e = r.exceptionOrNull()
+                    toast("Lỗi: " + (e?.message ?: e?.javaClass?.simpleName ?: "không rõ"))
+                    showUpdateButton()
+                } else {
+                    Updater.remember(this, info); updInfo = info
+                    showUpdateButton()
+                    if (info.build > Updater.currentBuild(this)) { if (thenOffer) showOffer(info) }
+                    else toast("Bạn đang dùng bản mới nhất")
+                }
+            }, wait)
+        }.start()
+    }
+
+    private fun showOffer(info: Updater.Info) {
+        val theme = if (ui.dark) AlertDialog.THEME_DEVICE_DEFAULT_DARK else AlertDialog.THEME_DEVICE_DEFAULT_LIGHT
+        val mb = if (info.size > 0) "  (%.1f MB)".format(info.size / 1048576.0) else ""
+        val notes = if (info.notes.isBlank()) "" else "\n\n" + info.notes
+        AlertDialog.Builder(this, theme).setTitle("VietHub ${info.version} (build ${info.build})")
+            .setMessage("Đã có bản mới$mb.$notes")
+            .setPositiveButton("Cập nhật") { _, _ -> startUpdate(info) }
+            .setNegativeButton("Để sau", null).show()
+    }
+
+    private fun startUpdate(info: Updater.Info) {
+        val theme = if (ui.dark) AlertDialog.THEME_DEVICE_DEFAULT_DARK else AlertDialog.THEME_DEVICE_DEFAULT_LIGHT
+        if (!packageManager.canRequestPackageInstalls()) {
+            AlertDialog.Builder(this, theme).setTitle("Cho phép cài đặt")
+                .setMessage("Android cần bạn cho phép VietHub cài ứng dụng. Bật “Cho phép từ nguồn này”, rồi quay lại và chạm nút Cập nhật.")
+                .setPositiveButton("Mở cài đặt") { _, _ ->
+                    startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:$packageName")))
+                }
+                .setNegativeButton("Huỷ", null).show()
+            return
+        }
+        setUpd(Upd.DL, "Đang tải 0%")
+        Thread {
+            val r = try {
+                Result.success(Updater.download(this, info) { p -> runOnUiThread { if (upd == Upd.DL) updProgress("Đang tải $p%", p) } })
+            } catch (e: Exception) { Result.failure<java.io.File>(e) }
+            runOnUiThread {
+                if (isFinishing) return@runOnUiThread
+                val f = r.getOrNull()
+                if (f == null) {
+                    val e = r.exceptionOrNull()
+                    toast("Lỗi tải: " + (e?.message ?: e?.javaClass?.simpleName ?: "không rõ"))
+                    upd = Upd.NONE; showUpdateButton(); return@runOnUiThread
+                }
+                setUpd(Upd.INST, "Chờ xác nhận cài đặt…")
+                try { instSession = Updater.install(this, f) } catch (e: Exception) {
+                    toast("Lỗi cài đặt: " + (e.message ?: e.javaClass.simpleName))
+                    instSession = -1; upd = Upd.NONE; showUpdateButton()
+                }
+            }
+        }.start()
+    }
+
+    /** % cài đặt do hệ thống báo về (PackageInstaller). Cài xong thì Android khởi động lại VietHub bản mới. */
+    private val sessionCb = object : PackageInstaller.SessionCallback() {
+        override fun onCreated(id: Int) {}
+        override fun onBadgingChanged(id: Int) {}
+        override fun onActiveChanged(id: Int, active: Boolean) {}
+        override fun onProgressChanged(id: Int, progress: Float) {
+            if (id != instSession || upd != Upd.INST) return
+            val p = (progress * 100).toInt().coerceIn(0, 100)
+            updProgress("Đang cài đặt $p%", p)
+        }
+        override fun onFinished(id: Int, success: Boolean) {
+            if (id != instSession) return
+            instSession = -1
+            if (!success && upd == Upd.INST) { toast("Chưa cài được bản cập nhật"); upd = Upd.NONE; showUpdateButton() }
+        }
     }
     private lateinit var btnDel: TextView
     private var armed = false                       // nút Xoá tất cả đang chờ bấm lần 2
@@ -121,20 +308,29 @@ class MainActivity : Activity() {
         window.decorView.systemUiVisibility = if (ui.dark) 0 else
             View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         setContentView(build())
+        try { packageManager.packageInstaller.registerSessionCallback(sessionCb, Handler(Looper.getMainLooper())) } catch (e: Exception) { }
         NotifStore.listen(onChange)
         NotifStore.purge(this)
         // OTA: tự kiểm tra bản mới trên GitHub (nền, tối đa 6 giờ một lần)
         Updater.autoCheck(this) { i ->
             runOnUiThread {
-                if (!isFinishing) { showUpdateButton(); toast("Có bản mới VietHub ${i.version}. Chạm nút “Cập nhật” để cài.") }
+                if (!isFinishing) { updInfo = i; showUpdateButton(); toast("Có bản mới VietHub ${i.version}. Chạm nút “Cập nhật” để cài.") }
             }
         }
         showUpdateButton()
     }
 
-    override fun onPause() { disarmNow(); super.onPause() }
+    override fun onPause() {
+        disarmNow()
+        updPulse?.cancel(); updPulse = null
+        super.onPause()
+    }
 
-    override fun onDestroy() { NotifStore.unlisten(onChange); super.onDestroy() }
+    override fun onDestroy() {
+        NotifStore.unlisten(onChange)
+        try { packageManager.packageInstaller.unregisterSessionCallback(sessionCb) } catch (e: Exception) { }
+        super.onDestroy()
+    }
 
     override fun onResume() {
         super.onResume()
@@ -146,6 +342,7 @@ class MainActivity : Activity() {
         Thread { HubListener.instance?.reconcile() }.start()
         refresh()
         showUpdateButton()
+        gearView?.animate()?.rotation(0f)?.setDuration(320)?.setInterpolator(DecelerateInterpolator())?.start()
         askPostNotifications()
         Badge.update(this)
     }
@@ -182,14 +379,25 @@ class MainActivity : Activity() {
         titles.addView(tv("VietHub", 28f, ui.tx, true))
         sub = tv("", 13f, ui.gray, false); titles.addView(sub)
         head.addView(titles, LinearLayout.LayoutParams(0, WRAP, 1f))
-        btnUpd = tv("", 13f, Color.WHITE, true).apply {
-            gravity = Gravity.CENTER; setPadding(px(13), px(7), px(13), px(7))
-            background = ui.round(ui.green, 16); elevation = px(2).toFloat()
-            maxLines = 1; visibility = View.GONE
-            setOnClickListener { startActivity(Intent(this@MainActivity, SettingsActivity::class.java).putExtra("checkUpdate", true)) }
+        updBox = FrameLayout(this).apply {
+            clipToOutline = true; setPadding(px(13), px(7), px(13), px(7))
+            setOnClickListener { onUpdTap() }
         }
-        head.addView(btnUpd, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = px(2) })
-        head.addView(action("⚙") { startActivity(Intent(this, SettingsActivity::class.java)) }.apply { textSize = 22f })
+        updFill = View(this).apply { pivotX = 0f; scaleX = 0f; visibility = View.GONE }
+        updLabel = tv("", 13f, Color.WHITE, true).apply { gravity = Gravity.CENTER; maxLines = 2 }
+        updBox.addView(updFill, FrameLayout.LayoutParams(MATCH, MATCH))
+        updBox.addView(updLabel, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER))
+        head.addView(updBox, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = px(2) })
+        head.addView(ImageView(this).apply {
+            setImageResource(R.drawable.ic_gear_3d); setPadding(px(4), px(4), px(4), px(4))
+            contentDescription = "Cài đặt"; gearView = this
+            setOnClickListener { v ->
+                v.animate().rotation(120f).setDuration(260).setInterpolator(AccelerateDecelerateInterpolator())
+                    .withEndAction { startActivity(Intent(this@MainActivity, SettingsActivity::class.java)) }.start()
+            }
+        }, LinearLayout.LayoutParams(px(46), px(46)))
+        head.layoutTransition = LayoutTransition().apply { enableTransitionType(LayoutTransition.CHANGING) }
+        setUpd(Upd.IDLE, "Phiên bản mới nhất")
         sub.maxLines = 1; sub.ellipsize = TextUtils.TruncateAt.END
         root.addView(head)
 
@@ -224,7 +432,7 @@ class MainActivity : Activity() {
 
         backBar = tv("‹  Ứng dụng", 15f, ui.blue, true).apply {
             setPadding(px(20), px(10), px(20), px(6)); visibility = View.GONE
-            setOnClickListener { filter = "apps"; disarmNow(); refresh() }
+            setOnClickListener { changeTab("apps", -1) }
         }
         root.addView(backBar, LinearLayout.LayoutParams(WRAP, WRAP))
 
@@ -244,10 +452,14 @@ class MainActivity : Activity() {
         outer.addView(root, FrameLayout.LayoutParams(MATCH, MATCH))
 
         // Thanh tab nổi ở đáy: Tất cả / Chưa đọc / Ghim / Ứng dụng
-        tabBar = LinearLayout(this).apply {
-            gravity = Gravity.CENTER; setPadding(px(8), px(8), px(8), px(8))
-            background = ui.round(ui.cardBg, 30); elevation = px(10).toFloat()
+        tabBox = FrameLayout(this).apply {
+            setPadding(px(8), px(8), px(8), px(8)); background = ui.round(ui.cardBg, 30); elevation = px(10).toFloat()
         }
+        indicator = View(this)
+        tabBar = LinearLayout(this).apply { gravity = Gravity.CENTER }
+        tabBox.addView(indicator, FrameLayout.LayoutParams(px(10), px(10)))
+        tabBox.addView(tabBar, FrameLayout.LayoutParams(MATCH, WRAP))
+        tabBar.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> placeIndicator(false) }
         tabBgs.clear(); tabIcons.clear(); tabLabels.clear()
         val names = listOf("Tất cả", "Chưa đọc", "Ghim", "Ứng dụng")
         val icons = listOf(R.drawable.ic_tab_all, R.drawable.ic_tab_unread, R.drawable.ic_tab_pin, R.drawable.ic_tab_apps)
@@ -270,25 +482,42 @@ class MainActivity : Activity() {
             tabBgs.add(cell); tabIcons.add(ic); tabLabels.add(lb)
             tabBar.addView(cell, LinearLayout.LayoutParams(0, WRAP, 1f))
         }
-        outer.addView(tabBar, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM).apply { setMargins(px(22), 0, px(22), px(14)) })
+        outer.addView(tabBox, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM).apply { setMargins(px(22), 0, px(22), px(14)) })
 
-        // Vuốt trái / phải trong khung danh sách để đổi tab
-        swipe = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
-            override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean {
-                if (e1 == null) return false
-                val dx = e2.x - e1.x; val dy = e2.y - e1.y
-                if (Math.abs(dx) < px(80) || Math.abs(dx) < Math.abs(dy) * 2f || Math.abs(vx) < px(500)) return false
-                val r = android.graphics.Rect()
-                if (!frame.getGlobalVisibleRect(r) || !r.contains(e1.rawX.toInt(), e1.rawY.toInt())) return false
-                swipeTab(if (dx < 0) 1 else -1)
-                return false
-            }
-        })
         return outer
     }
 
+    /** Vuốt ngang trong khung danh sách: nội dung đi theo ngón tay, thả ra thì trượt sang tab kế (hoặc bật về nếu chưa đủ đà). */
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-        if (::swipe.isInitialized) swipe.onTouchEvent(ev)
+        if (!::frame.isInitialized) return super.dispatchTouchEvent(ev)
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                dragX0 = ev.rawX; dragY0 = ev.rawY; dragging = false
+                val r = android.graphics.Rect()
+                dragArmed = !slideBusy && frame.getGlobalVisibleRect(r) && r.contains(ev.rawX.toInt(), ev.rawY.toInt())
+                vt?.recycle(); vt = if (dragArmed) VelocityTracker.obtain() else null
+                vt?.addMovement(ev)
+            }
+            MotionEvent.ACTION_MOVE -> if (dragArmed) {
+                vt?.addMovement(ev)
+                val dx = ev.rawX - dragX0; val dy = ev.rawY - dragY0
+                if (!dragging && Math.abs(dx) > touchSlop * 2 && Math.abs(dx) > Math.abs(dy) * 1.6f) {
+                    dragging = true
+                    val c = MotionEvent.obtain(ev); c.action = MotionEvent.ACTION_CANCEL
+                    super.dispatchTouchEvent(c); c.recycle()
+                }
+                if (dragging) { dragMove(dx); return true }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (dragging) {
+                    vt?.addMovement(ev); vt?.computeCurrentVelocity(1000)
+                    dragEnd(ev.rawX - dragX0, vt?.xVelocity ?: 0f, ev.actionMasked == MotionEvent.ACTION_CANCEL)
+                    dragging = false; dragArmed = false; vt?.recycle(); vt = null
+                    return true
+                }
+                dragArmed = false; vt?.recycle(); vt = null
+            }
+        }
         return super.dispatchTouchEvent(ev)
     }
 
@@ -297,30 +526,80 @@ class MainActivity : Activity() {
         else -> tabKeys.indexOf(filter).coerceAtLeast(0)
     }
 
-    private fun selectTab(key: String) { filter = key; disarmNow(); refresh() }
+    /** Tab đích khi vuốt: dir = +1 sang tab kế (vuốt trái), -1 về tab trước (vuốt phải). Đang xem một ứng dụng thì vuốt phải = về danh sách ứng dụng. */
+    private fun targetFor(dir: Int): String? =
+        if (filter.startsWith("pkg:")) (if (dir < 0) "apps" else null) else tabKeys.getOrNull(tabIndex() + dir)
 
-    /** Vuốt: dir = +1 sang tab kế (vuốt trái), -1 về tab trước (vuốt phải). Đang xem một ứng dụng thì vuốt phải = quay về danh sách ứng dụng. */
-    private fun swipeTab(dir: Int) {
-        val from = tabIndex()
-        val target = when {
-            filter.startsWith("pkg:") -> if (dir < 0) "apps" else return
-            else -> tabKeys.getOrNull(from + dir) ?: return
-        }
-        selectTab(target)
-        frame.translationX = -dir * px(48).toFloat(); frame.alpha = 0.4f
-        frame.animate().translationX(0f).alpha(1f).setDuration(180).start()
+    private fun order(key: String): Float = if (key.startsWith("pkg:")) 3.5f else tabKeys.indexOf(key).toFloat()
+
+    private fun selectTab(key: String) { if (key != filter) changeTab(key, if (order(key) > order(filter)) 1 else -1) }
+
+    private fun dragMove(dx: Float) {
+        val f = if (targetFor(if (dx < 0) 1 else -1) != null) 0.65f else 0.25f
+        frame.translationX = dx * f
+        frame.alpha = 1f - Math.min(0.5f, Math.abs(dx * f) / frame.width.toFloat().coerceAtLeast(1f))
+    }
+
+    private fun dragEnd(dx: Float, vx: Float, cancel: Boolean) {
+        val dir = if (dx < 0) 1 else -1
+        val t = targetFor(dir)
+        val go = !cancel && t != null && (Math.abs(dx) > px(90) || -dir * vx > px(700))
+        if (go && t != null) changeTab(t, dir)
+        else frame.animate().translationX(0f).alpha(1f).setDuration(240).setInterpolator(OvershootInterpolator(1.2f)).start()
+    }
+
+    /** Đổi tab có chuyển động: nội dung cũ trượt ra, nội dung mới trượt vào từ phía ngược lại; thanh tab trượt nền theo. */
+    private fun changeTab(key: String, dir: Int) {
+        if (key == filter) return
+        disarmNow()
+        val tok = ++slideToken
+        slideBusy = true
+        filter = key
+        styleTabs(lastUnread)
+        backBar.visibility = if (key.startsWith("pkg:")) View.VISIBLE else View.GONE
+        val w = frame.width.toFloat().coerceAtLeast(1f)
+        frame.animate().cancel()
+        frame.animate().translationX(-dir * w * 0.35f).alpha(0f).setDuration(130).setInterpolator(AccelerateInterpolator())
+            .withEndAction {
+                if (tok != slideToken) return@withEndAction
+                refresh(); list.setSelection(0)
+                frame.translationX = dir * w * 0.35f
+                frame.animate().translationX(0f).alpha(1f).setDuration(260).setInterpolator(DecelerateInterpolator(1.6f))
+                    .withEndAction { if (tok == slideToken) slideBusy = false }.start()
+            }.start()
+    }
+
+    private fun placeIndicator(animate: Boolean) {
+        if (tabBgs.isEmpty()) return
+        val cell = tabBgs[tabIndex()]
+        if (cell.width == 0) return
+        val lp = indicator.layoutParams as FrameLayout.LayoutParams
+        if (lp.width != cell.width || lp.height != cell.height) { lp.width = cell.width; lp.height = cell.height; indicator.layoutParams = lp }
+        indicator.background = ui.round(tint(ui.blue, if (ui.dark) 0x33 else 0x1F), 22)
+        val x = cell.left.toFloat()
+        indicator.animate().cancel()
+        if (animate) indicator.animate().translationX(x).setDuration(300).setInterpolator(OvershootInterpolator(0.9f)).start()
+        else indicator.translationX = x
     }
 
     private fun styleTabs(unread: Int) {
         val cur = tabIndex()
         for (i in tabKeys.indices) {
             val sel = i == cur
-            val col = if (sel) ui.blue else ui.gray
-            tabBgs[i].background = if (sel) ui.round(tint(ui.blue, if (ui.dark) 0x33 else 0x1F), 22) else null
-            tabIcons[i].setColorFilter(col)
-            tabLabels[i].setTextColor(col)
+            val target = if (sel) ui.blue else ui.gray
+            if (tabCol[i] != target) {
+                val from = if (tabCol[i] == 0) target else tabCol[i]
+                tabCol[i] = target
+                ValueAnimator.ofObject(ArgbEvaluator(), from, target).apply {
+                    duration = 240
+                    addUpdateListener { v -> val c = v.animatedValue as Int; tabIcons[i].setColorFilter(c); tabLabels[i].setTextColor(c) }
+                    start()
+                }
+            }
             tabLabels[i].setTypeface(null, if (sel) Typeface.BOLD else Typeface.NORMAL)
+            tabIcons[i].animate().scaleX(if (sel) 1.12f else 1f).scaleY(if (sel) 1.12f else 1f).setDuration(220).start()
         }
+        if (lastTab != cur) { placeIndicator(lastTab >= 0); lastTab = cur }
         unreadBadge.text = if (unread > 99) "99+" else unread.toString()
         unreadBadge.visibility = if (unread > 0) View.VISIBLE else View.GONE
     }
@@ -346,6 +625,7 @@ class MainActivity : Activity() {
         }.sortedByDescending { it.pinned }
         buildRows()
 
+        lastUnread = unread
         styleTabs(unread)
         backBar.visibility = if (filter.startsWith("pkg:")) View.VISIBLE else View.GONE
         if (filter.startsWith("pkg:")) backBar.text = "‹  Ứng dụng  ·  " + (byApp[filter.substring(4)]?.firstOrNull()?.app ?: "")
@@ -473,7 +753,7 @@ class MainActivity : Activity() {
         when (r) {
             is Row.Conv -> showConversation(r.c)
             is Row.More -> { if (!expanded.remove(r.pkg)) expanded.add(r.pkg); refresh() }
-            is Row.App -> { filter = "pkg:" + r.pkg; disarmNow(); refresh(); list.setSelection(0) }
+            is Row.App -> changeTab("pkg:" + r.pkg, 1)
             is Row.Head -> {
                 val set = HashSet(prefs.getStringSet("collapsed", emptySet()) ?: emptySet())
                 if (!set.remove(r.pkg)) set.add(r.pkg)

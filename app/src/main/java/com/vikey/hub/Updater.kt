@@ -107,7 +107,7 @@ object Updater {
     }
 
     /** Đưa APK cho trình cài đặt của hệ thống; Android sẽ hiện hộp thoại xác nhận cài đè. */
-    fun install(ctx: Context, f: File) {
+    fun install(ctx: Context, f: File): Int {
         val installer = ctx.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
         params.setAppPackageName(ctx.packageName)
@@ -124,6 +124,7 @@ object Updater {
             val cb = Intent(ctx, InstallReceiver::class.java).setPackage(ctx.packageName)
             s.commit(PendingIntent.getBroadcast(ctx, id, cb, flags).intentSender)
         }
+        return id
     }
 
     /** Nhớ bản mới nhất đã thấy để nút "Cập nhật" ở màn chính hiện / ẩn đúng. */
