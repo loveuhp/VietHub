@@ -131,7 +131,7 @@ object ReplyHub {
         for (pi in cands) if (send(ctx, pi)) return 2
         val i = ctx.packageManager.getLaunchIntentForPackage(pkg) ?: return 0
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        val find = title.isNotBlank() && ReplyAssist.enabled(ctx)
+        val find = title.isNotBlank() && !ZaloDiary.isDiaryTitle(title) && ReplyAssist.enabled(ctx)
         if (find) ReplyAssist.requestOpen(pkg, title)
         return try { ctx.startActivity(i); if (find) 5 else 1 } catch (e: Exception) { ReplyAssist.cancelOpen(); 0 }
     }

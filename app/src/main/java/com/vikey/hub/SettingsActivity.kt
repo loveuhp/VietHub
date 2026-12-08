@@ -403,6 +403,15 @@ class SettingsActivity : Activity() {
             row("Khôi phục từ file zip", "Thay thế toàn bộ thông báo và cài đặt hiện tại") {
                 startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), reqOpen)
             },
+            row("Tách nhật ký Zalo cũ theo tên", "Chạy một lần cho các thông báo nhật ký đã lưu dưới tên “Zalo”. Tự sao lưu trước; ghim và đã đọc giữ nguyên") {
+                val theme = if (ui.dark) AlertDialog.THEME_DEVICE_DEFAULT_DARK else AlertDialog.THEME_DEVICE_DEFAULT_LIGHT
+                AlertDialog.Builder(this, theme).setMessage("Tách các thông báo nhật ký Zalo đã lưu thành từng người (“Tên · Nhật ký”)? Tin không nhận ra tên sẽ giữ nguyên.")
+                    .setPositiveButton("Tách") { _, _ ->
+                        val n = NotifStore.splitZaloDiary(this)
+                        toast(if (n > 0) "Đã tách $n tin" else "Không có tin nào cần tách")
+                    }
+                    .setNegativeButton("Huỷ", null).show()
+            },
             row("Xoá toàn bộ thông báo", titleColor = ui.red) {
                 val theme = if (ui.dark) AlertDialog.THEME_DEVICE_DEFAULT_DARK else AlertDialog.THEME_DEVICE_DEFAULT_LIGHT
                 AlertDialog.Builder(this, theme).setMessage("Xoá tất cả thông báo đã gom, kể cả mục đã ghim?")

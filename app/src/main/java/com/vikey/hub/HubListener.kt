@@ -18,6 +18,22 @@ class HubListener : NotificationListenerService() {
     companion object {
         @Volatile var instance: HubListener? = null
 
+        /** Tiêu đề dùng để gom cuộc trò chuyện (có tách tên người ở thông báo nhật ký Zalo). Phải dùng chung ở mọi nơi tính mã cuộc trò chuyện. */
+        fun convTitle(pkg: String, n: Notification?): String {
+            val ex = n?.extras
+            val title = ex?.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+                .ifBlank { ex?.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString().orEmpty() }
+            if (n == null || ex == null || !pkg.startsWith("com.zing.zalo") || ex.containsKey(Notification.EXTRA_MESSAGES)) return title
+            val text = (ex.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: ex.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
+                .ifBlank {
+                    listOf(
+                        ex.getCharSequence(Notification.EXTRA_SUB_TEXT), ex.getCharSequence(Notification.EXTRA_SUMMARY_TEXT),
+                        ex.getCharSequence(Notification.EXTRA_INFO_TEXT), n.tickerText
+                    ).firstOrNull { !it.isNullOrBlank() }?.toString().orEmpty()
+                }
+            return ZaloDiary.retitle(pkg, title, text)
+        }
+
         /** Thông báo đang hiện trên máy khớp một cuộc trò chuyện: lấy liên kết mở / trả lời còn mới nhất. */
         fun liveRefs(pkg: String, conv: String, key: String): List<ReplyHub.Ref> {
             val svc = instance ?: return emptyList()
@@ -26,9 +42,7 @@ class HubListener : NotificationListenerService() {
                 for (sbn in svc.activeNotifications ?: return emptyList()) {
                     if (sbn.packageName != pkg) continue
                     val n = sbn.notification ?: continue
-                    val ex = n.extras
-                    val title = ex?.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
-                        .ifBlank { ex?.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString().orEmpty() }
+                    val title = convTitle(pkg, n)
                     if (sbn.key == key || NotifStore.convId(pkg, title, sbn.key) == conv)
                         out.add(ReplyHub.Ref(n.contentIntent, ReplyHub.findReply(n), ReplyHub.findCall(n)))
                 }
@@ -74,11 +88,7 @@ class HubListener : NotificationListenerService() {
         } catch (e: Exception) { }
     }
 
-    private fun titleOf(sbn: StatusBarNotification): String {
-        val ex = sbn.notification?.extras
-        return ex?.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
-            .ifBlank { ex?.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString().orEmpty() }.trim()
-    }
+    private fun titleOf(sbn: StatusBarNotification): String = convTitle(sbn.packageName, sbn.notification).trim()
 
     private fun convOf(sbn: StatusBarNotification) = NotifStore.convId(sbn.packageName, titleOf(sbn), sbn.key)
 
@@ -220,6 +230,8 @@ class HubListener : NotificationListenerService() {
                 ex.getCharSequence(Notification.EXTRA_SUB_TEXT), ex.getCharSequence(Notification.EXTRA_SUMMARY_TEXT),
                 ex.getCharSequence(Notification.EXTRA_INFO_TEXT), n.tickerText
             ).firstOrNull { !it.isNullOrBlank() }?.toString().orEmpty()
+            // Zalo: thông báo nhật ký có tiêu đề chung "Zalo", tách tên người ra để mỗi người một cuộc trò chuyện
+            if (!ex.containsKey(Notification.EXTRA_MESSAGES)) title = ZaloDiary.retitle(sbn.packageName, title, text)
             // ứng dụng email: chỉ nhận thư mới, bỏ "đã gửi / đang gửi..."
             if (AppFilter.isMailNoise(sbn.packageName, n.category, title, text)) return
             // thông báo đang chạy (nhạc, tiến trình) bị bỏ, trừ cuộc gọi đang đổ chuông

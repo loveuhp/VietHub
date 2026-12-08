@@ -13,7 +13,7 @@ import java.util.concurrent.Executors
 object NotifStore {
     class Item(
         val id: Long, val key: String, val pkg: String, val app: String,
-        val title: String, val text: String, val time: Long,
+        var title: String, val text: String, val time: Long,
         var read: Boolean, var pinned: Boolean,
         /** Nội dung đầy đủ (toàn bộ cuộc trò chuyện / các dòng của thông báo), rỗng nếu giống text. */
         var full: String = "",
@@ -200,6 +200,24 @@ object NotifStore {
         load(ctx)
         val n = items.firstOrNull { it.key == key && !it.out } ?: return
         if (n.img != img) { n.img = img; changed(ctx) }
+    }
+
+    /**
+     * Tách các thông báo nhật ký Zalo đã lưu (tiêu đề "Zalo") theo tên người, như tin mới. Sao lưu items.json thành items.json.bak trước.
+     * Ghim / đã đọc nằm theo từng tin nên giữ nguyên. Trả về số tin đã đổi.
+     */
+    @Synchronized fun splitZaloDiary(ctx: Context): Int {
+        load(ctx)
+        save(ctx)
+        try { val f = file(ctx); if (f.exists()) f.copyTo(File(f.path + ".bak"), true) } catch (e: Exception) { }
+        var cnt = 0
+        for (n in items) {
+            if (n.out || n.call || !n.pkg.startsWith("com.zing.zalo")) continue
+            val t = ZaloDiary.retitle(n.pkg, n.title, n.text)
+            if (t != n.title) { n.title = t; cnt++ }
+        }
+        if (cnt > 0) changed(ctx)
+        return cnt
     }
 
     /** Đánh dấu đã đọc mọi tin đến của một cuộc trò chuyện (đã đọc ở máy khác / ứng dụng gốc). */

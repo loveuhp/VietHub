@@ -1,4 +1,4 @@
-# VietHub by HuyArs 1.53 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
+# VietHub by HuyArs 1.54 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
 
 Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đẩy lên GitHub để Actions tự build APK.
 
@@ -18,6 +18,10 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 
 Lần đầu: mở VietHub -> chạm khung cam -> bật "VietHub" trong "Truy cập thông báo". Nếu Android 13+ chặn
 (cài ngoài CH Play): Cài đặt > Ứng dụng > VietHub > ⋮ > Cho phép cài đặt bị hạn chế.
+
+## Mới trong 1.54
+- Zalo: thông báo nhật ký (ai đó đăng bài, bình luận, thích...) trước đây gom hết vào một cuộc trò chuyện tên “Zalo”. Nay tách theo tên người, mỗi người một cuộc trò chuyện tên “Tên · Nhật ký” (không lẫn với chat thường của người đó). Câu có nhiều người (“A và 3 người khác...”) hoặc mẫu lạ vẫn nằm ở “Zalo”.
+- Thêm Cài đặt > Dữ liệu > “Tách nhật ký Zalo cũ theo tên”: chạy một lần để tách các thông báo nhật ký đã lưu; tự sao lưu items.json.bak trước, ghim và đã đọc giữ nguyên.
 
 ## Mới trong 1.53
 - Giao diện tối: thanh tab (màn chính và Cài đặt) có thêm viền trắng nhẹ để dễ nhìn hơn.
