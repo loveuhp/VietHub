@@ -45,6 +45,14 @@ class MainActivity : Activity() {
     private lateinit var list: ListView
     private lateinit var empty: TextView
     private lateinit var btnRead: TextView
+    private lateinit var btnUpd: TextView
+
+    /** Nút xanh "⬆ Cập nhật" cạnh bánh răng, chỉ hiện khi đã biết có bản mới hơn bản đang cài. */
+    private fun showUpdateButton() {
+        val v = Updater.pending(this)
+        btnUpd.visibility = if (v == null) View.GONE else View.VISIBLE
+        if (v != null) btnUpd.text = "⬆  Cập nhật" + if (v.isNotBlank()) "  $v" else ""
+    }
     private lateinit var btnDel: TextView
     private var armed = false                       // nút Xoá tất cả đang chờ bấm lần 2
     private val disarmTask = Runnable { armed = false; styleButtons() }
@@ -107,9 +115,10 @@ class MainActivity : Activity() {
         // OTA: tự kiểm tra bản mới trên GitHub (nền, tối đa 6 giờ một lần)
         Updater.autoCheck(this) { i ->
             runOnUiThread {
-                if (!isFinishing) toast("Có bản mới VietHub ${i.version}. Vào Cài đặt > Cập nhật để cài.")
+                if (!isFinishing) { showUpdateButton(); toast("Có bản mới VietHub ${i.version}. Chạm nút “Cập nhật” để cài.") }
             }
         }
+        showUpdateButton()
     }
 
     override fun onPause() { disarmNow(); super.onPause() }
@@ -125,6 +134,7 @@ class MainActivity : Activity() {
         // đối chiếu với thanh thông báo thật (bắt lần lỡ sự kiện xoá khi app bị hệ thống tắt nền)
         Thread { HubListener.instance?.reconcile() }.start()
         refresh()
+        showUpdateButton()
         askPostNotifications()
         Badge.update(this)
     }
@@ -160,6 +170,13 @@ class MainActivity : Activity() {
         titles.addView(tv("VietHub", 28f, ui.tx, true))
         sub = tv("", 13f, ui.gray, false); titles.addView(sub)
         head.addView(titles, LinearLayout.LayoutParams(0, WRAP, 1f))
+        btnUpd = tv("", 13f, Color.WHITE, true).apply {
+            gravity = Gravity.CENTER; setPadding(px(13), px(7), px(13), px(7))
+            background = ui.round(ui.green, 16); elevation = px(2).toFloat()
+            maxLines = 1; visibility = View.GONE
+            setOnClickListener { startActivity(Intent(this@MainActivity, SettingsActivity::class.java).putExtra("checkUpdate", true)) }
+        }
+        head.addView(btnUpd, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = px(2) })
         head.addView(action("⚙") { startActivity(Intent(this, SettingsActivity::class.java)) }.apply { textSize = 22f })
         sub.maxLines = 1; sub.ellipsize = TextUtils.TruncateAt.END
         root.addView(head)

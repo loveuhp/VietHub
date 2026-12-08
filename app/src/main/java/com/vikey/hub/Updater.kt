@@ -126,6 +126,18 @@ object Updater {
         }
     }
 
+    /** Nhớ bản mới nhất đã thấy để nút "Cập nhật" ở màn chính hiện / ẩn đúng. */
+    fun remember(ctx: Context, i: Info) {
+        ctx.getSharedPreferences("hub", Context.MODE_PRIVATE).edit()
+            .putLong("updBuild", i.build).putString("updVersion", i.version).apply()
+    }
+
+    /** Phiên bản mới đã biết (chưa cài) hoặc null. */
+    fun pending(ctx: Context): String? {
+        val p = ctx.getSharedPreferences("hub", Context.MODE_PRIVATE)
+        return if (p.getLong("updBuild", 0L) > currentBuild(ctx)) p.getString("updVersion", "") else null
+    }
+
     /** Tự kiểm tra nền khi mở app (tối đa 6 giờ một lần, tắt được trong Cài đặt). */
     fun autoCheck(ctx: Context, onNew: (Info) -> Unit) {
         val p = ctx.getSharedPreferences("hub", Context.MODE_PRIVATE)
@@ -137,6 +149,7 @@ object Updater {
             try {
                 val i = latest()
                 p.edit().putLong("updChecked", now).apply()
+                remember(app, i)
                 if (i.build > currentBuild(app)) onNew(i)
             } catch (e: Exception) { }
         }.start()

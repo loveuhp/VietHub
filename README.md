@@ -1,4 +1,4 @@
-# VietHub by HuyArs 1.30 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
+# VietHub by HuyArs 1.31 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
 
 Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đẩy lên GitHub để Actions tự build APK.
 
@@ -18,6 +18,9 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 
 Lần đầu: mở VietHub -> chạm khung cam -> bật "VietHub" trong "Truy cập thông báo". Nếu Android 13+ chặn
 (cài ngoài CH Play): Cài đặt > Ứng dụng > VietHub > ⋮ > Cho phép cài đặt bị hạn chế.
+
+## Mới trong 1.31
+- Nút “⬆ Cập nhật” màu xanh lá nổi bật cạnh bánh răng ở màn hình chính, chỉ hiện khi phát hiện có bản mới (kèm số phiên bản). Chạm vào là hiện ghi chú và cài ngay, không cần vào Cài đặt; cài xong nút tự ẩn.
 
 ## Mới trong 1.30
 - Sửa số tin chưa đọc trên biểu tượng ngoài màn hình hiện thiếu (chỉ hiện 1 dù có nhiều tin): nhiều launcher bỏ qua “số” mà chỉ đếm số thông báo của ứng dụng, nên VietHub giờ đăng một thông báo yên lặng cho mỗi tin chưa đọc (tối đa 30). Số này luôn khớp với số “chưa đọc” trong app và về 0 khi đọc hết. Tắt được ở Cài đặt > “Hiện số chưa đọc trên biểu tượng”.

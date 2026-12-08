@@ -50,6 +50,8 @@ class SettingsActivity : Activity() {
             View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, px(32)) }
         setContentView(ScrollView(this).apply { setBackgroundColor(ui.bg); addView(content) })
+        // mở từ nút "Cập nhật" ở màn chính: kiểm tra và hỏi cài ngay
+        if (intent.getBooleanExtra("checkUpdate", false)) content.post { checkUpdate() }
     }
 
     override fun onResume() { super.onResume(); render() }
@@ -253,6 +255,7 @@ class SettingsActivity : Activity() {
                 updBusy = false
                 if (isFinishing) return@runOnUiThread
                 val info = r.getOrNull()
+                if (info != null) Updater.remember(this, info)
                 if (info == null) {
                     val e = r.exceptionOrNull()
                     updStatus = "Lỗi: " + (e?.message ?: e?.javaClass?.simpleName ?: "không rõ")
