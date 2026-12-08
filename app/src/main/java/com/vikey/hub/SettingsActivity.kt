@@ -405,7 +405,7 @@ class SettingsActivity : Activity() {
             },
             row("Tách nhật ký Zalo cũ theo tên", "Chia lại tin nhật ký Zalo đã lưu theo 4 nhóm mới (cảm xúc, bình luận, nhắc đến / gắn thẻ, đăng bài theo tên). Tự sao lưu trước; đã đọc giữ nguyên") {
                 val theme = if (ui.dark) AlertDialog.THEME_DEVICE_DEFAULT_DARK else AlertDialog.THEME_DEVICE_DEFAULT_LIGHT
-                AlertDialog.Builder(this, theme).setMessage("Chia lại các thông báo nhật ký Zalo đã lưu thành 4 nhóm: “Zalo - Bày tỏ cảm xúc”, “Zalo - Bình Luận bài viết”, “Zalo - Nhắc đến/Gắn thẻ” và “Tên · Nhật ký” (bài đăng mới)? Tin không phân loại được giữ nguyên. Tự sao lưu items.json.bak trước. Ghim của các cuộc “Tên · Nhật ký” cũ có thể mất ở phần tin chuyển sang nhóm chung.")
+                AlertDialog.Builder(this, theme).setMessage("Chia lại các thông báo nhật ký Zalo đã lưu thành 4 nhóm: “Zalo - Bày tỏ cảm xúc”, “Zalo - Bình Luận bài viết”, “Zalo - Nhắc đến/Gắn thẻ” và “Tên - Đã đăng nhật ký” (bài đăng mới)? Tin không phân loại được giữ nguyên. Tự sao lưu items.json.bak trước. Ghim của các cuộc “Tên - Đã đăng nhật ký” cũ có thể mất ở phần tin chuyển sang nhóm chung.")
                     .setPositiveButton("Tách") { _, _ ->
                         val n = NotifStore.splitZaloDiary(this)
                         toast(if (n > 0) "Đã tách $n tin" else "Không có tin nào cần tách")

@@ -9,11 +9,12 @@ import java.text.Normalizer
  *  - thích / thả tim / bày tỏ cảm xúc  -> "Zalo - Bày tỏ cảm xúc" (gộp chung)
  *  - bình luận / trả lời bình luận      -> "Zalo - Bình Luận bài viết" (gộp chung)
  *  - nhắc đến / gắn thẻ                 -> "Zalo - Nhắc đến/Gắn thẻ" (gộp chung)
- *  - đăng bài mới                       -> "Tên · Nhật ký" (mỗi người một cuộc trò chuyện)
+ *  - đăng bài mới                       -> "Tên - Đã đăng nhật ký" (mỗi người một cuộc trò chuyện)
  * Không phân loại được (mẫu câu lạ, bài đăng của nhiều người "A và 3 người khác") thì trả lại tiêu đề cũ, vẫn nằm ở nhóm "Zalo", không mất tin.
  */
 object ZaloDiary {
-    const val SUFFIX = " · Nhật ký"
+    const val SUFFIX = " - Đã đăng nhật ký"
+    private const val OLD_SUFFIX = " · Nhật ký"   // đuôi của 1.54, vẫn nhận ra để cuộc trò chuyện cũ được đổi sang tên mới
     const val T_REACT = "Zalo - Bày tỏ cảm xúc"
     const val T_COMMENT = "Zalo - Bình Luận bài viết"
     const val T_MENTION = "Zalo - Nhắc đến/Gắn thẻ"
@@ -32,8 +33,8 @@ object ZaloDiary {
 
     private val groups = setOf(T_REACT, T_COMMENT, T_MENTION)
 
-    /** Tiêu đề của một cuộc trò chuyện nhật ký (4 nhóm của 1.55, kể cả "Tên · Nhật ký" của 1.54). */
-    fun isDiaryTitle(title: String): Boolean = title.trim().let { it.endsWith(SUFFIX) || it in groups }
+    /** Tiêu đề của một cuộc trò chuyện nhật ký (4 nhóm của 1.55, kể cả "Tên - Đã đăng nhật ký"). */
+    fun isDiaryTitle(title: String): Boolean = title.trim().let { it.endsWith(SUFFIX) || it.endsWith(OLD_SUFFIX) || it in groups }
 
     private fun head(text: String): Head? {
         val norm = Normalizer.normalize(text, Normalizer.Form.NFC)
@@ -61,7 +62,7 @@ object ZaloDiary {
         return name
     }
 
-    /** Tiêu đề dùng để gom cuộc trò chuyện: đổi "Zalo" thành tên nhóm / "Tên · Nhật ký" nếu phân loại được, còn lại giữ nguyên. */
+    /** Tiêu đề dùng để gom cuộc trò chuyện: đổi "Zalo" thành tên nhóm / "Tên - Đã đăng nhật ký" nếu phân loại được, còn lại giữ nguyên. */
     fun retitle(pkg: String, title: String, text: String): String {
         if (!pkg.startsWith("com.zing.zalo")) return title
         val ft = Fmt.fold(title.trim())

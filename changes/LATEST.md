@@ -1,4 +1,2 @@
-## Mới trong 1.55
-- Zalo: thông báo nhật ký chia làm 4 nhóm. “Zalo - Bày tỏ cảm xúc” (thích, thả tim, bày tỏ cảm xúc, gộp chung), “Zalo - Bình Luận bài viết” (bình luận và trả lời bình luận, gộp chung), “Zalo - Nhắc đến/Gắn thẻ” (nhắc đến, gắn thẻ, nhóm riêng), và “Tên - Đã đăng nhật ký” (bài đăng mới, mỗi người một cuộc trò chuyện “Tên · Nhật ký”). Mẫu câu lạ, hoặc câu nhiều người (“A và 3 người khác...”) mà không phân loại được vẫn nằm ở nhóm “Zalo” như cũ.
-- Bấm từng thông báo lẻ trong nhóm (Bình Luận và các nhóm khác) sẽ mở đúng bài qua liên kết gốc của Zalo. Mỗi thông báo có chỗ nhớ liên kết riêng nên bình luận không bị lượt thả tim đẩy mất. Liên kết mất khi khởi động lại máy hoặc Zalo huỷ thông báo gốc, lúc đó chỉ mở được Zalo; việc có vào đúng bài hay không còn tuỳ Zalo.
-- “Tách nhật ký Zalo cũ theo tên” (Cài đặt > Dữ liệu) nay chia lại tin cũ theo 4 nhóm mới, tự sao lưu items.json.bak trước và giữ trạng thái đã đọc. Ghim của các cuộc “Tên · Nhật ký” cũ có thể mất ở phần tin chuyển sang nhóm chung.
+## Mới trong 1.56
+- Zalo: bài đăng nhật ký mới nay hiện tên cuộc trò chuyện là “Tên - Đã đăng nhật ký” (thay cho “Tên · Nhật ký”). Các cuộc trò chuyện cũ được đổi sang tên mới khi có thông báo mới hoặc khi chạy “Tách nhật ký Zalo cũ theo tên”.
