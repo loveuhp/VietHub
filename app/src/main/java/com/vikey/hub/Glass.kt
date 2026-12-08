@@ -19,7 +19,8 @@ import android.graphics.drawable.Drawable
  */
 class GlassDrawable(
     private val d: Float, radiusDp: Float,
-    private val tint: Int, private val tintStrength: Float, private val dark: Boolean
+    private val tint: Int, private val tintStrength: Float, private val dark: Boolean,
+    private val frost: Float = 90f, private val gloss: Float = 80f, private val rimK: Float = 70f
 ) : Drawable() {
     private val r = radiusDp * d
     private val path = Path()
@@ -29,7 +30,8 @@ class GlassDrawable(
     private val shade = Paint()
     private val sheen = Paint()
     private val glow = Paint()
-    private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.6f * d }
+    private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = (0.6f + rimK / 100f * 1.4f) * d }
+    private fun lerp(a: Int, b: Int, t: Float) = (a + (b - a) * t.coerceIn(0f, 1f)).toInt()
     private var a = 255
 
     private fun argb(alpha: Int, rgb: Int) = (alpha.coerceIn(0, 255) shl 24) or (rgb and 0xFFFFFF)
@@ -39,9 +41,10 @@ class GlassDrawable(
         if (w <= 0f || h <= 0f) return
         path.reset(); path.addRoundRect(RectF(0f, 0f, w, h), r, r, Path.Direction.CW)
 
-        val neutral = if (dark) 0x3A3A3C else 0xFFFFFF
+        val neutral = if (dark) 0x4A4A4F else 0xFFFFFF
+        val fr = frost / 100f; val gl = gloss / 80f; val rk = rimK / 70f
         val top: Int; val bot: Int
-        if (tint == 0) { top = if (dark) 0xEA else 0xF2; bot = if (dark) 0xD6 else 0xE2 }
+        if (tint == 0) { top = lerp(0x66, 0xFF, fr); bot = lerp(0x4A, 0xF0, fr) }
         else { top = if (dark) 0x4D else 0x59; bot = if (dark) 0x38 else 0x40 }
         fill.shader = LinearGradient(0f, 0f, 0f, h, argb(top, neutral), argb(bot, neutral), Shader.TileMode.CLAMP)
         if (tint != 0) tintP.shader = LinearGradient(
@@ -49,13 +52,13 @@ class GlassDrawable(
             argb((tintStrength * 255).toInt(), tint), argb((tintStrength * 190).toInt(), tint), Shader.TileMode.CLAMP
         )
         shade.shader = LinearGradient(0f, h * 0.6f, 0f, h, 0x00000000, if (dark) 0x22000000 else 0x0A000000, Shader.TileMode.CLAMP)
-        glow.shader = LinearGradient(0f, h * 0.72f, 0f, h, 0x00FFFFFF, if (dark) 0x40FFFFFF else 0xB0FFFFFF.toInt(), Shader.TileMode.CLAMP)
-        sheen.shader = LinearGradient(0f, 0f, 0f, h * 0.6f, if (dark) 0x55FFFFFF else 0xFFFFFFFF.toInt(), 0x00FFFFFF, Shader.TileMode.CLAMP)
+        glow.shader = LinearGradient(0f, h * 0.72f, 0f, h, 0x00FFFFFF, argb(((if (dark) 0x40 else 0xB0) * gl).toInt(), 0xFFFFFF), Shader.TileMode.CLAMP)
+        sheen.shader = LinearGradient(0f, 0f, 0f, h * 0.6f, argb(((if (dark) 0x55 else 0xFF) * gl).toInt(), 0xFFFFFF), 0x00FFFFFF, Shader.TileMode.CLAMP)
         rim.shader = LinearGradient(
             0f, 0f, w, h,
             intArrayOf(
-                argb(if (dark) 0xA0 else 0xFF, 0xFFFFFF), argb(0x1C, 0xFFFFFF),
-                argb(0x1C, 0xFFFFFF), argb(if (dark) 0x5A else 0xD0, 0xFFFFFF)
+                argb(((if (dark) 0xD0 else 0xFF) * rk).toInt(), 0xFFFFFF), argb(((if (dark) 0x38 else 0x1C) * rk).toInt(), 0xFFFFFF),
+                argb(((if (dark) 0x38 else 0x1C) * rk).toInt(), 0xFFFFFF), argb(((if (dark) 0x90 else 0xD0) * rk).toInt(), 0xFFFFFF)
             ),
             floatArrayOf(0f, 0.35f, 0.65f, 1f), Shader.TileMode.CLAMP
         )

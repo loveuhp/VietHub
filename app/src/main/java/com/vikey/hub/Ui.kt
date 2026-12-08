@@ -59,10 +59,26 @@ class Ui(private val ctx: Context) {
     }
 
     /** Nền kính lỏng bo [r] dp. [tint] != 0 thì phủ kính màu đậm [strength] (0..1). */
-    fun glass(r: Int, tint: Int = 0, strength: Float = 0.22f): Drawable = GlassDrawable(d, r.toFloat(), tint, strength, dark)
+    fun glass(r: Int, tint: Int = 0, strength: Float = 0.22f): Drawable =
+        GlassDrawable(d, r.toFloat(), tint, strength, dark, knob("glassFrost", 90), knob("glassGloss", 80), knob("glassRim", 70))
+
+    /** Núm chỉnh kính lỏng (0..100) do người dùng đặt trong Cài đặt > Giao diện. */
+    fun knob(key: String, def: Int): Float = prefs.getInt(key, def).coerceIn(0, 100).toFloat()
+
+    /** Độ cao bóng đổ của thanh kính: [base] dp nhân theo núm “Bóng đổ” (40 = mặc định). */
+    fun shadow(base: Int): Float = base * d * knob("glassShadow", 40) / 40f
+
+    /** Hệ số độ nảy của giọt kính (1 = mặc định, 0 = không nảy). */
+    val bounce: Float get() = knob("blobBounce", 50) / 50f
+
+    /** Màu chữ / biểu tượng trên thanh kính: ở nền tối dùng màu sáng hơn để dễ đọc. */
+    val tabGray: Int get() = if (dark) 0xFFD1D1D6.toInt() else gray
+    val tabBlue: Int get() = if (dark) 0xFF64B5FF.toInt() else blue
+    val tabRed: Int get() = if (dark) 0xFFFF7A72.toInt() else red
 
     /** Giọt kính mềm (ô đang chọn / nút hành động). [strength] = độ đặc ở tâm (0..1). */
-    fun blob(tint: Int, strength: Float, coreDp: Float = 8f): Drawable = BlobDrawable(d, tint, strength, dark, coreDp)
+    fun blob(tint: Int, strength: Float, coreDp: Float = 8f, scaled: Boolean = true): Drawable =
+        BlobDrawable(d, tint, if (scaled) (strength * knob("blobStrength", 50) / 50f).coerceAtMost(0.95f) else strength, dark, coreDp)
 
     fun circle(color: Int): GradientDrawable =
         GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(color) }

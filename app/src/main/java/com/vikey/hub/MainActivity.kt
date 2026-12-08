@@ -376,6 +376,7 @@ class MainActivity : Activity() {
         } catch (e: Exception) { }
         // đối chiếu với thanh thông báo thật (bắt lần lỡ sự kiện xoá khi app bị hệ thống tắt nền)
         Thread { HubListener.instance?.reconcile() }.start()
+        applyGlassStyle()
         refresh()
         showUpdateButton()
         if (prefs.getBoolean("doUpdateCheck", false)) {
@@ -456,14 +457,14 @@ class MainActivity : Activity() {
         root.addView(head)
 
         // Hai nút thao tác nhanh: Đọc hết / Xoá tất cả (bấm 2 lần để xác nhận)
-        btnRead = tv("", 13.5f, ui.blue, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
-        btnDel = tv("", 13.5f, ui.red, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+        btnRead = tv("", 13.5f, ui.tabBlue, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+        btnDel = tv("", 13.5f, ui.tabRed, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
         icRead = ImageView(this).apply { setImageResource(R.drawable.ic_btn_read) }
         icDel = ImageView(this).apply { setImageResource(R.drawable.ic_btn_trash) }
         cellRead = actionCell(icRead, btnRead) { markAllRead() }
         cellDel = actionCell(icDel, btnDel) { onDeleteTap() }
         val bar = LinearLayout(this).apply {
-            setPadding(px(4), px(4), px(4), px(4)); background = ui.glass(40); elevation = px(5).toFloat()
+            setPadding(px(4), px(4), px(4), px(4)); background = ui.glass(40); elevation = ui.shadow(5)
         }
         bar.addView(cellRead, LinearLayout.LayoutParams(0, MATCH, 1f).apply { rightMargin = px(4) })
         bar.addView(cellDel, LinearLayout.LayoutParams(0, MATCH, 1f))
@@ -521,7 +522,7 @@ class MainActivity : Activity() {
 
         // Thanh tab nổi ở đáy: Tất cả / Chưa đọc / Ghim / Ứng dụng
         tabBox = FrameLayout(this).apply {
-            setPadding(px(6), px(6), px(6), px(6)); background = ui.glass(40); elevation = px(8).toFloat()
+            setPadding(px(6), px(6), px(6), px(6)); background = ui.glass(40); elevation = ui.shadow(8)
         }
         indicator = View(this)
         tabBar = LinearLayout(this).apply { gravity = Gravity.CENTER }
@@ -543,7 +544,7 @@ class MainActivity : Activity() {
                 }
                 iconBox.addView(unreadBadge, FrameLayout.LayoutParams(WRAP, px(18), Gravity.TOP or Gravity.END).apply { rightMargin = px(2) })
             }
-            val lb = tv(names[i], 11.5f, ui.gray, false).apply { gravity = Gravity.CENTER; maxLines = 1 }
+            val lb = tv(names[i], 11.5f, ui.tabGray, false).apply { gravity = Gravity.CENTER; maxLines = 1 }
             cell.addView(iconBox, LinearLayout.LayoutParams(px(46), px(28)))
             cell.addView(lb, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = px(2) })
             cell.setOnClickListener { selectTab(tabKeys[i]) }
@@ -645,17 +646,17 @@ class MainActivity : Activity() {
         val fc = tabBgs[fi]; val tc = tabBgs[ti]
         if (springOn) {
             // giọt kính chạy theo lò xo: vọt quá đích một chút rồi nảy về, giữa đường giãn dài ra như giọt nước
-            val ip = springEase.getInterpolation(p)
+            val ip = springEase().getInterpolation(p)
             indicator.translationX = fc.left + (tc.left - fc.left) * ip
             val s = Math.sin(Math.PI * p).toFloat()
-            indicator.scaleX = 1f + 0.22f * s; indicator.scaleY = 1f - 0.08f * s
+            indicator.scaleX = 1f + 0.22f * ui.bounce * s; indicator.scaleY = 1f - 0.08f * ui.bounce * s
         } else {
             indicator.translationX = fc.left + (tc.left - fc.left) * p
         }
         if (fi != ti) {
             val ev = ArgbEvaluator()
-            val cf = ev.evaluate(p, ui.blue, ui.gray) as Int
-            val ct = ev.evaluate(p, ui.gray, ui.blue) as Int
+            val cf = ev.evaluate(p, ui.tabBlue, ui.tabGray) as Int
+            val ct = ev.evaluate(p, ui.tabGray, ui.tabBlue) as Int
             tabIcons[fi].setColorFilter(cf); tabLabels[fi].setTextColor(cf)
             tabIcons[ti].setColorFilter(ct); tabLabels[ti].setTextColor(ct)
             tabIcons[fi].scaleX = 1.12f - 0.12f * p; tabIcons[fi].scaleY = 1.12f - 0.12f * p
@@ -664,7 +665,7 @@ class MainActivity : Activity() {
     }
 
     private var springOn = false
-    private val springEase = OvershootInterpolator(2.2f)
+    private fun springEase() = OvershootInterpolator(2.2f * ui.bounce)
 
     private fun animatePager(to: Float) {
         pagerAnim?.cancel()
@@ -696,7 +697,7 @@ class MainActivity : Activity() {
         frame.translationX = 0f; frame.alpha = 1f
         val fi = idxOf(pagerFrom); val ti = idxOf(pagerTo)
         if (commit) {
-            tabCol[fi] = ui.gray; tabCol[ti] = ui.blue
+            tabCol[fi] = ui.tabGray; tabCol[ti] = ui.tabBlue
             lastTab = ti
             placeIndicator(false)
             styleTabs(lastUnread)
@@ -734,6 +735,14 @@ class MainActivity : Activity() {
         animatePager(1f)
     }
 
+    /** Áp lại các núm chỉnh kính lỏng (độ đặc, bóng, viền, bóng đổ, giọt xanh) sau khi đổi trong Cài đặt. */
+    private fun applyGlassStyle() {
+        if (!::tabBox.isInitialized) return
+        tabBox.background = ui.glass(40); tabBox.elevation = ui.shadow(8)
+        actionBar?.let { it.background = ui.glass(40); it.elevation = ui.shadow(5) }
+        placeIndicator(false); styleButtons()
+    }
+
     private fun placeIndicator(animate: Boolean) {
         if (tabBgs.isEmpty() || pagerActive) return
         val cell = tabBgs[tabIndex()]
@@ -743,7 +752,7 @@ class MainActivity : Activity() {
         indicator.background = ui.blob(ui.blue, if (ui.dark) 0.38f else 0.28f)
         val x = cell.left.toFloat()
         indicator.animate().cancel()
-        if (animate) indicator.animate().translationX(x).setDuration(420).setInterpolator(OvershootInterpolator(2.2f)).start()
+        if (animate) indicator.animate().translationX(x).setDuration(420).setInterpolator(OvershootInterpolator(2.2f * ui.bounce)).start()
         else indicator.translationX = x
     }
 
@@ -754,7 +763,7 @@ class MainActivity : Activity() {
         val cur = tabIndex()
         for (i in tabKeys.indices) {
             val sel = i == cur
-            val target = if (sel) ui.blue else ui.gray
+            val target = if (sel) ui.tabBlue else ui.tabGray
             if (tabCol[i] != target) {
                 val from = if (tabCol[i] == 0) target else tabCol[i]
                 tabCol[i] = target
@@ -842,7 +851,7 @@ class MainActivity : Activity() {
     private fun styleButtons() {
         val unread = scope().count { !it.read }
         btnRead.text = if (unread > 0) "Đọc hết ($unread)" else "Đọc hết"
-        btnRead.setTextColor(ui.blue); icRead.setColorFilter(ui.blue)
+        btnRead.setTextColor(ui.tabBlue); icRead.setColorFilter(ui.tabBlue)
         cellRead.background = ui.blob(ui.blue, if (ui.dark) 0.36f else 0.26f, 3f)
         cellRead.alpha = if (unread > 0) 1f else 0.45f
 
@@ -850,10 +859,10 @@ class MainActivity : Activity() {
         if (armed) {
             btnDel.text = "Xoá ${scope().count { !it.pinned }} tin?"
             btnDel.setTextColor(Color.WHITE); icDel.setColorFilter(Color.WHITE)
-            cellDel.background = ui.blob(ui.red, 0.92f, 3f)
+            cellDel.background = ui.blob(ui.red, 0.92f, 3f, false)
         } else {
             btnDel.text = "Xoá tất cả"
-            btnDel.setTextColor(ui.red); icDel.setColorFilter(ui.red)
+            btnDel.setTextColor(ui.tabRed); icDel.setColorFilter(ui.tabRed)
             cellDel.background = ui.blob(ui.red, if (ui.dark) 0.36f else 0.26f, 3f)
         }
         cellDel.alpha = if (can) 1f else 0.45f

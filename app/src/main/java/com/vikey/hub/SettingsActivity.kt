@@ -23,6 +23,8 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
+import android.widget.SeekBar
+import android.content.res.ColorStateList
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
@@ -49,6 +51,7 @@ class SettingsActivity : Activity() {
     private val pageViews = ArrayList<View>()
     private val tabLabels = ArrayList<TextView>()
     private val tabIcons = ArrayList<ImageView>()
+    private val seekBars = ArrayList<View>()             // thanh trượt: vuốt ngang trên đó không được đổi tab
     private lateinit var tabBox: FrameLayout
     private lateinit var pagesBox: FrameLayout
     private lateinit var tabBar: LinearLayout
@@ -128,10 +131,10 @@ class SettingsActivity : Activity() {
     /** Thanh 4 tab kính lỏng nổi ở đáy (cùng phong cách màn chính): biểu tượng + chữ, giọt kính xanh trượt nảy theo trang. */
     private fun buildTabs(): View {
         val box = FrameLayout(this).apply {
-            setPadding(px(6), px(6), px(6), px(6)); background = ui.glass(40); elevation = px(8).toFloat()
+            setPadding(px(6), px(6), px(6), px(6)); background = ui.glass(40); elevation = ui.shadow(8)
         }
         tabBox = box
-        indicator = View(this).apply { background = ui.blob(ui.blue, if (ui.dark) 0.38f else 0.28f) }
+        indicator = View(this).apply { background = blobBg() }
         tabBar = LinearLayout(this)
         box.addView(indicator, FrameLayout.LayoutParams(px(10), px(10)))
         box.addView(tabBar, FrameLayout.LayoutParams(MATCH, WRAP))
@@ -143,13 +146,22 @@ class SettingsActivity : Activity() {
                 setOnClickListener { animateTo(i.toFloat()) }
             }
             val ic = ImageView(this).apply { setImageResource(icons[i]) }
-            val t = tv(n, 11.5f, ui.gray, false).apply { gravity = Gravity.CENTER; maxLines = 1 }
+            val t = tv(n, 11.5f, ui.tabGray, false).apply { gravity = Gravity.CENTER; maxLines = 1 }
             cell.addView(ic, LinearLayout.LayoutParams(px(26), px(28)))
             cell.addView(t, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = px(2) })
             tabLabels.add(t); tabIcons.add(ic)
             tabBar.addView(cell, LinearLayout.LayoutParams(0, WRAP, 1f))
         }
         return box
+    }
+
+    private fun blobBg() = ui.blob(ui.blue, if (ui.dark) 0.34f else 0.28f)
+
+    /** Áp ngay các núm kính lỏng lên chính thanh tab này (xem trước trực tiếp khi kéo thanh trượt). */
+    private fun refreshGlass() {
+        tabBox.background = ui.glass(40); tabBox.elevation = ui.shadow(8)
+        indicator.background = blobBg()
+        applyPos(pos)
     }
 
     /** Một nguồn duy nhất cho vị trí các trang, viên xanh và màu chữ: luôn khớp nhau khi vuốt hay chạm. */
@@ -170,12 +182,12 @@ class SettingsActivity : Activity() {
                 indicator.layoutParams = lp
             }
             indicator.translationX = ip.coerceIn(-0.4f, tabNames.size - 0.6f) * cw
-            indicator.scaleX = 1f + 0.22f * stretch; indicator.scaleY = 1f - 0.08f * stretch
+            indicator.scaleX = 1f + 0.22f * ui.bounce * stretch; indicator.scaleY = 1f - 0.08f * ui.bounce * stretch
         }
         val ev = ArgbEvaluator()
         for (i in tabLabels.indices) {
             val t = (1f - Math.abs(i - p)).coerceIn(0f, 1f)
-            val col = ev.evaluate(t, ui.gray, ui.blue) as Int
+            val col = ev.evaluate(t, ui.tabGray, ui.tabBlue) as Int
             tabLabels[i].setTextColor(col); tabIcons[i].setColorFilter(col)
             tabIcons[i].scaleX = 1f + 0.12f * t; tabIcons[i].scaleY = 1f + 0.12f * t
             tabLabels[i].setTypeface(null, if (t > 0.5f) Typeface.BOLD else Typeface.NORMAL)
@@ -183,7 +195,7 @@ class SettingsActivity : Activity() {
     }
 
     private val pageEase = DecelerateInterpolator(1.4f)
-    private val springEase = OvershootInterpolator(2.2f)
+    private fun springEase() = OvershootInterpolator(2.2f * ui.bounce)
 
     private fun animateTo(target: Float) {
         anim?.cancel()
@@ -195,7 +207,7 @@ class SettingsActivity : Activity() {
                 val v = it.animatedValue as Float
                 // trang trượt êm; giọt kính vọt quá đích một chút rồi nảy về, giữa đường giãn dài ra
                 applyPos(from + (target - from) * pageEase.getInterpolation(v),
-                    from + (target - from) * springEase.getInterpolation(v),
+                    from + (target - from) * springEase().getInterpolation(v),
                     Math.sin(Math.PI * v).toFloat())
             }
             start()
@@ -217,6 +229,10 @@ class SettingsActivity : Activity() {
                 x0 = ev.rawX; y0 = ev.rawY; drag = false
                 val r = Rect()
                 armed = pagesBox.getGlobalVisibleRect(r) && r.contains(ev.rawX.toInt(), ev.rawY.toInt())
+                if (armed) for (sb in seekBars) {
+                    val sr = Rect()
+                    if (sb.isShown && sb.getGlobalVisibleRect(sr) && sr.contains(ev.rawX.toInt(), ev.rawY.toInt())) { armed = false; break }
+                }
                 vt?.recycle(); vt = if (armed) VelocityTracker.obtain() else null
                 vt?.addMovement(ev)
             }
@@ -296,6 +312,33 @@ class SettingsActivity : Activity() {
         return row(title, sub, tv(label, 15f, color, true), click = click)
     }
 
+    /** Dòng chỉnh bằng thanh trượt 0..100, lưu ngay vào cài đặt và xem trước trên thanh tab. */
+    private fun slider(title: String, sub: String, key: String, def: Int): View {
+        val cur = prefs.getInt(key, def).coerceIn(0, 100)
+        val valueTv = tv("$cur", 14f, ui.gray, true)
+        val head = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        head.addView(tv(title, 16f, ui.tx, false), LinearLayout.LayoutParams(0, WRAP, 1f))
+        head.addView(valueTv)
+        val bar = SeekBar(this).apply {
+            max = 100; progress = cur
+            progressTintList = ColorStateList.valueOf(ui.blue); thumbTintList = ColorStateList.valueOf(ui.blue)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
+                    valueTv.text = "$p"
+                    if (fromUser) { prefs.edit().putInt(key, p).apply(); refreshGlass() }
+                }
+                override fun onStartTrackingTouch(sb: SeekBar?) {}
+                override fun onStopTrackingTouch(sb: SeekBar?) {}
+            })
+        }
+        seekBars.add(bar)
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(18), px(12), px(18), px(8)) }
+        box.addView(head)
+        box.addView(tv(sub, 12.5f, ui.gray, false))
+        box.addView(bar, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = px(4) })
+        return box
+    }
+
     private fun seg(opts: List<String>, cur: Int, pick: (Int) -> Unit): View {
         val box = LinearLayout(this).apply { background = ui.round(ui.segBg, 14); setPadding(px(3), px(3), px(3), px(3)) }
         opts.forEachIndexed { i, t ->
@@ -314,6 +357,7 @@ class SettingsActivity : Activity() {
 
     private fun render() {
         val ver = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (e: Exception) { "" }
+        seekBars.clear()
         for (i in tabNames.indices) {
             content = pageContent[i]; content.removeAllViews()
             when (i) {
@@ -364,6 +408,23 @@ class SettingsActivity : Activity() {
         addCard(seg(listOf("Tự động", "Sáng", "Tối"), prefs.getInt("appTheme", 0)) { i ->
             prefs.edit().putInt("appTheme", i).apply(); recreate()
         })
+
+        content.addView(header("Kính lỏng (thanh tab, thanh Đọc hết / Xoá tất cả)"))
+        addCard(
+            slider("Độ đặc của kính", "Thấp: trong suốt, thấy nội dung phía sau. Cao: đặc, dễ nhìn.", "glassFrost", 90),
+            slider("Độ bóng", "Vệt sáng phía trên và ánh sáng ở mép đáy.", "glassGloss", 80),
+            slider("Viền sáng", "Độ sáng và độ dày của viền kính.", "glassRim", 70),
+            slider("Bóng đổ", "Bóng dưới thanh kính. Về 0 để bỏ bóng.", "glassShadow", 40),
+            slider("Độ đậm giọt kính xanh", "Giọt kính ở ô đang chọn.", "blobStrength", 50),
+            slider("Độ nảy giọt kính xanh", "0 là trượt thẳng, không nảy.", "blobBounce", 50),
+            row("Đặt lại kính lỏng về mặc định", titleColor = ui.blue) {
+                prefs.edit().remove("glassFrost").remove("glassGloss").remove("glassRim")
+                    .remove("glassShadow").remove("blobStrength").remove("blobBounce").apply()
+                render(); refreshGlass()
+            }
+        )
+        content.addView(tv("Thanh tab ở dưới màn hình đổi theo ngay khi kéo. Màn chính áp dụng khi bạn quay lại.", 12.5f, ui.gray, false)
+            .apply { setPadding(px(32), px(6), px(16), px(0)) })
 
         content.addView(header("Hiển thị"))
         addCard(
