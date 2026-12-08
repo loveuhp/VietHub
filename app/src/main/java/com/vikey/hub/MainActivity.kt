@@ -14,8 +14,11 @@ import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.content.ComponentName
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
@@ -65,8 +68,18 @@ class MainActivity : Activity() {
     private val tabCol = IntArray(4)
     private var lastTab = -1
     private var lastUnread = 0
-    private var slideToken = 0
-    private var slideBusy = false
+    private var pagerActive = false
+    private var pagerDir = 0
+    private var pagerFrom = ""
+    private var pagerTo = ""
+    private var pagerFromPos = 0
+    private var pagerFromOff = 0
+    private var pagerP = 0f
+    private var pagerGhost: ImageView? = null
+    private var pagerAnim: ValueAnimator? = null
+    private var dragPager = false
+    private var dragDir = 0
+    private lateinit var outerView: FrameLayout
     private var dragX0 = 0f
     private var dragY0 = 0f
     private var dragArmed = false
@@ -322,6 +335,7 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         disarmNow()
+        if (pagerActive) { pagerAnim?.cancel(); pagerAnim = null; applyPager(0f); finishPager(false) }
         updPulse?.cancel(); updPulse = null
         super.onPause()
     }
@@ -366,6 +380,7 @@ class MainActivity : Activity() {
 
     private fun build(): View {
         val outer = FrameLayout(this).apply { setBackgroundColor(ui.bg) }
+        outerView = outer
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
         val head = LinearLayout(this).apply {
@@ -487,14 +502,17 @@ class MainActivity : Activity() {
         return outer
     }
 
-    /** Vuốt ngang trong khung danh sách: nội dung đi theo ngón tay, thả ra thì trượt sang tab kế (hoặc bật về nếu chưa đủ đà). */
+    /**
+     * Vuốt ngang trong khung danh sách kiểu ViewPager: trang hiện tại và trang kế nằm cạnh nhau, đi theo ngón tay;
+     * nền xanh và màu biểu tượng của thanh tab chạy cùng tiến độ với nội dung. Thả tay đủ đà thì trượt hết sang trang kế, không thì bật về.
+     */
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (!::frame.isInitialized) return super.dispatchTouchEvent(ev)
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 dragX0 = ev.rawX; dragY0 = ev.rawY; dragging = false
                 val r = android.graphics.Rect()
-                dragArmed = !slideBusy && frame.getGlobalVisibleRect(r) && r.contains(ev.rawX.toInt(), ev.rawY.toInt())
+                dragArmed = !pagerActive && frame.getGlobalVisibleRect(r) && r.contains(ev.rawX.toInt(), ev.rawY.toInt())
                 vt?.recycle(); vt = if (dragArmed) VelocityTracker.obtain() else null
                 vt?.addMovement(ev)
             }
@@ -505,6 +523,9 @@ class MainActivity : Activity() {
                     dragging = true
                     val c = MotionEvent.obtain(ev); c.action = MotionEvent.ACTION_CANCEL
                     super.dispatchTouchEvent(c); c.recycle()
+                    dragDir = if (dx < 0) 1 else -1
+                    val t = targetFor(dragDir)
+                    dragPager = t != null && startPager(dragDir, t)
                 }
                 if (dragging) { dragMove(dx); return true }
             }
@@ -521,10 +542,9 @@ class MainActivity : Activity() {
         return super.dispatchTouchEvent(ev)
     }
 
-    private fun tabIndex(): Int = when {
-        filter.startsWith("pkg:") -> 3
-        else -> tabKeys.indexOf(filter).coerceAtLeast(0)
-    }
+    private fun tabIndex(): Int = idxOf(filter)
+
+    private fun idxOf(key: String): Int = if (key.startsWith("pkg:")) 3 else tabKeys.indexOf(key).coerceAtLeast(0)
 
     /** Tab đích khi vuốt: dir = +1 sang tab kế (vuốt trái), -1 về tab trước (vuốt phải). Đang xem một ứng dụng thì vuốt phải = về danh sách ứng dụng. */
     private fun targetFor(dir: Int): String? =
@@ -534,43 +554,120 @@ class MainActivity : Activity() {
 
     private fun selectTab(key: String) { if (key != filter) changeTab(key, if (order(key) > order(filter)) 1 else -1) }
 
+    private val pageGap get() = px(12)
+
+    /** Chụp trang hiện tại thành ảnh “ma” rồi đổi sang nội dung đích ngay; hai trang trượt cạnh nhau. */
+    private fun startPager(dir: Int, target: String): Boolean {
+        val w = frame.width; val h = frame.height
+        if (pagerActive || w <= 0 || h <= 0 || tabBgs.isEmpty()) return false
+        val bmp = try { Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888) } catch (e: Throwable) { return false }
+        frame.draw(Canvas(bmp))
+        disarmNow()
+        frame.animate().cancel(); indicator.animate().cancel()
+        for (ic in tabIcons) ic.animate().cancel()
+        val g = ImageView(this).apply {
+            setImageBitmap(bmp); scaleType = ImageView.ScaleType.FIT_XY
+            background = ui.round(ui.cardBg, 14); clipToOutline = true
+        }
+        outerView.addView(g, FrameLayout.LayoutParams(w, h).apply { leftMargin = frame.left; topMargin = frame.top })
+        pagerGhost = g
+        pagerFrom = filter; pagerTo = target; pagerDir = dir
+        pagerFromPos = list.firstVisiblePosition; pagerFromOff = list.getChildAt(0)?.top ?: 0
+        pagerActive = true
+        filter = target
+        refresh(); list.setSelection(0)
+        applyPager(0f)
+        return true
+    }
+
+    /** p = 0..1: vị trí hai trang, nền xanh, màu và độ phóng biểu tượng — tất cả cùng một tiến độ nên khớp nhau. */
+    private fun applyPager(p: Float) {
+        pagerP = p
+        val travel = frame.width.toFloat().coerceAtLeast(1f) + pageGap
+        val off = -pagerDir * travel * p
+        pagerGhost?.translationX = off
+        frame.translationX = off + pagerDir * travel
+        val fi = idxOf(pagerFrom); val ti = idxOf(pagerTo)
+        val fc = tabBgs[fi]; val tc = tabBgs[ti]
+        indicator.translationX = fc.left + (tc.left - fc.left) * p
+        if (fi != ti) {
+            val ev = ArgbEvaluator()
+            val cf = ev.evaluate(p, ui.blue, ui.gray) as Int
+            val ct = ev.evaluate(p, ui.gray, ui.blue) as Int
+            tabIcons[fi].setColorFilter(cf); tabLabels[fi].setTextColor(cf)
+            tabIcons[ti].setColorFilter(ct); tabLabels[ti].setTextColor(ct)
+            tabIcons[fi].scaleX = 1.12f - 0.12f * p; tabIcons[fi].scaleY = 1.12f - 0.12f * p
+            tabIcons[ti].scaleX = 1f + 0.12f * p; tabIcons[ti].scaleY = 1f + 0.12f * p
+        }
+    }
+
+    private fun animatePager(to: Float) {
+        pagerAnim?.cancel()
+        val from = pagerP
+        val a = ValueAnimator.ofFloat(from, to)
+        a.duration = (150 + 230 * Math.abs(to - from)).toLong()
+        a.interpolator = DecelerateInterpolator(1.4f)
+        a.addUpdateListener { applyPager(it.animatedValue as Float) }
+        a.addListener(object : android.animation.AnimatorListenerAdapter() {
+            var canceled = false
+            override fun onAnimationCancel(an: android.animation.Animator) { canceled = true }
+            override fun onAnimationEnd(an: android.animation.Animator) {
+                if (!canceled) { pagerAnim = null; finishPager(to >= 1f) }
+            }
+        })
+        pagerAnim = a; a.start()
+    }
+
+    private fun finishPager(commit: Boolean) {
+        pagerGhost?.let { g ->
+            outerView.removeView(g)
+            (g.drawable as? BitmapDrawable)?.bitmap?.recycle()
+        }
+        pagerGhost = null
+        pagerActive = false
+        frame.translationX = 0f; frame.alpha = 1f
+        val fi = idxOf(pagerFrom); val ti = idxOf(pagerTo)
+        if (commit) {
+            tabCol[fi] = ui.gray; tabCol[ti] = ui.blue
+            lastTab = ti
+            placeIndicator(false)
+            styleTabs(lastUnread)
+        } else {
+            filter = pagerFrom
+            refresh(); list.setSelectionFromTop(pagerFromPos, pagerFromOff)
+        }
+    }
+
     private fun dragMove(dx: Float) {
-        val f = if (targetFor(if (dx < 0) 1 else -1) != null) 0.65f else 0.25f
-        frame.translationX = dx * f
-        frame.alpha = 1f - Math.min(0.5f, Math.abs(dx * f) / frame.width.toFloat().coerceAtLeast(1f))
+        if (dragPager) {
+            val travel = frame.width.toFloat().coerceAtLeast(1f) + pageGap
+            applyPager(if (dx * dragDir < 0) Math.min(1f, Math.abs(dx) / travel) else 0f)
+        } else {
+            frame.translationX = dx * 0.25f   // đang ở rìa: kéo giãn nhẹ rồi bật về
+        }
     }
 
     private fun dragEnd(dx: Float, vx: Float, cancel: Boolean) {
-        val dir = if (dx < 0) 1 else -1
-        val t = targetFor(dir)
-        val go = !cancel && t != null && (Math.abs(dx) > px(90) || -dir * vx > px(700))
-        if (go && t != null) changeTab(t, dir)
-        else frame.animate().translationX(0f).alpha(1f).setDuration(240).setInterpolator(OvershootInterpolator(1.2f)).start()
+        if (dragPager) {
+            val aligned = dx * dragDir < 0
+            val commit = !cancel && aligned && (pagerP > 0.3f || -dragDir * vx > px(700))
+            animatePager(if (commit) 1f else 0f)
+        } else {
+            frame.animate().translationX(0f).setDuration(260).setInterpolator(OvershootInterpolator(1.4f)).start()
+        }
+        dragPager = false
     }
 
-    /** Đổi tab có chuyển động: nội dung cũ trượt ra, nội dung mới trượt vào từ phía ngược lại; thanh tab trượt nền theo. */
+    /** Đổi tab bằng chạm: cùng cơ chế hai trang trượt cạnh nhau như khi vuốt. */
     private fun changeTab(key: String, dir: Int) {
+        pagerAnim?.end()
         if (key == filter) return
-        disarmNow()
-        val tok = ++slideToken
-        slideBusy = true
-        filter = key
-        styleTabs(lastUnread)
-        backBar.visibility = if (key.startsWith("pkg:")) View.VISIBLE else View.GONE
-        val w = frame.width.toFloat().coerceAtLeast(1f)
-        frame.animate().cancel()
-        frame.animate().translationX(-dir * w * 0.35f).alpha(0f).setDuration(130).setInterpolator(AccelerateInterpolator())
-            .withEndAction {
-                if (tok != slideToken) return@withEndAction
-                refresh(); list.setSelection(0)
-                frame.translationX = dir * w * 0.35f
-                frame.animate().translationX(0f).alpha(1f).setDuration(260).setInterpolator(DecelerateInterpolator(1.6f))
-                    .withEndAction { if (tok == slideToken) slideBusy = false }.start()
-            }.start()
+        if (!startPager(dir, key)) { filter = key; refresh(); list.setSelection(0); return }
+        animatePager(1f)
     }
 
     private fun placeIndicator(animate: Boolean) {
-        if (tabBgs.isEmpty()) return
+        if (tabBgs.isEmpty() || pagerActive) return
         val cell = tabBgs[tabIndex()]
         if (cell.width == 0) return
         val lp = indicator.layoutParams as FrameLayout.LayoutParams
@@ -583,6 +680,9 @@ class MainActivity : Activity() {
     }
 
     private fun styleTabs(unread: Int) {
+        unreadBadge.text = if (unread > 99) "99+" else unread.toString()
+        unreadBadge.visibility = if (unread > 0) View.VISIBLE else View.GONE
+        if (pagerActive) return
         val cur = tabIndex()
         for (i in tabKeys.indices) {
             val sel = i == cur
@@ -600,8 +700,6 @@ class MainActivity : Activity() {
             tabIcons[i].animate().scaleX(if (sel) 1.12f else 1f).scaleY(if (sel) 1.12f else 1f).setDuration(220).start()
         }
         if (lastTab != cur) { placeIndicator(lastTab >= 0); lastTab = cur }
-        unreadBadge.text = if (unread > 99) "99+" else unread.toString()
-        unreadBadge.visibility = if (unread > 0) View.VISIBLE else View.GONE
     }
 
     private fun refresh() {
