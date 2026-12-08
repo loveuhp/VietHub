@@ -462,7 +462,7 @@ class MainActivity : Activity() {
         cellRead = actionCell(icRead, btnRead) { markAllRead() }
         cellDel = actionCell(icDel, btnDel) { onDeleteTap() }
         val bar = LinearLayout(this).apply {
-            setPadding(px(6), px(6), px(6), px(6)); background = ui.round(ui.cardBg, 24); elevation = px(4).toFloat()
+            setPadding(px(6), px(6), px(6), px(6)); background = ui.glass(24); elevation = px(4).toFloat()
         }
         bar.addView(cellRead, LinearLayout.LayoutParams(0, WRAP, 1f).apply { rightMargin = px(6) })
         bar.addView(cellDel, LinearLayout.LayoutParams(0, WRAP, 1f))
@@ -512,7 +512,7 @@ class MainActivity : Activity() {
 
         // Thanh tab nổi ở đáy: Tất cả / Chưa đọc / Ghim / Ứng dụng
         tabBox = FrameLayout(this).apply {
-            setPadding(px(8), px(8), px(8), px(8)); background = ui.round(ui.cardBg, 30); elevation = px(10).toFloat()
+            setPadding(px(8), px(8), px(8), px(8)); background = ui.glass(30); elevation = px(10).toFloat()
         }
         indicator = View(this)
         tabBar = LinearLayout(this).apply { gravity = Gravity.CENTER }
@@ -715,7 +715,7 @@ class MainActivity : Activity() {
         if (cell.width == 0) return
         val lp = indicator.layoutParams as FrameLayout.LayoutParams
         if (lp.width != cell.width || lp.height != cell.height) { lp.width = cell.width; lp.height = cell.height; indicator.layoutParams = lp }
-        indicator.background = ui.round(tint(ui.blue, if (ui.dark) 0x33 else 0x1F), 22)
+        indicator.background = ui.glass(22, ui.blue, if (ui.dark) 0.34f else 0.24f)
         val x = cell.left.toFloat()
         indicator.animate().cancel()
         if (animate) indicator.animate().translationX(x).setDuration(300).setInterpolator(OvershootInterpolator(0.9f)).start()
@@ -818,18 +818,18 @@ class MainActivity : Activity() {
         val unread = scope().count { !it.read }
         btnRead.text = if (unread > 0) "Đọc hết ($unread)" else "Đọc hết"
         btnRead.setTextColor(ui.blue); icRead.setColorFilter(ui.blue)
-        cellRead.background = ui.round(tint(ui.blue, if (ui.dark) 0x33 else 0x1F), 18)
+        cellRead.background = ui.glass(18, ui.blue, if (ui.dark) 0.34f else 0.24f)
         cellRead.alpha = if (unread > 0) 1f else 0.45f
 
         val can = scope().any { !it.pinned }
         if (armed) {
             btnDel.text = "Xoá ${scope().count { !it.pinned }} tin?"
             btnDel.setTextColor(Color.WHITE); icDel.setColorFilter(Color.WHITE)
-            cellDel.background = ui.round(ui.red, 18)
+            cellDel.background = ui.glass(18, ui.red, 0.9f)
         } else {
             btnDel.text = "Xoá tất cả"
             btnDel.setTextColor(ui.red); icDel.setColorFilter(ui.red)
-            cellDel.background = ui.round(tint(ui.red, if (ui.dark) 0x33 else 0x1F), 18)
+            cellDel.background = ui.glass(18, ui.red, if (ui.dark) 0.34f else 0.24f)
         }
         cellDel.alpha = if (can) 1f else 0.45f
     }
