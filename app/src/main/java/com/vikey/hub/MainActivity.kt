@@ -995,7 +995,7 @@ class MainActivity : Activity() {
     }
 
     /** Một bong bóng tin nhắn: tin đến nằm trái, tin do bạn gửi nằm phải (màu xanh). */
-    private fun bubble(text: String, out: Boolean, time: Long, img: String = "", call: Boolean = false, recalled: Boolean = false): View {
+    private fun bubble(text: String, out: Boolean, time: Long, img: String = "", call: Boolean = false, recalled: Boolean = false, onTap: (() -> Unit)? = null): View {
         val wrap = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = if (out) Gravity.END else Gravity.START
@@ -1020,6 +1020,7 @@ class MainActivity : Activity() {
             wrap.addView(iv, LinearLayout.LayoutParams(WRAP, WRAP).apply { bottomMargin = px(4) })
         }
         if (text.isNotBlank() || bmp == null) wrap.addView(t, LinearLayout.LayoutParams(WRAP, WRAP))
+        if (onTap != null) t.setOnClickListener { onTap() }
         if (call && !out) {
             // cuộc gọi: hiện giữa khung chat, đỏ nếu là cuộc gọi nhỡ
             wrap.gravity = Gravity.CENTER_HORIZONTAL
@@ -1135,7 +1136,9 @@ class MainActivity : Activity() {
             for (m in msgs) {
                 // chỉ có một tin đến: hiện bản đầy đủ (cả lịch sử / văn bản dài) nếu có
                 val body = if (incoming == 1 && !m.out && m.full.isNotBlank()) m.full else m.text.ifBlank { m.full }
-                chat.addView(bubble(body, m.out, m.time, m.img, m.call, m.recalled), LinearLayout.LayoutParams(MATCH, WRAP))
+                // tin lẻ có liên kết gốc (hay gặp ở nhật ký Zalo): chạm để mở đúng bài
+                val tap: (() -> Unit)? = if (!m.out && !m.call && (ReplyHub.hasItem(m.id) || ZaloDiary.isDiaryTitle(m.title) || (m.pkg.startsWith("com.zing.zalo") && Fmt.fold(m.title.trim()) == "zalo"))) ({ dlg.dismiss(); openItem(c, m) }) else null
+                chat.addView(bubble(body, m.out, m.time, m.img, m.call, m.recalled, tap), LinearLayout.LayoutParams(MATCH, WRAP))
             }
         }
         fill(c.items)
@@ -1338,6 +1341,15 @@ class MainActivity : Activity() {
             5 -> toast("Đã mở ${c.app} và đang tìm đúng cuộc trò chuyện “${c.title}”…")
             1 -> toast("Không còn liên kết tới cuộc trò chuyện, đã mở ứng dụng ${c.app}")
             else -> toast("Không gọi lại được")
+        }
+    }
+
+    /** Chạm một thông báo lẻ: mở đúng bài qua liên kết gốc của nó; mất liên kết thì chỉ mở được ứng dụng. */
+    private fun openItem(c: Conversation, m: NotifStore.Item) {
+        when (ReplyHub.openItem(this, m.id, m.key, m.pkg, m.text)) {
+            2 -> {}
+            1 -> toast("Không còn liên kết tới đúng bài (máy đã khởi động lại hoặc ${c.app} đã huỷ thông báo gốc), đã mở ứng dụng ${c.app}")
+            else -> toast("Không mở được ứng dụng")
         }
     }
 

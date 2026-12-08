@@ -26,6 +26,31 @@ object ReplyHub {
 
     private val refs = lru()
     private val convRefs = lru()
+    /** Liên kết gốc của TỪNG tin lẻ (theo id tin): Zalo hay dùng lại một khoá thông báo cho nhiều bài nên không thể dựa vào khoá. */
+    private val itemRefs: MutableMap<Long, PendingIntent> = java.util.Collections.synchronizedMap(
+        object : LinkedHashMap<Long, PendingIntent>() {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, PendingIntent>?): Boolean = size > 600
+        }
+    )
+
+    /** Ghi liên kết mở của một tin lẻ. Mỗi tin có chỗ nhớ riêng nên tin mới (vd. lượt thả tim) không đè liên kết của bình luận. */
+    fun putItem(id: Long, pi: PendingIntent?) { if (id > 0 && pi != null) { itemRefs.remove(id); itemRefs[id] = pi } }
+
+    fun hasItem(id: Long) = itemRefs.containsKey(id)
+
+    /**
+     * Mở đúng bài của một thông báo lẻ bằng liên kết gốc của nó: 2 = đã mở đúng bài,
+     * 1 = không còn liên kết (máy khởi động lại / Zalo đã huỷ thông báo gốc), chỉ mở được ứng dụng, 0 = không mở được.
+     */
+    fun openItem(ctx: Context, id: Long, key: String, pkg: String, text: String): Int {
+        val cands = ArrayList<PendingIntent>()
+        itemRefs[id]?.let { cands.add(it) }
+        HubListener.liveOpenFor(pkg, key, text)?.let { cands.add(it) }
+        for (pi in cands) if (send(ctx, pi)) return 2
+        val i = ctx.packageManager.getLaunchIntentForPackage(pkg) ?: return 0
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return try { ctx.startActivity(i); 1 } catch (e: Exception) { 0 }
+    }
 
     fun put(key: String, ref: Ref) { refs.remove(key); refs[key] = ref }
 

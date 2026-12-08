@@ -161,14 +161,14 @@ object NotifStore {
         return items.any { isMissedItem(it) && same(it) }
     }
 
-    /** Thêm thông báo mới. Bỏ qua nếu y hệt thông báo gần nhất của cùng cuộc trò chuyện (app cập nhật lại). */
-    @Synchronized fun add(ctx: Context, key: String, pkg: String, app: String, title: String, text: String, time: Long, full: String = "", img: String = "", call: Boolean = false) {
+    /** Thêm thông báo mới; trả về id tin vừa thêm (hoặc tin trùng đã có), 0 nếu bỏ qua. Bỏ qua nếu y hệt thông báo gần nhất của cùng cuộc trò chuyện (app cập nhật lại). */
+    @Synchronized fun add(ctx: Context, key: String, pkg: String, app: String, title: String, text: String, time: Long, full: String = "", img: String = "", call: Boolean = false): Long {
         load(ctx)
         when (Recall.kind(text)) {
-            2 -> return
-            1 -> { if (applyRecall(ctx, key, pkg, app, title, text, time)) { trim(ctx); changed(ctx) }; return }
+            2 -> return 0L
+            1 -> { if (applyRecall(ctx, key, pkg, app, title, text, time)) { trim(ctx); changed(ctx) }; return 0L }
         }
-        if (call && dedupeCall(title, text, time)) return
+        if (call && dedupeCall(title, text, time)) return 0L
         val last = items.firstOrNull { it.key == key && !it.out }
         if (last != null && last.title == title && last.text == text) {
             // cùng nội dung nhưng app cập nhật phần đầy đủ (thêm tin trong cuộc trò chuyện): giữ bản mới nhất
@@ -176,11 +176,13 @@ object NotifStore {
             if (full.isNotEmpty() && last.full != full) { last.full = full; ch = true }
             if (img.isNotEmpty() && last.img != img) { last.img = img; ch = true }
             if (ch) changed(ctx)
-            return
+            return last.id
         }
-        items.add(0, Item(nextId++, key, pkg, app, title, text, time, false, false, full, false, img, call))
+        val item = Item(nextId++, key, pkg, app, title, text, time, false, false, full, false, img, call)
+        items.add(0, item)
         trim(ctx)
         changed(ctx)
+        return item.id
     }
 
     /** Thêm tin do chính bạn gửi vào cuộc trò chuyện (trả lời từ VietHub hoặc từ ứng dụng gốc). */

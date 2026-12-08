@@ -1,6 +1,7 @@
 package com.vikey.hub
 
 import android.app.Notification
+import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
 import android.os.Build
@@ -32,6 +33,31 @@ class HubListener : NotificationListenerService() {
                     ).firstOrNull { !it.isNullOrBlank() }?.toString().orEmpty()
                 }
             return ZaloDiary.retitle(pkg, title, text)
+        }
+
+        /** Nội dung chính của một thông báo (cùng cách lấy với handle) để đối chiếu. */
+        fun noteText(n: Notification): String {
+            val ex = n.extras ?: return ""
+            val t = (ex.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: ex.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
+            return t.ifBlank {
+                listOf(
+                    ex.getCharSequence(Notification.EXTRA_SUB_TEXT), ex.getCharSequence(Notification.EXTRA_SUMMARY_TEXT),
+                    ex.getCharSequence(Notification.EXTRA_INFO_TEXT), n.tickerText
+                ).firstOrNull { !it.isNullOrBlank() }?.toString().orEmpty()
+            }.trim()
+        }
+
+        /** Thông báo gốc còn hiện trên máy có cùng khoá VÀ cùng nội dung với tin này: lấy liên kết mở bài của nó. */
+        fun liveOpenFor(pkg: String, key: String, text: String): PendingIntent? {
+            val svc = instance ?: return null
+            try {
+                for (sbn in svc.activeNotifications ?: return null) {
+                    if (sbn.packageName != pkg || sbn.key != key) continue
+                    val n = sbn.notification ?: continue
+                    if (noteText(n) == text.trim()) return n.contentIntent
+                }
+            } catch (e: Exception) { }
+            return null
         }
 
         /** Thông báo đang hiện trên máy khớp một cuộc trò chuyện: lấy liên kết mở / trả lời còn mới nhất. */
@@ -271,7 +297,9 @@ class HubListener : NotificationListenerService() {
                 }
                 return
             }
-            NotifStore.add(this, sbn.key, sbn.packageName, appLabel, title.trim(), text.trim(), sbn.postTime, full, "", callN)
+            val itemId = NotifStore.add(this, sbn.key, sbn.packageName, appLabel, title.trim(), text.trim(), sbn.postTime, full, "", callN)
+            // liên kết gốc riêng của từng tin (bấm từng tin lẻ để mở đúng bài)
+            ReplyHub.putItem(itemId, n.contentIntent)
             // ảnh (ảnh bài đăng, ảnh trong tin nhắn): giải mã ở luồng nền rồi gắn vào tin vừa thêm
             val key = sbn.key
             Images.io.execute {

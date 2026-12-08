@@ -403,9 +403,9 @@ class SettingsActivity : Activity() {
             row("Khôi phục từ file zip", "Thay thế toàn bộ thông báo và cài đặt hiện tại") {
                 startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), reqOpen)
             },
-            row("Tách nhật ký Zalo cũ theo tên", "Chạy một lần cho các thông báo nhật ký đã lưu dưới tên “Zalo”. Tự sao lưu trước; ghim và đã đọc giữ nguyên") {
+            row("Tách nhật ký Zalo cũ theo tên", "Chia lại tin nhật ký Zalo đã lưu theo 4 nhóm mới (cảm xúc, bình luận, nhắc đến / gắn thẻ, đăng bài theo tên). Tự sao lưu trước; đã đọc giữ nguyên") {
                 val theme = if (ui.dark) AlertDialog.THEME_DEVICE_DEFAULT_DARK else AlertDialog.THEME_DEVICE_DEFAULT_LIGHT
-                AlertDialog.Builder(this, theme).setMessage("Tách các thông báo nhật ký Zalo đã lưu thành từng người (“Tên · Nhật ký”)? Tin không nhận ra tên sẽ giữ nguyên.")
+                AlertDialog.Builder(this, theme).setMessage("Chia lại các thông báo nhật ký Zalo đã lưu thành 4 nhóm: “Zalo - Bày tỏ cảm xúc”, “Zalo - Bình Luận bài viết”, “Zalo - Nhắc đến/Gắn thẻ” và “Tên · Nhật ký” (bài đăng mới)? Tin không phân loại được giữ nguyên. Tự sao lưu items.json.bak trước. Ghim của các cuộc “Tên · Nhật ký” cũ có thể mất ở phần tin chuyển sang nhóm chung.")
                     .setPositiveButton("Tách") { _, _ ->
                         val n = NotifStore.splitZaloDiary(this)
                         toast(if (n > 0) "Đã tách $n tin" else "Không có tin nào cần tách")
