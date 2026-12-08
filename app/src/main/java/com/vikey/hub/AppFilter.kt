@@ -102,11 +102,23 @@ object AppFilter {
         return byPackage(pkg)
     }
 
+    /** Ứng dụng người dùng đã loại trừ (giữ lâu tên ứng dụng > Ngừng nhận thông báo). */
+    fun muted(ctx: Context): Set<String> =
+        ctx.getSharedPreferences("hub", Context.MODE_PRIVATE).getStringSet("mutedApps", emptySet()) ?: emptySet()
+
+    fun setMuted(ctx: Context, pkg: String, on: Boolean) {
+        val p = ctx.getSharedPreferences("hub", Context.MODE_PRIVATE)
+        val set = HashSet(p.getStringSet("mutedApps", emptySet()) ?: emptySet())
+        if (on) set.add(pkg) else set.remove(pkg)
+        p.edit().putStringSet("mutedApps", set).apply()
+    }
+
     fun allows(ctx: Context, pkg: String, category: String? = null): Boolean =
-        allows(pkg, category) || isCallCategory(category) || pkg in learnedSet(ctx)
+        pkg !in muted(ctx) && allows(pkg, category) || isCallCategory(category) || pkg in learnedSet(ctx)
 
     /** Dùng khi gom thông báo. Thông báo cuộc gọi của ứng dụng lạ (hãng máy khác) được nhận và nhớ lại tên gói. */
     fun gathers(ctx: Context, pkg: String, category: String? = null): Boolean {
+        if (pkg in muted(ctx)) return false
         if (allows(pkg, category)) return true
         if (isCallCategory(category)) {
             val set = learnedSet(ctx)
@@ -121,5 +133,5 @@ object AppFilter {
     }
 
     /** Dùng khi hiện danh sách / đếm chưa đọc (thông báo cũ của ứng dụng đã bỏ không còn hiện). */
-    fun shows(ctx: Context, pkg: String) = byPackage(pkg) || pkg == "com.vikey.hub" || pkg in learnedSet(ctx)
+    fun shows(ctx: Context, pkg: String) = pkg !in muted(ctx) && byPackage(pkg) || pkg == "com.vikey.hub" || pkg in learnedSet(ctx)
 }

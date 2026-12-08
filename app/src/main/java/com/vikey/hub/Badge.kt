@@ -16,7 +16,8 @@ import android.os.Build
  * Lưu ý: launcher gốc của Android (Pixel) chỉ hiện chấm, không hiện số; Samsung, Xiaomi, Oppo... hiện số.
  */
 object Badge {
-    private const val CH = "unread"
+    private const val CH = "unread_min"
+    private const val GROUP = "vh_unread"
     private const val ID = 1001
     private const val BASE = 2000
     private const val MAXN = 30
@@ -35,7 +36,8 @@ object Badge {
             if (Build.VERSION.SDK_INT >= 33 &&
                 app.checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) return
 
-            val ch = NotificationChannel(CH, "Số tin chưa đọc", NotificationManager.IMPORTANCE_LOW)
+            nm.deleteNotificationChannel("unread")
+            val ch = NotificationChannel(CH, "Số tin chưa đọc", NotificationManager.IMPORTANCE_MIN)
             ch.description = "Hiện số tin chưa đọc trên biểu tượng VietHub"
             ch.setShowBadge(true)
             nm.createNotificationChannel(ch)
@@ -46,22 +48,34 @@ object Badge {
             )
             // Nhiều launcher (Samsung, Honor...) bỏ qua setNumber và chỉ đếm số thông báo đang hiện của ứng dụng:
             // nên đăng đúng một thông báo yên lặng cho mỗi tin chưa đọc (tối đa MAXN).
-            nm.cancel(ID)
             val k = minOf(n, MAXN)
+            // Thông báo tổng "VietHub": gom mọi dòng bên dưới thành một cụm gọn, mức thấp nhất (không biểu tượng trên thanh trạng thái, không kêu)
+            val inbox = Notification.InboxStyle().setSummaryText("$n tin chưa đọc")
+            unread.take(5).forEach { inbox.addLine("${it.app} · ${it.title.ifBlank { "tin mới" }}") }
+            nm.notify(ID, Notification.Builder(app, CH)
+                .setSmallIcon(R.drawable.ic_stat)
+                .setContentTitle("VietHub")
+                .setContentText("$n tin chưa đọc")
+                .setStyle(inbox)
+                .setNumber(n)
+                .setGroup(GROUP).setGroupSummary(true)
+                .setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)
+                .setOnlyAlertOnce(true).setShowWhen(false)
+                .setCategory(Notification.CATEGORY_STATUS)
+                .setContentIntent(open).setOngoing(true).build())
+            // Mỗi tin chưa đọc một dòng con (chỉ ghi ứng dụng và người gửi, không lặp nội dung) để launcher đếm đúng số trên biểu tượng
             for (i in 0 until k) {
                 val it = unread[i]
-                val b = Notification.Builder(app, CH)
+                nm.notify(BASE + i, Notification.Builder(app, CH)
                     .setSmallIcon(R.drawable.ic_stat)
-                    .setContentTitle(it.title.ifBlank { it.app })
-                    .setContentText(it.text.ifBlank { "$n tin chưa đọc" })
-                    .setSubText("$n tin chưa đọc")
+                    .setContentTitle(it.app)
+                    .setContentText(it.title.ifBlank { "Tin chưa đọc" })
                     .setNumber(n)
-                    .setOnlyAlertOnce(true)
-                    .setShowWhen(false)
+                    .setGroup(GROUP)
+                    .setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)
+                    .setOnlyAlertOnce(true).setShowWhen(false)
                     .setCategory(Notification.CATEGORY_STATUS)
-                    .setContentIntent(open)
-                    .setOngoing(true)
-                nm.notify(BASE + i, b.build())
+                    .setContentIntent(open).setOngoing(true).build())
             }
             for (i in k until maxOf(old, k)) nm.cancel(BASE + i)
             prefs.edit().putInt("badgePosted", k).apply()

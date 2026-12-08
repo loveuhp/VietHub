@@ -152,6 +152,17 @@ class SettingsActivity : Activity() {
         addCard(*AppFilter.GROUPS.map { (g, apps) -> row(g, apps, null) }.toTypedArray(),
             sensitiveRow())
 
+        val muted = AppFilter.muted(this).toList()
+        if (muted.isNotEmpty()) {
+            content.addView(header("Ứng dụng đã loại trừ"))
+            addCard(*muted.map { pkg ->
+                val label = try { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() } catch (e: Exception) { pkg }
+                row(label, "Không gom thông báo. Chạm để nhận lại.", tv("Nhận lại", 15f, ui.blue, true)) {
+                    AppFilter.setMuted(this, pkg, false); Badge.update(this); render()
+                }
+            }.toTypedArray())
+        }
+
         content.addView(header("Giao diện"))
         addCard(seg(listOf("Tự động", "Sáng", "Tối"), prefs.getInt("appTheme", 0)) { i ->
             prefs.edit().putInt("appTheme", i).apply(); recreate()

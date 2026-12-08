@@ -407,17 +407,31 @@ class MainActivity : Activity() {
         if (!prefs.getBoolean("groupByApp", true)) toast("Bật “Gom theo ứng dụng” trong Cài đặt để thấy nhóm được ghim")
     }
 
+    /** Loại trừ ứng dụng: ngừng gom thông báo của ứng dụng, ẩn khỏi danh sách và số chưa đọc. Nhận lại ở Cài đặt. */
+    private fun muteApp(pkg: String, app: String) {
+        val theme = if (ui.dark) AlertDialog.THEME_DEVICE_DEFAULT_DARK else AlertDialog.THEME_DEVICE_DEFAULT_LIGHT
+        AlertDialog.Builder(this, theme).setTitle("Ngừng nhận thông báo của “$app”?")
+            .setMessage("VietHub sẽ không gom thông báo của ứng dụng này nữa và ẩn các thông báo đã gom (không xoá). Nhận lại ở Cài đặt > Ứng dụng đã loại trừ.")
+            .setPositiveButton("Loại trừ") { _, _ ->
+                AppFilter.setMuted(this, pkg, true)
+                toast("Đã loại trừ $app")
+                refresh(); Badge.update(this)
+            }.setNegativeButton("Huỷ", null).show()
+    }
+
     /** Giữ lâu tên ứng dụng: thao tác cho cả nhóm. */
     private fun showGroupMenu(h: Row.Head) {
         val labels = arrayOf(
             if (h.pinned) "Bỏ ghim ứng dụng" else "Ghim ứng dụng lên đầu",
-            "Đánh dấu đã đọc hết", "Xoá thông báo của “${h.app}” (giữ mục đã ghim)")
+            "Đánh dấu đã đọc hết", "Xoá thông báo của “${h.app}” (giữ mục đã ghim)",
+            "Loại trừ ứng dụng (ngừng nhận thông báo)")
         val theme = if (ui.dark) AlertDialog.THEME_DEVICE_DEFAULT_DARK else AlertDialog.THEME_DEVICE_DEFAULT_LIGHT
         AlertDialog.Builder(this, theme).setTitle(h.app).setItems(labels) { _, which ->
             when (which) {
                 0 -> toggleAppPin(h.pkg)
                 1 -> NotifStore.readAll(this, h.pkg)
                 2 -> NotifStore.deleteApp(this, h.pkg)
+                3 -> muteApp(h.pkg, h.app)
             }
         }.show()
     }
@@ -786,7 +800,8 @@ class MainActivity : Activity() {
             "Đánh dấu đã đọc",
             if (c.pinned) "Bỏ ghim" else "Ghim",
             "Xoá cuộc trò chuyện",
-            if (appPinned) "Bỏ ghim ứng dụng “${c.app}”" else "Ghim ứng dụng “${c.app}”"
+            if (appPinned) "Bỏ ghim ứng dụng “${c.app}”" else "Ghim ứng dụng “${c.app}”",
+            "Loại trừ ứng dụng “${c.app}”"
         )
         val ids = c.items.map { it.id }
         val theme = if (ui.dark) AlertDialog.THEME_DEVICE_DEFAULT_DARK else AlertDialog.THEME_DEVICE_DEFAULT_LIGHT
@@ -796,6 +811,7 @@ class MainActivity : Activity() {
                 1 -> NotifStore.setPinned(this, ids, !c.pinned)
                 2 -> NotifStore.deleteIds(this, ids)
                 3 -> toggleAppPin(c.pkg)
+                4 -> muteApp(c.pkg, c.app)
             }
         }.show()
     }
