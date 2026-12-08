@@ -28,8 +28,8 @@ class GlassDrawable(
     private val tintP = Paint(Paint.ANTI_ALIAS_FLAG)
     private val shade = Paint()
     private val sheen = Paint()
-    private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 0.8f * d }
-    private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.3f * d }
+    private val glow = Paint()
+    private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.6f * d }
     private var a = 255
 
     private fun argb(alpha: Int, rgb: Int) = (alpha.coerceIn(0, 255) shl 24) or (rgb and 0xFFFFFF)
@@ -41,16 +41,16 @@ class GlassDrawable(
 
         val neutral = if (dark) 0x3A3A3C else 0xFFFFFF
         val top: Int; val bot: Int
-        if (tint == 0) { top = if (dark) 0xB3 else 0xC7; bot = if (dark) 0x8C else 0x99 }
+        if (tint == 0) { top = if (dark) 0xEA else 0xF2; bot = if (dark) 0xD6 else 0xE2 }
         else { top = if (dark) 0x4D else 0x59; bot = if (dark) 0x38 else 0x40 }
         fill.shader = LinearGradient(0f, 0f, 0f, h, argb(top, neutral), argb(bot, neutral), Shader.TileMode.CLAMP)
         if (tint != 0) tintP.shader = LinearGradient(
             0f, 0f, 0f, h,
             argb((tintStrength * 255).toInt(), tint), argb((tintStrength * 190).toInt(), tint), Shader.TileMode.CLAMP
         )
-        shade.shader = LinearGradient(0f, h * 0.6f, 0f, h, 0x00000000, if (dark) 0x33000000 else 0x16000000, Shader.TileMode.CLAMP)
-        sheen.shader = LinearGradient(0f, 0f, 0f, h * 0.55f, if (dark) 0x38FFFFFF else 0xA0FFFFFF.toInt(), 0x00FFFFFF, Shader.TileMode.CLAMP)
-        edge.color = if (dark) 0x1FFFFFFF else 0x14000000
+        shade.shader = LinearGradient(0f, h * 0.6f, 0f, h, 0x00000000, if (dark) 0x22000000 else 0x0A000000, Shader.TileMode.CLAMP)
+        glow.shader = LinearGradient(0f, h * 0.72f, 0f, h, 0x00FFFFFF, if (dark) 0x40FFFFFF else 0xB0FFFFFF.toInt(), Shader.TileMode.CLAMP)
+        sheen.shader = LinearGradient(0f, 0f, 0f, h * 0.6f, if (dark) 0x55FFFFFF else 0xFFFFFFFF.toInt(), 0x00FFFFFF, Shader.TileMode.CLAMP)
         rim.shader = LinearGradient(
             0f, 0f, w, h,
             intArrayOf(
@@ -66,15 +66,14 @@ class GlassDrawable(
         val w = b.width().toFloat(); val h = b.height().toFloat()
         if (w <= 0f || h <= 0f) return
         c.save(); c.translate(b.left.toFloat(), b.top.toFloat())
-        fill.alpha = a; tintP.alpha = a; shade.alpha = a; sheen.alpha = a; edge.alpha = a; rim.alpha = a
+        fill.alpha = a; tintP.alpha = a; shade.alpha = a; sheen.alpha = a; glow.alpha = a; rim.alpha = a
         c.drawPath(path, fill)
         if (tint != 0) c.drawPath(path, tintP)
         c.save(); c.clipPath(path)
         c.drawRect(0f, 0f, w, h, shade)
-        c.drawRect(0f, 0f, w, h * 0.55f, sheen)
+        c.drawRect(0f, 0f, w, h * 0.6f, sheen)
+        c.drawRect(0f, h * 0.72f, w, h, glow)
         c.restore()
-        box.set(0.4f * d, 0.4f * d, w - 0.4f * d, h - 0.4f * d)
-        c.drawRoundRect(box, r, r, edge)
         box.set(1f * d, 1f * d, w - 1f * d, h - 1f * d)
         c.drawRoundRect(box, (r - d).coerceAtLeast(0f), (r - d).coerceAtLeast(0f), rim)
         c.restore()
@@ -82,7 +81,7 @@ class GlassDrawable(
 
     override fun getOutline(outline: Outline) {
         outline.setRoundRect(bounds, r)
-        outline.setAlpha(0.5f)   // nền trong suốt nên bóng đổ nhẹ hơn
+        outline.setAlpha(0.3f)   // nền trong suốt nên bóng đổ nhẹ hơn
     }
 
     override fun setAlpha(alpha: Int) { a = alpha; invalidateSelf() }

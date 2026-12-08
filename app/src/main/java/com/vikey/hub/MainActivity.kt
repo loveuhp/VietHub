@@ -65,6 +65,7 @@ class MainActivity : Activity() {
     private lateinit var backBar: TextView
     private lateinit var tabBar: LinearLayout
     private lateinit var tabBox: FrameLayout
+    private var actionBar: LinearLayout? = null
     private lateinit var indicator: View
     private val tabCol = IntArray(4)
     private var lastTab = -1
@@ -455,18 +456,19 @@ class MainActivity : Activity() {
         root.addView(head)
 
         // Hai nút thao tác nhanh: Đọc hết / Xoá tất cả (bấm 2 lần để xác nhận)
-        btnRead = tv("", 12f, ui.blue, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
-        btnDel = tv("", 12f, ui.red, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+        btnRead = tv("", 13.5f, ui.blue, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+        btnDel = tv("", 13.5f, ui.red, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
         icRead = ImageView(this).apply { setImageResource(R.drawable.ic_btn_read) }
         icDel = ImageView(this).apply { setImageResource(R.drawable.ic_btn_trash) }
         cellRead = actionCell(icRead, btnRead) { markAllRead() }
         cellDel = actionCell(icDel, btnDel) { onDeleteTap() }
         val bar = LinearLayout(this).apply {
-            setPadding(px(6), px(6), px(6), px(6)); background = ui.glass(40); elevation = px(8).toFloat()
+            setPadding(px(4), px(4), px(4), px(4)); background = ui.glass(40); elevation = px(5).toFloat()
         }
-        bar.addView(cellRead, LinearLayout.LayoutParams(0, WRAP, 1f).apply { rightMargin = px(4) })
-        bar.addView(cellDel, LinearLayout.LayoutParams(0, WRAP, 1f))
-        root.addView(bar, LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(px(22), px(8), px(22), px(4)) })
+        bar.addView(cellRead, LinearLayout.LayoutParams(0, MATCH, 1f).apply { rightMargin = px(4) })
+        bar.addView(cellDel, LinearLayout.LayoutParams(0, MATCH, 1f))
+        root.addView(bar, LinearLayout.LayoutParams(MATCH, px(46)).apply { setMargins(px(16), px(8), px(16), px(4)) })
+        actionBar = bar
 
         banner = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; background = ui.round(ui.orange, 12)
@@ -488,6 +490,13 @@ class MainActivity : Activity() {
             })
         }
         root.addView(search, LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(px(16), px(8), px(16), px(4)) })
+        // thanh Đọc hết / Xoá tất cả luôn cao đúng bằng ô tìm kiếm
+        search.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+            val ab = actionBar
+            if (ab != null && v.height > 0 && ab.layoutParams.height != v.height) {
+                ab.layoutParams = ab.layoutParams.apply { height = v.height }
+            }
+        }
 
         backBar = tv("‹  Ứng dụng", 15f, ui.blue, true).apply {
             setPadding(px(20), px(10), px(20), px(6)); visibility = View.GONE
@@ -512,7 +521,7 @@ class MainActivity : Activity() {
 
         // Thanh tab nổi ở đáy: Tất cả / Chưa đọc / Ghim / Ứng dụng
         tabBox = FrameLayout(this).apply {
-            setPadding(px(6), px(6), px(6), px(6)); background = ui.glass(40); elevation = px(12).toFloat()
+            setPadding(px(6), px(6), px(6), px(6)); background = ui.glass(40); elevation = px(8).toFloat()
         }
         indicator = View(this)
         tabBar = LinearLayout(this).apply { gravity = Gravity.CENTER }
@@ -802,9 +811,9 @@ class MainActivity : Activity() {
 
     /** Ô thao tác cùng phong cách thanh tab: nền bo tròn, biểu tượng + chữ, chạm có hiệu ứng nảy. */
     private fun actionCell(ic: ImageView, label: TextView, f: () -> Unit) = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(px(6), px(8), px(6), px(6))
-        addView(ic, LinearLayout.LayoutParams(px(24), px(24)))
-        addView(label, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = px(2) })
+        gravity = Gravity.CENTER; setPadding(px(8), 0, px(8), 0)
+        addView(ic, LinearLayout.LayoutParams(px(20), px(20)).apply { rightMargin = px(6) })
+        addView(label, LinearLayout.LayoutParams(WRAP, WRAP))
         setOnClickListener { v ->
             v.animate().cancel()
             v.animate().scaleX(0.94f).scaleY(0.94f).setDuration(70).withEndAction {
