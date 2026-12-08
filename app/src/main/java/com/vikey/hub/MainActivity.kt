@@ -249,6 +249,10 @@ class MainActivity : Activity() {
         }
     }
     private lateinit var btnDel: TextView
+    private lateinit var cellRead: LinearLayout
+    private lateinit var cellDel: LinearLayout
+    private lateinit var icRead: ImageView
+    private lateinit var icDel: ImageView
     private var armed = false                       // nút Xoá tất cả đang chờ bấm lần 2
     private val disarmTask = Runnable { armed = false; styleButtons() }
 
@@ -406,12 +410,18 @@ class MainActivity : Activity() {
         root.addView(head)
 
         // Hai nút thao tác nhanh: Đọc hết / Xoá tất cả (bấm 2 lần để xác nhận)
-        btnRead = pill { markAllRead() }
-        btnDel = pill { onDeleteTap() }
-        val bar = LinearLayout(this).apply { setPadding(px(16), px(6), px(16), px(2)) }
-        bar.addView(btnRead, LinearLayout.LayoutParams(0, WRAP, 1f).apply { rightMargin = px(8) })
-        bar.addView(btnDel, LinearLayout.LayoutParams(0, WRAP, 1f))
-        root.addView(bar)
+        btnRead = tv("", 13.5f, ui.blue, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+        btnDel = tv("", 13.5f, ui.red, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+        icRead = ImageView(this).apply { setImageResource(R.drawable.ic_btn_read) }
+        icDel = ImageView(this).apply { setImageResource(R.drawable.ic_btn_trash) }
+        cellRead = actionCell(icRead, btnRead) { markAllRead() }
+        cellDel = actionCell(icDel, btnDel) { onDeleteTap() }
+        val bar = LinearLayout(this).apply {
+            setPadding(px(6), px(6), px(6), px(6)); background = ui.round(ui.cardBg, 24); elevation = px(4).toFloat()
+        }
+        bar.addView(cellRead, LinearLayout.LayoutParams(0, WRAP, 1f).apply { rightMargin = px(6) })
+        bar.addView(cellDel, LinearLayout.LayoutParams(0, WRAP, 1f))
+        root.addView(bar, LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(px(16), px(8), px(16), px(2)) })
 
         banner = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; background = ui.round(ui.orange, 12)
@@ -701,10 +711,11 @@ class MainActivity : Activity() {
         if (filter.startsWith("pkg:") && !byApp.containsKey(filter.substring(4))) filter = "apps"
 
         val q = Fmt.fold(query)
+        val pinnedAppSet = prefs.getStringSet("pinnedApps", null) ?: emptySet()
         shown = all.filter { n ->
             val okFilter = when {
                 filter == "unread" -> !n.read
-                filter == "pinned" -> n.pinned
+                filter == "pinned" -> n.pinned || n.pkg in pinnedAppSet
                 filter.startsWith("pkg:") -> n.pkg == filter.substring(4)
                 else -> true
             }
@@ -722,7 +733,7 @@ class MainActivity : Activity() {
         empty.text = when {
             !enabled -> "Bật quyền đọc thông báo để bắt đầu gom."
             query.isNotEmpty() -> "Không có thông báo phù hợp."
-            filter == "pinned" -> "Chưa có tin nào được ghim.\nGiữ lâu một thông báo để ghim."
+            filter == "pinned" -> "Chưa có gì được ghim.\nGiữ lâu một thông báo hoặc tên ứng dụng để ghim."
             filter == "unread" -> "Không còn tin chưa đọc."
             filter == "apps" -> "Chưa có ứng dụng nào gửi thông báo."
             filter != "all" -> "Không có thông báo phù hợp."
@@ -745,24 +756,38 @@ class MainActivity : Activity() {
 
     private fun tint(c: Int, a: Int) = (a shl 24) or (c and 0xFFFFFF)
 
+    /** Ô thao tác cùng phong cách thanh tab: nền bo tròn, biểu tượng + chữ, chạm có hiệu ứng nảy. */
+    private fun actionCell(ic: ImageView, label: TextView, f: () -> Unit) = LinearLayout(this).apply {
+        gravity = Gravity.CENTER; setPadding(px(8), px(10), px(8), px(10))
+        addView(ic, LinearLayout.LayoutParams(px(20), px(20)).apply { rightMargin = px(7) })
+        addView(label, LinearLayout.LayoutParams(WRAP, WRAP))
+        setOnClickListener { v ->
+            v.animate().cancel()
+            v.animate().scaleX(0.94f).scaleY(0.94f).setDuration(70).withEndAction {
+                v.animate().scaleX(1f).scaleY(1f).setDuration(160).setInterpolator(OvershootInterpolator(2.4f)).start()
+            }.start()
+            f()
+        }
+    }
+
     private fun styleButtons() {
         val unread = scope().count { !it.read }
-        btnRead.text = if (unread > 0) "✓  Đọc hết  ($unread)" else "✓  Đọc hết"
-        btnRead.setTextColor(ui.blue)
-        btnRead.background = ui.round(tint(ui.blue, if (ui.dark) 0x33 else 0x1A), 12)
-        btnRead.alpha = if (unread > 0) 1f else 0.45f
+        btnRead.text = if (unread > 0) "Đọc hết ($unread)" else "Đọc hết"
+        btnRead.setTextColor(ui.blue); icRead.setColorFilter(ui.blue)
+        cellRead.background = ui.round(tint(ui.blue, if (ui.dark) 0x33 else 0x1F), 18)
+        cellRead.alpha = if (unread > 0) 1f else 0.45f
 
         val can = scope().any { !it.pinned }
         if (armed) {
-            btnDel.text = "Bấm lại để xoá ${scope().count { !it.pinned }} tin"
-            btnDel.setTextColor(Color.WHITE)
-            btnDel.background = ui.round(ui.red, 12)
+            btnDel.text = "Xoá ${scope().count { !it.pinned }} tin?"
+            btnDel.setTextColor(Color.WHITE); icDel.setColorFilter(Color.WHITE)
+            cellDel.background = ui.round(ui.red, 18)
         } else {
-            btnDel.text = "🗑  Xoá tất cả"
-            btnDel.setTextColor(ui.red)
-            btnDel.background = ui.round(tint(ui.red, if (ui.dark) 0x33 else 0x1A), 12)
+            btnDel.text = "Xoá tất cả"
+            btnDel.setTextColor(ui.red); icDel.setColorFilter(ui.red)
+            cellDel.background = ui.round(tint(ui.red, if (ui.dark) 0x33 else 0x1F), 18)
         }
-        btnDel.alpha = if (can) 1f else 0.45f
+        cellDel.alpha = if (can) 1f else 0.45f
     }
 
     /** Rung phản hồi ngắn (không cần cấp quyền; máy tắt rung thì bỏ qua). */
