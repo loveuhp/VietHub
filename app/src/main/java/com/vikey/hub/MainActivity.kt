@@ -20,6 +20,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -103,7 +104,10 @@ class MainActivity : Activity() {
     private var instSession = -1
     private lateinit var updBox: FrameLayout
     private lateinit var updFill: View
-    private lateinit var updLabel: TextView
+    private lateinit var updContent: LinearLayout
+    private lateinit var updIcon: TextView
+    private lateinit var updTitle: TextView
+    private lateinit var updSub: TextView
     private var gearView: ImageView? = null
 
     private fun updBusy() = upd == Upd.CHECKING || upd == Upd.DL || upd == Upd.INST
@@ -114,35 +118,53 @@ class MainActivity : Activity() {
         val v = Updater.pending(this)
         val target = if (v == null) Upd.IDLE else Upd.NEW
         if (target == upd && (target != Upd.NEW || updPulse != null)) return
-        if (v == null) setUpd(Upd.IDLE, "Phiên bản mới nhất")
-        else setUpd(Upd.NEW, "⬆ Cập nhật")
+        setUpd(target)
     }
 
-    /** Chuyển trạng thái nút kèm chuyển động: chữ mờ dần đổi, nút bật ra khi có bản mới, nhịp thở khi chờ. */
-    private fun setUpd(s: Upd, text: String) {
+    /**
+     * Nút Cập nhật kiểu VietKey: viên thuốc xanh gradient, ô tròn mờ chứa biểu tượng (↑ / ↓ / …) + tiêu đề đậm + dòng phụ nhỏ.
+     * NEW: "Cập nhật · build N" nhấp nhô; CHECKING / DL / INST: cùng viên thuốc, dòng phụ là % (có vệt sáng chạy theo tiến độ).
+     * IDLE: chỉ còn dòng chữ xám mờ "Phiên bản mới nhất", chạm để kiểm tra.
+     */
+    private fun setUpd(s: Upd) {
         val was = upd; upd = s
         val tok = ++updTok
         updPulse?.cancel(); updPulse = null
-        updBox.animate().cancel(); updLabel.animate().cancel(); updFill.animate().cancel()
+        updBox.animate().cancel(); updContent.animate().cancel(); updFill.animate().cancel()
         updBox.scaleX = 1f; updBox.scaleY = 1f
-        val solid = s == Upd.NEW || s == Upd.DL || s == Upd.INST
-        val bg = when (s) { Upd.NEW -> ui.green; Upd.DL -> 0xFF1E7A3A.toInt(); Upd.INST -> 0xFF0A4A99.toInt(); else -> Color.TRANSPARENT }
-        updBox.background = ui.round(bg, 13)
-        updBox.elevation = if (solid) px(1).toFloat() else 0f
-        updBox.minimumWidth = if (s == Upd.DL || s == Upd.INST) px(104) else 0
-        updFill.setBackgroundColor(if (s == Upd.INST) ui.blue else ui.green)
+        val pill = s != Upd.IDLE && s != Upd.NONE
+        updBox.background = if (pill)
+            GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(0xFF38A1FF.toInt(), 0xFF0062E0.toInt()))
+                .apply { cornerRadius = px(18).toFloat() }
+        else ui.round(Color.TRANSPARENT, 18)
+        updBox.elevation = if (pill) px(2).toFloat() else 0f
+        updBox.minimumWidth = if (s == Upd.DL || s == Upd.INST) px(112) else 0
         updFill.visibility = if (s == Upd.DL || s == Upd.INST) View.VISIBLE else View.GONE
         updFill.scaleX = 0f
-        val col = if (solid) Color.WHITE else ui.gray
-        val a = when (s) { Upd.IDLE -> 0.55f; Upd.CHECKING -> 0.9f; else -> 1f }
+        updContent.setPadding(if (pill) px(4) else px(10), px(4), if (pill) px(11) else px(10), px(4))
+        val a = if (s == Upd.IDLE) 0.55f else 1f
         val apply = Runnable {
             if (tok != updTok) return@Runnable
-            updLabel.text = text; updLabel.setTextColor(col)
-            updLabel.textSize = if (s == Upd.IDLE) 11f else 12f
-            updLabel.maxWidth = if (s == Upd.IDLE) px(76) else px(400)
-            updLabel.animate().alpha(a).setDuration(180).start()
+            val build = prefs.getLong("updBuild", 0L)
+            updIcon.visibility = if (pill) View.VISIBLE else View.GONE
+            updSub.visibility = if (pill) View.VISIBLE else View.GONE
+            updIcon.text = when (s) { Upd.NEW -> "↑"; Upd.DL -> "↓"; else -> "…" }
+            updTitle.text = when (s) {
+                Upd.NEW -> "Cập nhật"; Upd.CHECKING -> "Đang kiểm tra"; Upd.DL -> "Đang tải"; Upd.INST -> "Đang cài"
+                else -> "Phiên bản mới nhất"
+            }
+            updSub.text = when (s) {
+                Upd.NEW -> "build $build"; Upd.CHECKING -> "chờ một chút"; Upd.DL -> "0%"; Upd.INST -> "chờ xác nhận"
+                else -> ""
+            }
+            updTitle.textSize = if (pill) 12.5f else 11f
+            updTitle.setTypeface(null, if (pill) Typeface.BOLD else Typeface.NORMAL)
+            updTitle.setTextColor(if (pill) Color.WHITE else ui.gray)
+            updTitle.maxWidth = if (pill) px(400) else px(76)
+            updTitle.maxLines = if (pill) 1 else 2
+            updContent.animate().alpha(a).setDuration(180).start()
             when (s) {
-                Upd.CHECKING -> updPulse = ObjectAnimator.ofFloat(updLabel, "alpha", 0.35f, 0.9f).apply {
+                Upd.CHECKING -> updPulse = ObjectAnimator.ofFloat(updContent, "alpha", 0.55f, 1f).apply {
                     duration = 650; repeatCount = ValueAnimator.INFINITE; repeatMode = ValueAnimator.REVERSE; start()
                 }
                 Upd.NEW -> {
@@ -158,12 +180,13 @@ class MainActivity : Activity() {
                 else -> {}
             }
         }
-        if (updLabel.text.isNullOrEmpty()) { updLabel.alpha = 0f; apply.run() }
-        else updLabel.animate().alpha(0f).setDuration(110).withEndAction(apply).start()
+        if (updTitle.text.isNullOrEmpty()) { updContent.alpha = 0f; apply.run() }
+        else updContent.animate().alpha(0f).setDuration(110).withEndAction(apply).start()
     }
 
-    private fun updProgress(label: String, p: Int) {
-        updLabel.text = label
+    /** Dòng phụ "N%" và vệt sáng chạy theo tiến độ tải / cài. */
+    private fun updProgress(p: Int) {
+        updSub.text = "$p%"
         updFill.animate().cancel()
         updFill.animate().scaleX(p.coerceIn(0, 100) / 100f).setDuration(200).setInterpolator(DecelerateInterpolator()).start()
     }
@@ -181,7 +204,7 @@ class MainActivity : Activity() {
 
     private fun checkUpdateNow(thenStart: Boolean) {
         if (updBusy()) return
-        setUpd(Upd.CHECKING, "Đang kiểm tra…")
+        setUpd(Upd.CHECKING)
         val t0 = System.currentTimeMillis()
         Thread {
             val r = try { Result.success(Updater.latest()) } catch (e: Exception) { Result.failure<Updater.Info>(e) }
@@ -210,10 +233,10 @@ class MainActivity : Activity() {
             startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:$packageName")))
             return
         }
-        setUpd(Upd.DL, "Đang tải 0%")
+        setUpd(Upd.DL)
         Thread {
             val r = try {
-                Result.success(Updater.download(this, info) { p -> runOnUiThread { if (upd == Upd.DL) updProgress("Đang tải $p%", p) } })
+                Result.success(Updater.download(this, info) { p -> runOnUiThread { if (upd == Upd.DL) updProgress(p) } })
             } catch (e: Exception) { Result.failure<java.io.File>(e) }
             runOnUiThread {
                 if (isFinishing) return@runOnUiThread
@@ -223,7 +246,7 @@ class MainActivity : Activity() {
                     toast("Lỗi tải: " + (e?.message ?: e?.javaClass?.simpleName ?: "không rõ"))
                     upd = Upd.NONE; showUpdateButton(); return@runOnUiThread
                 }
-                setUpd(Upd.INST, "Chờ xác nhận…")
+                setUpd(Upd.INST)
                 try { instSession = Updater.install(this, f) } catch (e: Exception) {
                     toast("Lỗi cài đặt: " + (e.message ?: e.javaClass.simpleName))
                     instSession = -1; upd = Upd.NONE; showUpdateButton()
@@ -240,7 +263,7 @@ class MainActivity : Activity() {
         override fun onProgressChanged(id: Int, progress: Float) {
             if (id != instSession || upd != Upd.INST) return
             val p = (progress * 100).toInt().coerceIn(0, 100)
-            updProgress("Đang cài $p%", p)
+            updProgress(p)
         }
         override fun onFinished(id: Int, success: Boolean) {
             if (id != instSession) return
@@ -387,13 +410,28 @@ class MainActivity : Activity() {
         sub = tv("", 13f, ui.gray, false); titles.addView(sub)
         head.addView(titles, LinearLayout.LayoutParams(0, WRAP, 1f))
         updBox = FrameLayout(this).apply {
-            clipToOutline = true; setPadding(px(10), px(4), px(10), px(4))
+            clipToOutline = true
             setOnClickListener { onUpdTap() }
+            // phóng to khi nhấp nhô: lấy mép phải làm tâm để nút nở sang trái, không lẹm ra ngoài màn hình
+            addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ -> v.pivotX = v.width.toFloat(); v.pivotY = v.height / 2f }
         }
-        updFill = View(this).apply { pivotX = 0f; scaleX = 0f; visibility = View.GONE }
-        updLabel = tv("", 12f, Color.WHITE, true).apply { gravity = Gravity.CENTER; maxLines = 2 }
+        updFill = View(this).apply { pivotX = 0f; scaleX = 0f; visibility = View.GONE; setBackgroundColor(0x33FFFFFF) }
+        updIcon = tv("↑", 14f, Color.WHITE, true).apply {
+            gravity = Gravity.CENTER; background = ui.circle(0x33FFFFFF)
+        }
+        updTitle = tv("", 12.5f, Color.WHITE, true).apply { includeFontPadding = false; maxLines = 1 }
+        updSub = tv("", 9.5f, 0xD9FFFFFF.toInt(), false).apply {
+            includeFontPadding = false; maxLines = 1; setPadding(0, px(1), 0, 0)
+        }
+        val updCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL; setPadding(px(7), 0, 0, 0)
+        }
+        updCol.addView(updTitle); updCol.addView(updSub)
+        updContent = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        updContent.addView(updIcon, LinearLayout.LayoutParams(px(26), px(26)))
+        updContent.addView(updCol, LinearLayout.LayoutParams(WRAP, WRAP))
         updBox.addView(updFill, FrameLayout.LayoutParams(MATCH, MATCH))
-        updBox.addView(updLabel, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER))
+        updBox.addView(updContent, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER))
         head.addView(updBox, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = px(2) })
         head.addView(ImageView(this).apply {
             setImageResource(R.drawable.ic_gear_3d); setPadding(px(4), px(4), px(4), px(4))
@@ -404,7 +442,7 @@ class MainActivity : Activity() {
             }
         }, LinearLayout.LayoutParams(px(46), px(46)))
         head.layoutTransition = LayoutTransition().apply { enableTransitionType(LayoutTransition.CHANGING) }
-        setUpd(Upd.IDLE, "Phiên bản mới nhất")
+        setUpd(Upd.IDLE)
         sub.maxLines = 1; sub.ellipsize = TextUtils.TruncateAt.END
         root.addView(head)
 

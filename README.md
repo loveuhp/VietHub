@@ -1,4 +1,4 @@
-# VietHub by HuyArs 1.40 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
+# VietHub by HuyArs 1.42 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
 
 Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đẩy lên GitHub để Actions tự build APK.
 
@@ -18,6 +18,12 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 
 Lần đầu: mở VietHub -> chạm khung cam -> bật "VietHub" trong "Truy cập thông báo". Nếu Android 13+ chặn
 (cài ngoài CH Play): Cài đặt > Ứng dụng > VietHub > ⋮ > Cho phép cài đặt bị hạn chế.
+
+## Mới trong 1.42
+- Sửa lỗi biên dịch ở nút “Cập nhật” kiểu VietKey (bản 1.41 chưa build được).
+
+## Mới trong 1.41
+- Nút “Cập nhật” ở đầu màn hình đổi sang kiểu của VietKey: viên thuốc xanh gradient, ô tròn mờ chứa biểu tượng ↑ / ↓ / …, tiêu đề đậm và dòng phụ nhỏ (“build N”, “N%”); nhấp nhô khi có bản mới, có vệt sáng chạy theo tiến độ khi tải / cài. Khi đã là bản mới nhất vẫn chỉ hiện dòng chữ xám mờ, chạm để kiểm tra.
 
 ## Mới trong 1.40
 - Thiết kế lại danh sách thông báo cho ăn khớp tổng thể: mỗi ứng dụng (Zalo, Messenger, Email...) là một thẻ nổi trắng bo 24, cùng phong cách thanh “Đọc hết / Xoá tất cả” và thanh tab; giữa các thẻ là nền xám. Tiêu đề nhóm cùng nền trắng với thẻ (bỏ nền xám và góc vuông), dòng đầu / cuối thẻ bo theo thẻ, hiệu ứng chạm nằm gọn trong góc bo. Ô tìm kiếm thành viên thuốc trắng nổi. Tab Ứng dụng cũng là một thẻ.

@@ -1,4 +1,2 @@
-## Mới trong 1.40
-- Thiết kế lại danh sách thông báo cho ăn khớp tổng thể: mỗi ứng dụng (Zalo, Messenger, Email...) là một thẻ nổi trắng bo 24, cùng phong cách thanh “Đọc hết / Xoá tất cả” và thanh tab; giữa các thẻ là nền xám. Tiêu đề nhóm cùng nền trắng với thẻ (bỏ nền xám và góc vuông), dòng đầu / cuối thẻ bo theo thẻ, hiệu ứng chạm nằm gọn trong góc bo. Ô tìm kiếm thành viên thuốc trắng nổi. Tab Ứng dụng cũng là một thẻ.
-- Biểu tượng “trả lời” 3D mới thay cho ký tự ↩: ô xanh bóng có viền sáng và đổ bóng, mũi tên cong trắng nổi khối, đứng trước giờ ở mỗi dòng có thể trả lời.
-- Cài đặt chia 4 tab Quyền / Giao diện / Tin nhắn / Hệ thống, nội dung trượt ngang theo ngón tay (vuốt hoặc chạm tên tab; viên xanh trượt cùng tiến độ). Thẻ logo, tên, phiên bản và tác giả thu nhỏ, cố định ở trên cùng, không thuộc tab nào và không trượt.
+## Mới trong 1.42
+- Sửa lỗi biên dịch ở nút “Cập nhật” kiểu VietKey (bản 1.41 chưa build được).
