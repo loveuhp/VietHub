@@ -1,4 +1,4 @@
-# VietHub by HuyArs 1.42 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
+# VietHub by HuyArs 1.44 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
 
 Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đẩy lên GitHub để Actions tự build APK.
 
@@ -18,6 +18,14 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 
 Lần đầu: mở VietHub -> chạm khung cam -> bật "VietHub" trong "Truy cập thông báo". Nếu Android 13+ chặn
 (cài ngoài CH Play): Cài đặt > Ứng dụng > VietHub > ⋮ > Cho phép cài đặt bị hạn chế.
+
+## Mới trong 1.44
+- Nút cập nhật ở góc phải đầu màn hình chạy đủ chu trình như VietKey: “Cập nhật · build N” → “Đang tải · N%” → “Đang cài · chờ một chút / N%” → “Phiên bản mới nhất”. Mọi trạng thái cùng một viên thuốc, bề rộng cố định nên không giật khi % đổi.
+- Khi đã là bản mới nhất, nút thành viên thuốc xám mờ có dấu ✓ và chữ “Phiên bản / mới nhất”; chạm để kiểm tra lại.
+
+## Mới trong 1.43
+- Sửa lỗi nút “Cập nhật” phình to che kín màn hình khi bắt đầu tải / cài: tiến độ giờ vẽ ngay trong nền viên thuốc nên nút luôn giữ kích thước gọn ở góc trên.
+- Khi bấm Huỷ ở hộp thoại xác nhận của Android, app báo gọn “Đã huỷ cập nhật” và trả nút về “Cập nhật” để thử lại, thay cho dòng lỗi tiếng Anh INSTALL_FAILED_ABORTED.
 
 ## Mới trong 1.42
 - Sửa lỗi biên dịch ở nút “Cập nhật” kiểu VietKey (bản 1.41 chưa build được).

@@ -19,6 +19,8 @@ class InstallReceiver : BroadcastReceiver() {
                 }
             }
             PackageInstaller.STATUS_SUCCESS -> { }
+            PackageInstaller.STATUS_FAILURE_ABORTED ->
+                Toast.makeText(ctx, "Đã huỷ cập nhật. Chạm nút Cập nhật để thử lại.", Toast.LENGTH_SHORT).show()
             else -> {
                 val msg = i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "không rõ nguyên nhân"
                 Toast.makeText(ctx, "Cài đặt không thành công: $msg", Toast.LENGTH_LONG).show()
