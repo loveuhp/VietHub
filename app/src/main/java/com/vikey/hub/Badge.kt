@@ -18,14 +18,19 @@ import android.os.Build
 object Badge {
     private const val CH = "unread"
     private const val ID = 1001
+    private const val BASE = 2000
+    private const val MAXN = 30
 
     fun update(ctx: Context) {
         try {
             val app = ctx.applicationContext
             val prefs = app.getSharedPreferences("hub", Context.MODE_PRIVATE)
             val nm = app.getSystemService(NotificationManager::class.java) ?: return
-            val n = NotifStore.snapshot(app).count { !it.read && !it.out && AppFilter.shows(app, it.pkg) }
-            if (!prefs.getBoolean("badge", true) || n == 0) { nm.cancel(ID); legacy(app, 0); return }
+            val unread = NotifStore.snapshot(app).filter { !it.read && !it.out && AppFilter.shows(app, it.pkg) }
+            val n = unread.size
+            val old = prefs.getInt("badgePosted", 0)
+            fun clear() { for (i in 0 until maxOf(old, MAXN)) nm.cancel(BASE + i); nm.cancel(ID) }
+            if (!prefs.getBoolean("badge", true) || n == 0) { clear(); prefs.edit().putInt("badgePosted", 0).apply(); legacy(app, 0); return }
             legacy(app, n)
             if (Build.VERSION.SDK_INT >= 33 &&
                 app.checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) return
@@ -39,17 +44,27 @@ object Badge {
                 app, 0, Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             )
-            val b = Notification.Builder(app, CH)
-                .setSmallIcon(R.drawable.ic_stat)
-                .setContentTitle("VietHub")
-                .setContentText("$n tin chưa đọc")
-                .setNumber(n)
-                .setOnlyAlertOnce(true)
-                .setShowWhen(false)
-                .setCategory(Notification.CATEGORY_STATUS)
-                .setContentIntent(open)
-                .setOngoing(true)
-            nm.notify(ID, b.build())
+            // Nhiều launcher (Samsung, Honor...) bỏ qua setNumber và chỉ đếm số thông báo đang hiện của ứng dụng:
+            // nên đăng đúng một thông báo yên lặng cho mỗi tin chưa đọc (tối đa MAXN).
+            nm.cancel(ID)
+            val k = minOf(n, MAXN)
+            for (i in 0 until k) {
+                val it = unread[i]
+                val b = Notification.Builder(app, CH)
+                    .setSmallIcon(R.drawable.ic_stat)
+                    .setContentTitle(it.title.ifBlank { it.app })
+                    .setContentText(it.text.ifBlank { "$n tin chưa đọc" })
+                    .setSubText("$n tin chưa đọc")
+                    .setNumber(n)
+                    .setOnlyAlertOnce(true)
+                    .setShowWhen(false)
+                    .setCategory(Notification.CATEGORY_STATUS)
+                    .setContentIntent(open)
+                    .setOngoing(true)
+                nm.notify(BASE + i, b.build())
+            }
+            for (i in k until maxOf(old, k)) nm.cancel(BASE + i)
+            prefs.edit().putInt("badgePosted", k).apply()
         } catch (e: Exception) { }
     }
 
