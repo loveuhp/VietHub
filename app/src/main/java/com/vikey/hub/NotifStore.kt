@@ -188,6 +188,17 @@ object NotifStore {
         return item.id
     }
 
+    /** Thêm một thư POP3 (khoá "mail:<uid>" là duy nhất; thư đã có thì bỏ qua). */
+    @Synchronized fun addMail(ctx: Context, key: String, pkg: String, app: String, title: String, text: String, time: Long, full: String, read: Boolean): Long {
+        load(ctx)
+        if (items.any { it.key == key }) return 0L
+        val item = Item(nextId++, key, pkg, app, title, text, time, read, false, full)
+        items.add(0, item)
+        trim(ctx)
+        changed(ctx)
+        return item.id
+    }
+
     /** Thêm tin do chính bạn gửi vào cuộc trò chuyện (trả lời từ VietHub hoặc từ ứng dụng gốc). */
     @Synchronized fun addOutgoing(ctx: Context, key: String, pkg: String, app: String, title: String, text: String, time: Long) {
         load(ctx)

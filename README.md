@@ -1,4 +1,4 @@
-# VietHub by HuyArs 1.61 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
+# VietHub by HuyArs 1.62 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
 
 Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đẩy lên GitHub để Actions tự build APK.
 
@@ -18,6 +18,11 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 
 Lần đầu: mở VietHub -> chạm khung cam -> bật "VietHub" trong "Truy cập thông báo". Nếu Android 13+ chặn
 (cài ngoài CH Play): Cài đặt > Ứng dụng > VietHub > ⋮ > Cho phép cài đặt bị hạn chế.
+
+## Mới trong 1.62
+- Hộp thư POP3 tích hợp (thay tab Ghim bằng tab Mail): nhập máy chủ, cổng, bảo mật, email, mật khẩu ở Cài đặt > Tin nhắn > Hộp thư (POP3), có nút “Thử kết nối”. VietHub tự tải thư mới (mỗi 15 / 30 / 60 phút hoặc khi mở app) và đưa vào tab Mail: mỗi người gửi một cuộc, avatar chữ cái đầu, chạm để đọc cả thư, nút tải về tên tệp đính kèm hiện ở cuối thư.
+- Chỉ đọc: không bao giờ xoá thư trên máy chủ. Lần đầu chỉ lấy 15 thư mới nhất và để ở trạng thái đã đọc. Mật khẩu mã hoá bằng Android Keystore, kết nối bắt buộc TLS và kiểm tra tên máy chủ. Chưa có trả lời và chưa mở tệp đính kèm (cần SMTP, làm ở bản sau).
+- Tab Ghim đã bỏ: mục và ứng dụng đã ghim vẫn nằm trên cùng trong “Tất cả”, giữ lâu để ghim / bỏ ghim như cũ.
 
 ## Mới trong 1.61
 - Mỗi ứng dụng hiện sẵn ít hay nhiều cuộc trò chuyện tuỳ tin mới: có nhiều hơn 3 cuộc có tin mới thì hiện toàn bộ các cuộc có tin mới và ẩn cuộc cũ; có từ 3 cuộc mới trở xuống thì hiện tối đa 3 cuộc (ưu tiên cuộc có tin mới, bù bằng cuộc gần nhất); không có tin mới thì chỉ hiện 3 cuộc gần nhất. Phần ẩn nằm sau “Xem thêm N mục”.

@@ -224,3 +224,42 @@ class PersonDrawable(private val dark: Boolean) : Drawable() {
     @Suppress("OVERRIDE_DEPRECATION")
     override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
 }
+
+/** Avatar chữ cái đầu (thư): vòng tròn màu nhạt theo tên người gửi, chữ đậm cùng tông. */
+class InitialDrawable(private val letters: String, private val seed: String, private val dark: Boolean) : Drawable() {
+    private val bg = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val fg = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; isFakeBoldText = true }
+
+    override fun draw(c: Canvas) {
+        val b = bounds
+        val s = minOf(b.width(), b.height()).toFloat()
+        if (s <= 0f) return
+        val col = palette[Math.floorMod(seed.lowercase().hashCode(), palette.size)]
+        fg.color = col
+        bg.color = if (dark) (col and 0xFFFFFF) or (0x44 shl 24) else (col and 0xFFFFFF) or (0x24 shl 24)
+        val cx = b.exactCenterX()
+        val cy = b.exactCenterY()
+        c.drawCircle(cx, cy, s / 2f, bg)
+        fg.textSize = s * (if (letters.length > 1) 0.36f else 0.44f)
+        val fm = fg.fontMetrics
+        c.drawText(letters, cx, cy - (fm.ascent + fm.descent) / 2f, fg)
+    }
+
+    override fun setAlpha(alpha: Int) { bg.alpha = alpha; fg.alpha = alpha }
+    override fun setColorFilter(cf: ColorFilter?) { bg.colorFilter = cf; fg.colorFilter = cf }
+    @Suppress("OVERRIDE_DEPRECATION")
+    override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+
+    companion object {
+        private val palette = intArrayOf(
+            0xFF0A63D1.toInt(), 0xFF1E8E3E.toInt(), 0xFFC26A00.toInt(), 0xFFC2185B.toInt(), 0xFF6A47D1.toInt(), 0xFF00838F.toInt())
+
+        /** Một hoặc hai chữ cái đầu của tên (“Phòng Kế hoạch” -> “PK”). */
+        fun initials(name: String): String {
+            val w = name.trim().split(Regex("\\s+")).map { it.trim { ch -> !ch.isLetterOrDigit() } }.filter { it.isNotEmpty() }
+            if (w.isEmpty()) return "?"
+            val s = if (w.size >= 2) "" + w.first()[0] + w.last()[0] else "" + w.first()[0]
+            return s.uppercase()
+        }
+    }
+}

@@ -6,6 +6,7 @@
     <!-- POST_NOTIFICATIONS: đăng thông báo yên lặng để hiện số tin chưa đọc trên biểu tượng ứng dụng. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <!-- Android 11+: cần khai báo để lấy được tên và biểu tượng của các ứng dụng đã gửi thông báo -->
     <queries>
@@ -41,6 +42,11 @@
                 android:name="android.accessibilityservice"
                 android:resource="@xml/reply_assist"/>
         </service>
+        <!-- Kiểm tra hộp thư POP3 định kỳ (nền, cần mạng) -->
+        <service
+            android:name=".MailJob"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:exported="false"/>
         <service
             android:name=".HubListener"
             android:label="@string/app_name"

@@ -88,7 +88,7 @@ class MainActivity : Activity() {
     private var dragging = false
     private var vt: VelocityTracker? = null
     private val touchSlop by lazy { ViewConfiguration.get(this).scaledTouchSlop }
-    private val tabKeys = listOf("all", "unread", "pinned", "apps")
+    private val tabKeys = listOf("all", "unread", "mail", "apps")
     private val tabBgs = ArrayList<LinearLayout>()
     private val tabIcons = ArrayList<ImageView>()
     private val tabLabels = ArrayList<TextView>()
@@ -371,6 +371,8 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (Ui(this).dark != builtDark) { recreate(); return }
+        Mail.schedule(this)
+        Mail.syncAsync(this)
         if (Perm.enabled(this)) try {
             NotificationListenerService.requestRebind(ComponentName(this, HubListener::class.java))
         } catch (e: Exception) { }
@@ -511,7 +513,10 @@ class MainActivity : Activity() {
             setOnItemClickListener { _, _, pos, _ -> rows.getOrNull(pos)?.let { onRowClick(it) } }
             setOnItemLongClickListener { _, _, pos, _ -> rows.getOrNull(pos)?.let { onRowLong(it) }; true }
         }
-        empty = tv("", 15f, ui.gray, false).apply { gravity = Gravity.CENTER; setPadding(px(32), 0, px(32), 0) }
+        empty = tv("", 15f, ui.gray, false).apply {
+            gravity = Gravity.CENTER; setPadding(px(32), 0, px(32), 0)
+            setOnClickListener { if (filter == "mail" && !Mail.configured(this@MainActivity)) startActivity(Intent(this@MainActivity, SettingsActivity::class.java)) }
+        }
         frame = FrameLayout(this)   // trong suốt: mỗi ứng dụng là một thẻ bo 24 nổi trên nền
         list.clipToPadding = false; list.setPadding(0, 0, 0, px(100))
         frame.addView(list, FrameLayout.LayoutParams(MATCH, MATCH))
@@ -529,8 +534,8 @@ class MainActivity : Activity() {
         tabBox.addView(tabBar, FrameLayout.LayoutParams(MATCH, WRAP))
         tabBar.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> placeIndicator(false) }
         tabBgs.clear(); tabIcons.clear(); tabLabels.clear()
-        val names = listOf("Tất cả", "Chưa đọc", "Ghim", "Ứng dụng")
-        val icons = listOf(R.drawable.ic_tab_all, R.drawable.ic_tab_unread, R.drawable.ic_tab_pin, R.drawable.ic_tab_apps)
+        val names = listOf("Tất cả", "Chưa đọc", "Mail", "Ứng dụng")
+        val icons = listOf(R.drawable.ic_tab_all, R.drawable.ic_tab_unread, R.drawable.ic_tab_mail, R.drawable.ic_tab_apps)
         for (i in tabKeys.indices) {
             val cell = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(px(4), px(9), px(4), px(7)) }
             val ic = ImageView(this).apply { setImageResource(icons[i]) }
@@ -605,7 +610,10 @@ class MainActivity : Activity() {
 
     private fun order(key: String): Float = if (key.startsWith("pkg:")) 3.5f else tabKeys.indexOf(key).toFloat()
 
-    private fun selectTab(key: String) { if (key != filter) changeTab(key, if (order(key) > order(filter)) 1 else -1) }
+    private fun selectTab(key: String) {
+        if (key == "mail") Mail.syncAsync(this, 15_000L)
+        if (key != filter) changeTab(key, if (order(key) > order(filter)) 1 else -1)
+    }
 
     private val pageGap get() = px(12)
 
@@ -784,7 +792,7 @@ class MainActivity : Activity() {
         shown = all.filter { n ->
             val okFilter = when {
                 filter == "unread" -> !n.read
-                filter == "pinned" -> n.pinned || n.pkg in pinnedAppSet
+                filter == "mail" -> n.pkg == Mail.PKG
                 filter.startsWith("pkg:") -> n.pkg == filter.substring(4)
                 else -> true
             }
@@ -802,7 +810,11 @@ class MainActivity : Activity() {
         empty.text = when {
             !enabled -> "Bật quyền đọc thông báo để bắt đầu gom."
             query.isNotEmpty() -> "Không có thông báo phù hợp."
-            filter == "pinned" -> "Chưa có gì được ghim.\nGiữ lâu một thông báo hoặc tên ứng dụng để ghim."
+            filter == "mail" -> when {
+                !Mail.configured(this) -> "Chưa thêm hộp thư.\nChạm đây để mở Cài đặt, mục Tin nhắn > Hộp thư (POP3)."
+                Mail.lastError(this).isNotEmpty() -> "Chưa tải được thư:\n" + Mail.lastError(this)
+                else -> "Chưa có thư nào.\nVietHub kiểm tra hộp thư mỗi " + Mail.minutes(this).coerceAtLeast(15) + " phút."
+            }
             filter == "unread" -> "Không còn tin chưa đọc."
             filter == "apps" -> "Chưa có ứng dụng nào gửi thông báo."
             filter != "all" -> "Không có thông báo phù hợp."
@@ -1149,7 +1161,7 @@ class MainActivity : Activity() {
             val incoming = msgs.count { !it.out }
             for (m in msgs) {
                 // chỉ có một tin đến: hiện bản đầy đủ (cả lịch sử / văn bản dài) nếu có
-                val body = if (incoming == 1 && !m.out && m.full.isNotBlank()) m.full else m.text.ifBlank { m.full }
+                val body = if ((incoming == 1 || c.pkg == Mail.PKG) && !m.out && m.full.isNotBlank()) m.full else m.text.ifBlank { m.full }
                 // tin lẻ có liên kết gốc (hay gặp ở nhật ký Zalo): chạm để mở đúng bài
                 val tap: (() -> Unit)? = if (!m.out && !m.call && (ReplyHub.hasItem(m.id) || ZaloDiary.isDiaryTitle(m.title) || (m.pkg.startsWith("com.zing.zalo") && Fmt.fold(m.title.trim()) == "zalo"))) ({ dlg.dismiss(); openItem(c, m) }) else null
                 chat.addView(bubble(body, m.out, m.time, m.img, m.call, m.recalled, tap), LinearLayout.LayoutParams(MATCH, WRAP))
@@ -1228,12 +1240,13 @@ class MainActivity : Activity() {
         }
         row.addView(pic)
         row.addView(send)
-        card.addView(row)
+        if (c.pkg != Mail.PKG) card.addView(row)   // thư POP3 chỉ để đọc, chưa có trả lời
         val note = run {
             val v = tv(if (auto) "Ứng dụng này không có nút trả lời trên thông báo. VietHub sẽ mở đúng cuộc trò chuyện, điền tin của bạn và bấm gửi giúp (qua Trợ năng). Nếu không gửi được, tin vẫn được chép sẵn để bạn dán."
                 else "Ứng dụng này không cho trả lời trực tiếp từ thông báo. VietHub sẽ chép tin của bạn và mở đúng cuộc trò chuyện để bạn dán và gửi. Bật “Trả lời tự động” trong Cài đặt để VietHub gửi giúp.",
                 12f, ui.gray, false).apply { setPadding(0, 0, 0, px(4)) }
-            card.addView(v); v
+            if (c.pkg != Mail.PKG) card.addView(v)
+            v
         }
         fun applyQuick() {
             send.text = if (quick) "Gửi" else if (auto) "Gửi tự động" else "Chép & mở"
@@ -1252,7 +1265,7 @@ class MainActivity : Activity() {
         if (diaryPost != null) bar.addView(btn("Mở bài", ui.blue) {
             dlg.dismiss(); openItem(c, diaryPost)
         }, LinearLayout.LayoutParams(0, WRAP, 1f))
-        bar.addView(btn("Mở ứng dụng", ui.blue) {
+        if (c.pkg != Mail.PKG) bar.addView(btn("Mở ứng dụng", ui.blue) {
             dlg.dismiss(); openConv(c)
         }, LinearLayout.LayoutParams(0, WRAP, 1f))
         if (canCallBack(c)) bar.addView(btn("📞 Gọi lại", ui.green) {
@@ -1622,6 +1635,7 @@ class MainActivity : Activity() {
                         val av = Avatars.forConv(this@MainActivity, c.pkg, c.title, c.conv)
                         when {
                             av != null -> { h.ava.setPadding(0, 0, 0, 0); h.ava.background = null; h.ava.setImageBitmap(av) }
+                            c.pkg == Mail.PKG -> { h.ava.setPadding(0, 0, 0, 0); h.ava.background = null; h.ava.setImageDrawable(InitialDrawable(InitialDrawable.initials(c.title), c.title, ui.dark)) }
                             Avatars.isPeople(c.pkg) -> { h.ava.setPadding(0, 0, 0, 0); h.ava.background = null; h.ava.setImageDrawable(PersonDrawable(ui.dark)) }
                             else -> {
                                 h.ava.setPadding(px(7), px(7), px(7), px(7))
