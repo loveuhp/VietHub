@@ -86,7 +86,7 @@ class MailViewActivity : Activity() {
 
         // thanh nút nổi ở đáy như thanh Tab: Quay lại · Trả lời · Chuyển tiếp
         val bar = ui.floatBar()
-        fun lp() = LinearLayout.LayoutParams(0, WRAP, 1f)
+        fun lp() = LinearLayout.LayoutParams(0, MATCH, 1f)
         fun compose(mode: String) = startActivity(Intent(this, MailComposeActivity::class.java).putExtra("id", id).putExtra("mode", mode))
         bar.addView(ui.floatCell(R.drawable.ic_btn_back, "Quay lại", ui.tabGray) { finish() }, lp())
         bar.addView(ui.floatCell(R.drawable.ic_btn_reply, "Trả lời", ui.tabBlue) { compose("reply") }, lp())
@@ -156,10 +156,10 @@ class MailViewActivity : Activity() {
                 }
             }
         }
-        root.addView(web, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { setMargins(px(12), px(2), px(12), px(64)) })
+        root.addView(web, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { setMargins(px(12), px(2), px(12), px(72)) })
         val outer = android.widget.FrameLayout(this).apply { setBackgroundColor(ui.bg); fitsSystemWindows = true }
         outer.addView(root, android.widget.FrameLayout.LayoutParams(MATCH, MATCH))
-        outer.addView(bar, android.widget.FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM).apply { setMargins(px(22), 0, px(22), px(12)) })
+        outer.addView(bar, android.widget.FrameLayout.LayoutParams(MATCH, ui.floatBarH, Gravity.BOTTOM).apply { setMargins(px(22), 0, px(22), px(12)) })
         setContentView(outer)
 
         Thread {

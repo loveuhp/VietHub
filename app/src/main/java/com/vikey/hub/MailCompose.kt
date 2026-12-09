@@ -111,8 +111,8 @@ class MailComposeActivity : Activity() {
         val bar = ui.floatBar()
         val cancel = ui.floatCell(R.drawable.ic_btn_cancel, "Huỷ", ui.tabGray) { onBackPressed() }
         sendBtn = ui.floatCell(R.drawable.ic_btn_send, "Gửi", ui.blue, true) { send(item) }
-        bar.addView(cancel, LinearLayout.LayoutParams(0, WRAP, 1f))
-        bar.addView(sendBtn, LinearLayout.LayoutParams(0, WRAP, 1f))
+        bar.addView(cancel, LinearLayout.LayoutParams(0, MATCH, 1f))
+        bar.addView(sendBtn, LinearLayout.LayoutParams(0, MATCH, 1f))
 
         // đầu thư giống màn hình đọc: tiêu đề, người nhận (ảnh chữ cái), các ô Từ / Tới / Cc
         val head = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = ui.round(ui.cardBg, 18); setPadding(px(16), px(12), px(16), px(8)) }
@@ -178,11 +178,11 @@ class MailComposeActivity : Activity() {
                 }
             }
         }
-        val webLp = LinearLayout.LayoutParams(MATCH, 0, 1f).apply { setMargins(px(12), px(2), px(12), px(64)) }
+        val webLp = LinearLayout.LayoutParams(MATCH, 0, 1f).apply { setMargins(px(12), px(2), px(12), px(72)) }
         root.addView(web, webLp)
         val outer = android.widget.FrameLayout(this).apply { setBackgroundColor(ui.bg); fitsSystemWindows = true }
         outer.addView(root, android.widget.FrameLayout.LayoutParams(MATCH, MATCH))
-        val barLp = android.widget.FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM).apply { setMargins(px(22), 0, px(22), px(12)) }
+        val barLp = android.widget.FrameLayout.LayoutParams(MATCH, ui.floatBarH, Gravity.BOTTOM).apply { setMargins(px(22), 0, px(22), px(12)) }
         outer.addView(bar, barLp)
         setContentView(outer)
         // khi bàn phím mở: thanh nổi sát đáy hơn để nhường chỗ soạn thư
@@ -193,7 +193,7 @@ class MailComposeActivity : Activity() {
             if (kb != compact) {
                 compact = kb
                 barLp.bottomMargin = if (kb) px(6) else px(12); bar.layoutParams = barLp
-                webLp.bottomMargin = if (kb) px(52) else px(64); web.layoutParams = webLp
+                webLp.bottomMargin = if (kb) px(60) else px(72); web.layoutParams = webLp
             }
         }
 

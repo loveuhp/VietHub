@@ -36,13 +36,16 @@ class Ui(private val ctx: Context) {
     val segBg: Int get() = if (dark) 0xFF2C2C2E.toInt() else 0xFFE9E9EB.toInt()
     val segSel: Int get() = if (dark) 0xFF636366.toInt() else 0xFFFFFFFF.toInt()
 
-    /** Thanh nút nổi kiểu thanh Tab nhưng thấp (khoảng 36dp): thẻ bo tròn (viền sáng khi nền tối), đệm 4, đổ bóng 10. Đặt ở đáy FrameLayout. */
+    /** Chiều cao thanh nút nổi = đúng thanh "Đọc hết / Xoá tất cả" (46dp, đệm 4 nên mỗi ô cao 38dp). */
+    val floatBarH: Int get() = px(46)
+
+    /** Thanh nút nổi kiểu thanh Tab: thẻ bo tròn (viền sáng khi nền tối), đệm 4, đổ bóng 10, cao floatBarH. Đặt ở đáy FrameLayout. */
     fun floatBar(): android.widget.LinearLayout = android.widget.LinearLayout(ctx).apply {
         gravity = android.view.Gravity.CENTER; setPadding(px(4), px(4), px(4), px(4)); background = tabBarBg(); elevation = px(10).toFloat()
     }
 
     /**
-     * Ô của thanh nổi: icon phẳng nét 1.8 cỡ 20 và nhãn 12.5 xếp ngang, cao khoảng 28.
+     * Ô của thanh nổi: icon phẳng nét 1.8 cỡ 20 và nhãn 12.5 xếp ngang; thêm vào thanh với chiều cao MATCH để cao bằng ô "Xoá tất cả" (38dp).
      * solid = true: ô đặc màu bo tròn, icon và chữ trắng (nút chính, như tab đang chọn). Nhãn là con thứ hai của ô.
      */
     fun floatCell(iconRes: Int, label: String, color: Int, solid: Boolean = false, onClick: () -> Unit): android.widget.LinearLayout {
@@ -54,7 +57,7 @@ class Ui(private val ctx: Context) {
         }
         return android.widget.LinearLayout(ctx).apply {
             orientation = android.widget.LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER
-            setPadding(px(8), px(4), px(8), px(4))
+            setPadding(px(8), 0, px(8), 0)
             if (solid) background = round(color, 18)
             addView(ic, android.widget.LinearLayout.LayoutParams(px(20), px(20)))
             addView(lb, android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT).apply { leftMargin = px(5) })
