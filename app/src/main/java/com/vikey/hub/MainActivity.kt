@@ -844,6 +844,9 @@ class MainActivity : Activity() {
         if (lastTab != cur) { placeIndicator(lastTab >= 0); lastTab = cur }
     }
 
+    /** Tiền tố "tài khoản · " cho dòng phụ của nhóm Mail. */
+    private fun accPrefix(pkg: String): String = if (pkg == Mail.PKG) Mail.user(this).let { if (it.isBlank()) "" else "$it  ·  " } else ""
+
     private fun refresh() {
         val all = NotifStore.snapshot(this).filter { AppFilter.shows(this, it.pkg) }
         snap = all
@@ -1689,7 +1692,7 @@ class MainActivity : Activity() {
                     placeCard(i, h.gap, h.root, null)
                     h.icon.setImageDrawable(Icons.get(this@MainActivity, r.pkg))
                     h.name.text = if (r.pinned) "📌 ${r.app}" else r.app
-                    h.sub.text = "${r.total} mục"
+                    h.sub.text = accPrefix(r.pkg) + "${r.total} mục"
                     h.badge.text = r.unread.toString()
                     h.badge.visibility = if (r.unread > 0) View.VISIBLE else View.GONE
                     h.arrow.text = if (r.collapsed) "▸" else "▾"
@@ -1700,7 +1703,7 @@ class MainActivity : Activity() {
                     placeCard(i, h.gap, h.root, h.line)
                     h.icon.setImageDrawable(Icons.get(this@MainActivity, r.pkg))
                     h.name.text = if (r.pinned) "📌 ${r.app}" else r.app
-                    h.sub.text = if (r.unread > 0) "${r.total} mục  ·  ${r.unread} chưa đọc" else "${r.total} mục"
+                    h.sub.text = accPrefix(r.pkg) + (if (r.unread > 0) "${r.total} mục  ·  ${r.unread} chưa đọc" else "${r.total} mục")
                     h.badge.text = if (r.unread > 99) "99+" else r.unread.toString()
                     h.badge.visibility = if (r.unread > 0) View.VISIBLE else View.GONE
                     h.outer
@@ -1741,7 +1744,18 @@ class MainActivity : Activity() {
                         val want = px((if (r.grouped) 26 else 70) + (if (r.grouped && showAva) 50 else 0))
                         if (lp.leftMargin != want) { lp.leftMargin = want; h.sep.layoutParams = lp }
                     }
-                    h.name.text = if (c.pinned) "📌 ${c.app}" else c.app
+                    if (c.pkg == Mail.PKG) {
+                        // thư: biểu tượng thư nhỏ + tên tài khoản (lưu kèm từng thư; thư cũ chưa có thì lấy tài khoản hiện tại)
+                        val acc = p.meta.split("\n").getOrNull(3).orEmpty().ifBlank { Mail.user(this@MainActivity) }
+                        h.name.text = (if (c.pinned) "📌 " else "") + acc.ifBlank { c.app }
+                        val d = this@MainActivity.getDrawable(R.drawable.ic_app_mail)!!.mutate()
+                        d.setBounds(0, 0, px(15), px(15))
+                        h.name.setCompoundDrawables(d, null, null, null)
+                        h.name.compoundDrawablePadding = px(6)
+                    } else {
+                        h.name.setCompoundDrawables(null, null, null, null)
+                        h.name.text = if (c.pinned) "📌 ${c.app}" else c.app
+                    }
                     h.time.text = Fmt.time(p.time)
                     // biểu tượng trả lời 3D đứng trước giờ nếu trả lời trực tiếp được
                     h.time.setCompoundDrawablesWithIntrinsicBounds(if (ReplyHub.canReply(c.replyKey, c.conv)) R.drawable.ic_reply_3d else 0, 0, 0, 0)

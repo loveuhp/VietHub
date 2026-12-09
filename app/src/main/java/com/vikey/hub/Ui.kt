@@ -102,7 +102,7 @@ object Icons {
     private val cache = LruCache<String, Drawable>(100)
 
     fun get(ctx: Context, pkg: String): Drawable {
-        val base = cache.get(pkg) ?: (try {
+        val base = cache.get(pkg) ?: (if (pkg == Mail.PKG) ctx.getDrawable(R.drawable.ic_app_mail)!! else try {
             ctx.packageManager.getApplicationIcon(pkg)
         } catch (e: Exception) {
             ctx.packageManager.defaultActivityIcon

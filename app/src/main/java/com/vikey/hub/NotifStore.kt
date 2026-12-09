@@ -191,6 +191,9 @@ object NotifStore {
     }
 
     /** Thêm một thư POP3 (khoá "mail:<uid>" là duy nhất; thư đã có thì bỏ qua). */
+    /** Đã có tin với khoá này chưa (dùng để khỏi tải lại thư đã có khi quét lại hộp thư). */
+    @Synchronized fun hasKey(ctx: Context, key: String): Boolean { load(ctx); return items.any { it.key == key } }
+
     @Synchronized fun addMail(ctx: Context, key: String, pkg: String, app: String, title: String, text: String, time: Long, full: String, read: Boolean, meta: String = ""): Long {
         load(ctx)
         if (items.any { it.key == key }) return 0L

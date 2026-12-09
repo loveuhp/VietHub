@@ -62,6 +62,22 @@ object Mail {
     fun lastError(ctx: Context) = sp(ctx).getString("err", "").orEmpty()
     fun lastSync(ctx: Context) = sp(ctx).getLong("last", 0L)
 
+    // ---- đồng bộ thư cũ / dung lượng / tự tải ----
+    /** false = chỉ thư trong 30 ngày gần đây, true = đồng bộ tất cả thư trên máy chủ. */
+    fun histAll(ctx: Context) = sp(ctx).getBoolean("histAll", false)
+    /** Dung lượng tối đa của một thư để đồng bộ (MB): 2, 5, 10 hoặc 25 (= tối đa). Thư lớn hơn chỉ tải phần đầu. */
+    fun maxMb(ctx: Context) = sp(ctx).getInt("maxMb", 5)
+    fun autoFull(ctx: Context) = sp(ctx).getBoolean("autoFull", false)
+
+    fun saveSync(ctx: Context, histAll: Boolean, maxMb: Int, autoFull: Boolean) {
+        val p = sp(ctx)
+        // chuyển từ "30 ngày" sang "tất cả": quét lại danh sách để lấy thêm thư cũ (thư đã có trên máy không bị tải lại)
+        val widen = histAll && !p.getBoolean("histAll", false)
+        val e = p.edit().putBoolean("histAll", histAll).putInt("maxMb", maxMb).putBoolean("autoFull", autoFull)
+        if (widen) e.putString("seen", "[]").putBoolean("init", false)
+        e.apply()
+    }
+
     /** Lưu cấu hình. pass rỗng = giữ mật khẩu cũ. Đổi máy chủ / tài khoản thì bắt đầu lại danh sách thư đã thấy. */
     fun save(ctx: Context, host: String, port: Int, sec: String, user: String, pass: String, minutes: Int) {
         val p = sp(ctx)
@@ -122,22 +138,50 @@ object Mail {
         try {
             val seen = HashSet<String>()
             try { val a = JSONArray(p.getString("seen", "[]")); for (i in 0 until a.length()) seen.add(a.getString(i)) } catch (e: Exception) { }
-            val first = !p.getBoolean("init", false)
+            val first = !p.getBoolean("init", false)          // lần đầu / đang quét lại: thư để ở trạng thái đã đọc, không báo
+            val histAll = p.getBoolean("histAll", false)
+            val limit = p.getInt("maxMb", 5) * 1_000_000L
+            val auto = p.getBoolean("autoFull", false)
             val fresh2 = ArrayList<String>()
             Pop3(c.host, c.port, c.sec).use { s ->
                 s.login(c.user, c.pass)
                 val uids = s.uidl()
                 val sizes = try { s.list() } catch (e: IOException) { emptyMap() }
-                val fresh = uids.entries.filter { it.value !in seen }.map { it.key }.sorted()
-                // lần đầu chỉ lấy 15 thư mới nhất (và để ở trạng thái đã đọc); những thư cũ hơn coi như đã thấy
-                for (n in fresh.takeLast(if (first) 15 else 50)) {
+                // thư mới nhất trước; mỗi lượt tối đa 200 (lần đầu) / 50 thư, phần còn lại để lượt sau
+                val fresh = uids.entries.filter { it.value !in seen }.map { it.key }.sortedDescending()
+                val batch = if (first) 200 else 50
+                val cut = System.currentTimeMillis() - 30L * 86_400_000L
+                val done = HashSet<String>()
+                var handled = 0
+                var oldRun = 0
+                var stopOld = false
+                for (n in fresh) {
+                    val uid = uids[n] ?: continue
+                    if (stopOld) { done.add(uid); continue }
+                    if (handled >= batch) break
                     try {
-                        val raw = if ((sizes[n] ?: 0) > 1_500_000) s.top(n, 80) else s.retr(n)
-                        add(app, "mail:" + uids[n], MailParse.parse(raw), first)?.let { fresh2.add(it) }
-                    } catch (e: IOException) { throw e } catch (e: Exception) { }
+                        if (NotifStore.hasKey(app, "mail:$uid")) { done.add(uid); continue }
+                        // chỉ lấy 30 ngày: đọc tiêu đề (rẻ) để biết ngày; gặp liên tiếp 25 thư cũ thì dừng, coi phần còn lại là cũ hơn
+                        if (first && !histAll) {
+                            val d = MailParse.parse(s.top(n, 0)).date
+                            if (d in 1 until cut) { done.add(uid); if (++oldRun >= 25) stopOld = true; continue }
+                            oldRun = 0
+                        }
+                        handled++
+                        val size = (sizes[n] ?: 0).toLong()
+                        val big = size > limit
+                        val raw = if (big) s.top(n, 80) else s.retr(n, (limit + limit / 8).toInt())
+                        add(app, "mail:$uid", MailParse.parse(raw), first, if (big) size else 0L)?.let { fresh2.add(it) }
+                        if (auto && !big) try { saveLocal(app, uid, raw) } catch (e: IOException) { }
+                        done.add(uid)
+                    } catch (e: IOException) { throw e } catch (e: Exception) { done.add(uid) }
                 }
-                val all = JSONArray(); for (u in uids.values) all.put(u)
-                p.edit().putString("seen", all.toString()).putBoolean("init", true).putLong("last", System.currentTimeMillis()).putString("err", "").apply()
+                val remaining = fresh.any { (uids[it] ?: "") !in done }
+                val keep = JSONArray()
+                for (u in uids.values) if (u in seen || u in done) keep.put(u)
+                p.edit().putString("seen", keep.toString()).putBoolean("init", !(first && remaining))
+                    .putLong("last", System.currentTimeMillis()).putString("err", "").apply()
+                if (auto) try { prefetch(app, s, uids, sizes, limit) } catch (e: Exception) { }
             }
             if (!first && fresh2.isNotEmpty() && p.getBoolean("notifyNew", true)) notifyNew(app, fresh2)
             return null
@@ -148,8 +192,38 @@ object Mail {
         } finally { running = false }
     }
 
-    /** Thêm thư vào danh sách. Trả về "người gửi\ntiêu đề" nếu là thư mới, null nếu đã có. */
-    private fun add(ctx: Context, key: String, m: MailParse.Msg, read: Boolean): String? {
+    private fun dirOf(app: Context, uid: String) = File(File(app.filesDir, "hub/mail"), md5(uid))
+
+    /** Lưu thư đầy đủ (.eml) và các tệp đính kèm / ảnh nhúng xuống máy: lần sau mở thư không cần mạng. */
+    private fun saveLocal(app: Context, uid: String, raw: String) {
+        val dir = dirOf(app, uid)
+        dir.mkdirs()
+        val f = MailParse.full(raw)
+        f.parts.forEachIndexed { i, pt ->
+            val out = File(dir, "f" + i + "_" + safe(pt.name))
+            if (!out.exists() || out.length() != pt.bytes.size.toLong()) out.writeBytes(pt.bytes)
+        }
+        File(dir, "message.eml").writeText(raw, Charsets.ISO_8859_1)   // ghi sau cùng: có .eml nghĩa là đã tải xong
+    }
+
+    /** Tự tải nốt các thư đã có trong danh sách nhưng chưa tải đầy đủ (mới bật tự tải, hoặc trước đó vượt giới hạn dung lượng). */
+    private fun prefetch(app: Context, s: Pop3, uids: Map<Int, String>, sizes: Map<Int, Int>, limit: Long) {
+        val num = HashMap<String, Int>()
+        for ((n, u) in uids) num[u] = n
+        val todo = NotifStore.snapshot(app).filter { it.pkg == PKG && !it.out && it.key.startsWith("mail:") }
+            .sortedByDescending { it.time }
+            .map { it.key.removePrefix("mail:") }
+            .filter { u -> val n = num[u]; n != null && (sizes[n] ?: 0) <= limit && !File(dirOf(app, u), "message.eml").exists() }
+            .take(20)
+        for (u in todo) {
+            try { saveLocal(app, u, s.retr(num[u]!!, (limit + limit / 8).toInt())) }
+            catch (e: IOException) { return }      // kết nối có thể đã lệch: để lượt sau
+            catch (e: Exception) { }
+        }
+    }
+
+    /** Thêm thư vào danh sách. Trả về "người gửi\ntiêu đề" nếu là thư mới, null nếu đã có. big > 0: thư vượt giới hạn dung lượng nên mới tải phần đầu. */
+    private fun add(ctx: Context, key: String, m: MailParse.Msg, read: Boolean, big: Long = 0L): String? {
         val title = m.from.ifBlank { m.addr }.ifBlank { "(Không rõ người gửi)" }
         val subject = m.subject.ifBlank { "(Không có tiêu đề)" }
         val snippet = m.body.replace(Regex("\\s+"), " ").trim().take(140)
@@ -158,10 +232,11 @@ object Mail {
             append(subject); append("\n\n")
             append(m.body.ifBlank { "(Thư không có nội dung chữ)" })
             if (m.attach.isNotEmpty()) { append("\n\n📎 "); append(m.attach.joinToString(", ")) }
+            if (big > 0) { append("\n\n⚠ Thư lớn ("); append("%.1f".format(big / 1_000_000.0)); append(" MB) vượt giới hạn đồng bộ nên mới tải phần đầu. Mở thư đầy đủ để tải về.") }
         }
         val now = System.currentTimeMillis()
         val t = if (m.date in 1..now) m.date else now
-        val meta = (m.replyTo.ifBlank { m.addr }) + "\n" + m.subject + "\n" + m.msgId
+        val meta = (m.replyTo.ifBlank { m.addr }) + "\n" + m.subject.replace('\n', ' ') + "\n" + m.msgId.replace('\n', ' ') + "\n" + user(ctx)
         val id = NotifStore.addMail(ctx, key, PKG, APP, title, text, t, full, read, meta)
         return if (id > 0) title + "\n" + subject else null
     }
