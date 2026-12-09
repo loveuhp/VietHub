@@ -1,0 +1,477 @@
+package com.vikey.hub
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.graphics.Typeface
+import android.net.Uri
+import android.os.Bundle
+import android.provider.OpenableColumns
+import android.text.InputType
+import android.text.TextUtils
+import android.util.Base64
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.webkit.MimeTypeMap
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.EditText
+import android.widget.HorizontalScrollView
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.UUID
+
+/**
+ * Soạn thư trả lời dạng HTML, bố cục giống màn hình đọc thư: đầu thư (người gửi, Từ / Tới / Cc / Tiêu đề), thanh định dạng,
+ * khung soạn (WebView contentEditable) có sẵn phần "trích thư gốc" như Outlook, thanh tệp đính kèm, nút chèn ảnh vào thân thư.
+ *
+ * An toàn: nội dung thư nhận được đi qua bộ lọc danh sách cho phép (DOMParser, không chạy được gì) trước khi vào khung soạn;
+ * khung soạn có CSP (chỉ script có nonce, ảnh chỉ data:), không tải mạng, không đọc file; JS chỉ chạy trong khung này.
+ * Không dùng addJavascriptInterface: Kotlin lấy nội dung bằng evaluateJavascript.
+ */
+class MailComposeActivity : Activity() {
+    private lateinit var ui: Ui
+    private lateinit var web: WebView
+    private lateinit var toEt: EditText
+    private lateinit var ccEt: EditText
+    private lateinit var subjEt: EditText
+    private lateinit var ccRow: LinearLayout
+    private lateinit var quoteBtn: TextView
+    private lateinit var attScroll: HorizontalScrollView
+    private lateinit var attRow: LinearLayout
+    private lateinit var sendBtn: TextView
+    private val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
+    private val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
+
+    private class Att(val name: String, val type: String, val file: File)
+    private val atts = ArrayList<Att>()
+    private var pageReady = false
+    private var pendingQuote: String? = null
+    private var quoteOn = true
+    private var sending = false
+    private var uid = ""
+    private var itemTitle = ""
+    private var inReplyTo = ""
+    private var fwd = false
+    private var nonce = ""
+    private val MAX_TOTAL = 18_000_000L
+
+    private fun px(v: Int) = ui.px(v)
+    private fun tv(text: String, sp: Float, color: Int, bold: Boolean) = TextView(this).apply {
+        this.text = text; textSize = sp; setTextColor(color); if (bold) setTypeface(null, Typeface.BOLD)
+    }
+    private fun theme() = if (ui.dark) AlertDialog.THEME_DEVICE_DEFAULT_DARK else AlertDialog.THEME_DEVICE_DEFAULT_LIGHT
+    private fun pill(t: String) = tv(t, 13.5f, ui.blue, true).apply { setPadding(px(12), px(7), px(12), px(7)); background = ui.round(ui.segBg, 14) }
+
+    private fun field(label: String, hint: String, type: Int): Pair<LinearLayout, EditText> {
+        val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, px(2), 0, px(2)) }
+        if (label.isNotEmpty()) row.addView(tv(label, 13.5f, ui.gray, false).apply { minWidth = px(54) })
+        val et = EditText(this).apply {
+            this.hint = hint; setHintTextColor(ui.gray); setTextColor(ui.tx); textSize = 15f; background = null; inputType = type
+            setPadding(0, px(8), 0, px(8))
+        }
+        row.addView(et, LinearLayout.LayoutParams(0, WRAP, 1f))
+        return row to et
+    }
+
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b)
+        ui = Ui(this)
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        val id = intent.getLongExtra("id", -1L)
+        val item = NotifStore.snapshot(this).firstOrNull { it.id == id }
+        if (item == null || !item.key.startsWith("mail:")) { finish(); return }
+        uid = item.key.removePrefix("mail:")
+        itemTitle = item.title
+        val meta = item.meta.split("\n")
+        val addr = meta.getOrNull(0)?.trim().orEmpty().takeIf { it.contains("@") }.orEmpty()
+        val sub = meta.getOrNull(1).orEmpty().trim().ifBlank { item.text.substringBefore(" — ") }.ifBlank { "(Không có tiêu đề)" }
+        fwd = intent.getStringExtra("mode") == "fwd"
+        inReplyTo = if (fwd) "" else meta.getOrNull(2).orEmpty().trim()
+        nonce = UUID.randomUUID().toString().replace("-", "")
+
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(ui.bg); fitsSystemWindows = true }
+
+        // thanh trên: Huỷ · Gửi
+        val bar = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(px(18), px(10), px(14), px(6)) }
+        bar.addView(tv("✕  Huỷ", 16f, ui.blue, true).apply { setOnClickListener { onBackPressed() } }, LinearLayout.LayoutParams(0, WRAP, 1f))
+        sendBtn = tv("Gửi  ➤", 15.5f, 0xFFFFFFFF.toInt(), true).apply {
+            setPadding(px(16), px(7), px(16), px(7)); background = ui.round(ui.blue, 16); setOnClickListener { send(item) }
+        }
+        bar.addView(sendBtn)
+        root.addView(bar)
+
+        // đầu thư giống màn hình đọc: tiêu đề, người nhận (ảnh chữ cái), các ô Từ / Tới / Cc
+        val head = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = ui.round(ui.cardBg, 18); setPadding(px(16), px(12), px(16), px(8)) }
+        val subjRow = field("", "Tiêu đề", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
+        subjEt = subjRow.second
+        subjEt.textSize = 18f; subjEt.setTypeface(null, Typeface.BOLD)
+        subjEt.setText(if (fwd) (if (Regex("(?i)^(fwd?|chuyển tiếp):").containsMatchIn(sub)) sub else "Fwd: $sub") else (if (sub.startsWith("Re:", true)) sub else "Re: $sub"))
+        head.addView(subjRow.first)
+        val from = Mail.smtpFrom(this)
+        val who = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, px(6), 0, px(6)) }
+        who.addView(ImageView(this).apply { setImageDrawable(InitialDrawable(InitialDrawable.initials(item.title), item.title, ui.dark)) },
+            LinearLayout.LayoutParams(px(38), px(38)).apply { rightMargin = px(12) })
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        col.addView(tv((if (fwd) "Chuyển tiếp thư của " else "Trả lời ") + item.title, 15f, ui.tx, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+        if (from.isNotBlank()) col.addView(tv("Từ: $from", 12.5f, ui.gray, false).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+        who.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
+        who.addView(tv("Cc", 13.5f, ui.blue, true).apply { setPadding(px(10), px(6), px(2), px(6)); setOnClickListener { ccRow.visibility = View.VISIBLE; ccEt.requestFocus() } })
+        head.addView(who)
+        val toRow = field("Tới:", "người nhận", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS or InputType.TYPE_TEXT_FLAG_MULTI_LINE)
+        toEt = toRow.second; if (!fwd) toEt.setText(addr) else toEt.requestFocus()
+        head.addView(toRow.first)
+        val cr = field("Cc:", "cách nhau bằng dấu phẩy", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS or InputType.TYPE_TEXT_FLAG_MULTI_LINE)
+        ccRow = cr.first; ccEt = cr.second; ccRow.visibility = View.GONE
+        head.addView(ccRow)
+        root.addView(head, LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(px(12), px(2), px(12), px(6)) })
+
+        // thanh công cụ: định dạng, chèn ảnh, đính kèm, bật/tắt trích thư gốc
+        val tools = LinearLayout(this).apply { setPadding(px(12), 0, px(12), px(6)) }
+        fun tool(t: String, st: Int = Typeface.BOLD, act: () -> Unit) = tv(t, 15f, ui.blue, false).apply {
+            setTypeface(null, st); gravity = Gravity.CENTER; setPadding(px(11), px(6), px(11), px(6)); background = ui.round(ui.segBg, 12)
+            setOnClickListener { act() }
+        }
+        fun cmd(c: String) = js("document.execCommand('$c',false,null);focusEd();")
+        val lp = { LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = px(6) } }
+        tools.addView(tool("B") { cmd("bold") }, lp())
+        tools.addView(tool("I", Typeface.BOLD_ITALIC) { cmd("italic") }, lp())
+        tools.addView(tool("U") { cmd("underline") }, lp())
+        tools.addView(tool("•≡", Typeface.NORMAL) { cmd("insertUnorderedList") }, lp())
+        tools.addView(tool("🔗", Typeface.NORMAL) { linkDialog() }, lp())
+        tools.addView(tool("🖼", Typeface.NORMAL) { pick("image/*", 51) }, lp())
+        tools.addView(tool("📎", Typeface.NORMAL) { pick("*/*", 52) }, lp())
+        quoteBtn = pill((if (fwd) "Thư chuyển tiếp" else "Trích thư gốc") + ": Bật").apply { setOnClickListener { toggleQuote() } }
+        tools.addView(quoteBtn)
+        root.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(tools) })
+
+        // thanh tệp đính kèm
+        attRow = LinearLayout(this).apply { setPadding(px(12), px(2), px(12), px(6)) }
+        attScroll = HorizontalScrollView(this).apply { addView(attRow); visibility = View.GONE; isHorizontalScrollBarEnabled = false }
+        root.addView(attScroll)
+
+        web = WebView(this).apply {
+            setBackgroundColor(Color.WHITE)
+            with(settings) {
+                javaScriptEnabled = true   // chỉ cho khung soạn; nội dung đã lọc + CSP có nonce
+                allowFileAccess = false; allowContentAccess = false; blockNetworkLoads = true
+                domStorageEnabled = false; setSupportZoom(false)
+            }
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) = true
+                override fun onPageFinished(v: WebView, url: String) {
+                    pageReady = true
+                    pendingQuote?.let { q -> js("setQuote(" + JSONObject.quote(q) + ");"); pendingQuote = null }
+                }
+            }
+        }
+        root.addView(web, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { setMargins(px(12), px(2), px(12), px(8)) })
+        setContentView(root)
+
+        web.loadDataWithBaseURL("about:blank", editorPage(), "text/html", "utf-8", null)
+
+        // nạp thư gốc (đã lưu trên máy nên nhanh) để trích dẫn
+        val whenStr = SimpleDateFormat("EEEE, dd/MM/yyyy HH:mm", Locale("vi")).format(Date(item.time))
+        val who2 = TextUtils.htmlEncode(item.title) + (if (addr.isNotEmpty()) " &lt;" + TextUtils.htmlEncode(addr) + "&gt;" else "")
+        val subjHtml = TextUtils.htmlEncode(sub)
+        val replyHead = "<div class=\"qh\">Vào " + whenStr + ", <b>" + who2 + "</b> đã viết:</div>"
+        Thread {
+            var body = ""
+            var headHtml = replyHead
+            try {
+                val (m, _) = Mail.loadFull(this, uid)
+                if (m != null) {
+                    body = if (m.html.isNotBlank()) m.html else "<pre>" + TextUtils.htmlEncode(m.text) + "</pre>"
+                    if (m.html.isNotBlank()) for (f in m.files) if (f.cid.isNotEmpty() && f.type.startsWith("image/") && f.size <= 600_000L) {
+                        try { body = body.replace("cid:" + f.cid, "data:" + f.type + ";base64," + Base64.encodeToString(f.file.readBytes(), Base64.NO_WRAP), ignoreCase = true) } catch (e: Exception) { }
+                    }
+                    if (fwd) {
+                        headHtml = "<div class=\"qh\">---------- Thư được chuyển tiếp ----------<br>Từ: <b>" + who2 + "</b><br>Ngày: " + whenStr +
+                            "<br>Tiêu đề: " + subjHtml + (if (m.to.isNotBlank()) "<br>Tới: " + TextUtils.htmlEncode(m.to) else "") +
+                            (if (m.cc.isNotBlank()) "<br>Cc: " + TextUtils.htmlEncode(m.cc) else "") + "</div>"
+                        // tự đính kèm lại các tệp của thư gốc (ảnh nhúng đã nằm trong thân thư)
+                        val dir = File(cacheDir, "compose").apply { mkdirs() }
+                        var skipped = false
+                        var tot = 0L
+                        for (f in m.files.filter { !it.inline }) {
+                            if (tot + f.size > MAX_TOTAL) { skipped = true; continue }
+                            try {
+                                val c = File(dir, UUID.randomUUID().toString().take(8) + "_" + f.name.replace(Regex("[\\\\/:*?\"<>|]"), "_"))
+                                f.file.copyTo(c, overwrite = true); tot += c.length()
+                                val a = Att(f.name, f.type, c)
+                                runOnUiThread { atts.add(a); refreshAtts() }
+                            } catch (e: Exception) { }
+                        }
+                        if (skipped) runOnUiThread { Toast.makeText(this, "Một số tệp gốc không đính kèm lại vì vượt 18 MB", Toast.LENGTH_LONG).show() }
+                    }
+                } else body = "<pre>" + TextUtils.htmlEncode(item.full) + "</pre>"
+            } catch (e: Exception) { body = "<pre>" + TextUtils.htmlEncode(item.full) + "</pre>" }
+            val q = "$headHtml\u0001$body"
+            runOnUiThread {
+                if (isFinishing) return@runOnUiThread
+                if (pageReady) js("setQuote(" + JSONObject.quote(q) + ");") else pendingQuote = q
+            }
+        }.start()
+    }
+
+    private fun js(code: String) { try { web.evaluateJavascript(code, null) } catch (e: Exception) { } }
+
+    private fun toggleQuote() {
+        quoteOn = !quoteOn
+        quoteBtn.text = (if (fwd) "Thư chuyển tiếp: " else "Trích thư gốc: ") + (if (quoteOn) "Bật" else "Tắt")
+        js("showQuote($quoteOn);")
+    }
+
+    private fun linkDialog() {
+        val et = EditText(this).apply { hint = "https://"; setTextColor(ui.tx); setHintTextColor(ui.gray); inputType = InputType.TYPE_TEXT_VARIATION_URI; setSingleLine() }
+        val box = LinearLayout(this).apply { setPadding(px(20), px(8), px(20), 0); addView(et, MATCH, WRAP) }
+        AlertDialog.Builder(this, theme()).setTitle("Chèn liên kết").setView(box)
+            .setPositiveButton("Chèn") { _, _ ->
+                var u = et.text.toString().trim()
+                if (u.isEmpty()) return@setPositiveButton
+                if (!Regex("(?i)^(https?://|mailto:|tel:)").containsMatchIn(u)) u = "https://$u"
+                js("insertLink(" + JSONObject.quote(u) + ");")
+            }.setNegativeButton("Huỷ", null).show()
+    }
+
+    // ---------- chọn ảnh / tệp ----------
+    private fun pick(type: String, req: Int) {
+        try {
+            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(type)
+                .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), req)
+        } catch (e: Exception) { Toast.makeText(this, "Không mở được trình chọn tệp", Toast.LENGTH_SHORT).show() }
+    }
+
+    override fun onActivityResult(req: Int, res: Int, data: Intent?) {
+        super.onActivityResult(req, res, data)
+        if (res != RESULT_OK || data == null || (req != 51 && req != 52)) return
+        val uris = ArrayList<Uri>()
+        data.data?.let { uris.add(it) }
+        data.clipData?.let { c -> for (i in 0 until c.itemCount) uris.add(c.getItemAt(i).uri) }
+        Thread {
+            for (u in uris.distinct()) {
+                try { if (req == 51) addImage(u) else addFile(u) } catch (e: Exception) {
+                    runOnUiThread { Toast.makeText(this, "Không đọc được tệp đã chọn", Toast.LENGTH_SHORT).show() }
+                }
+            }
+        }.start()
+    }
+
+    private fun nameOf(u: Uri): String {
+        contentResolver.query(u, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) return c.getString(0).orEmpty() }
+        return u.lastPathSegment.orEmpty().substringAfterLast('/').ifBlank { "tep" }
+    }
+
+    private fun mimeOf(u: Uri, name: String): String {
+        val t = contentResolver.getType(u).orEmpty()
+        if (t.isNotBlank() && t != "application/octet-stream") return t
+        return MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase()) ?: "application/octet-stream"
+    }
+
+    private fun totalSize(): Long = atts.sumOf { it.file.length() }
+
+    private fun addFile(u: Uri) {
+        val name = nameOf(u)
+        val dir = File(cacheDir, "compose").apply { mkdirs() }
+        val f = File(dir, UUID.randomUUID().toString().take(8) + "_" + name.replace(Regex("[\\\\/:*?\"<>|]"), "_"))
+        contentResolver.openInputStream(u)?.use { i -> f.outputStream().use { o -> i.copyTo(o) } } ?: throw java.io.IOException()
+        if (totalSize() + f.length() > MAX_TOTAL) {
+            f.delete(); runOnUiThread { Toast.makeText(this, "Tổng dung lượng đính kèm vượt 18 MB", Toast.LENGTH_LONG).show() }; return
+        }
+        val a = Att(name, mimeOf(u, name), f)
+        runOnUiThread { atts.add(a); refreshAtts() }
+    }
+
+    /** Ảnh chèn thẳng vào thân thư: thu nhỏ còn tối đa 1280 px, nén JPEG (PNG/GIF nhỏ thì giữ nguyên). */
+    private fun addImage(u: Uri) {
+        val name = nameOf(u)
+        val raw = contentResolver.openInputStream(u)?.use { it.readBytes() } ?: throw java.io.IOException()
+        val type = mimeOf(u, name)
+        val keep = raw.size <= 250_000 && (type == "image/png" || type == "image/gif" || type == "image/jpeg")
+        val bytes: ByteArray; val outType: String
+        if (keep) { bytes = raw; outType = type } else {
+            val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(raw, 0, raw.size, o)
+            var ss = 1
+            while (maxOf(o.outWidth, o.outHeight) / ss > 2560) ss *= 2
+            val bm = BitmapFactory.decodeByteArray(raw, 0, raw.size, BitmapFactory.Options().apply { inSampleSize = ss }) ?: throw java.io.IOException()
+            val k = 1280f / maxOf(bm.width, bm.height)
+            val sc = if (k < 1f) Bitmap.createScaledBitmap(bm, (bm.width * k).toInt(), (bm.height * k).toInt(), true) else bm
+            val bo = ByteArrayOutputStream()
+            sc.compress(Bitmap.CompressFormat.JPEG, 82, bo)
+            bytes = bo.toByteArray(); outType = "image/jpeg"
+        }
+        val uri = "data:" + outType + ";base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)
+        runOnUiThread { js("insertImg(" + JSONObject.quote(uri) + ");") }
+    }
+
+    private fun refreshAtts() {
+        attRow.removeAllViews()
+        attScroll.visibility = if (atts.isEmpty()) View.GONE else View.VISIBLE
+        for (a in atts) {
+            val chip = tv(iconOf(a.name) + " " + a.name + "  ·  " + sizeOf(a.file.length()) + "  ✕", 13f, ui.tx, false).apply {
+                maxLines = 1; ellipsize = TextUtils.TruncateAt.MIDDLE; maxWidth = px(300)
+                setPadding(px(12), px(8), px(12), px(8)); background = ui.round(ui.cardBg, 12)
+                setOnClickListener {
+                    AlertDialog.Builder(this@MailComposeActivity, theme()).setTitle(a.name)
+                        .setPositiveButton("Gỡ tệp") { _, _ -> a.file.delete(); atts.remove(a); refreshAtts() }.setNegativeButton("Giữ", null).show()
+                }
+            }
+            attRow.addView(chip, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = px(8) })
+        }
+    }
+
+    private fun iconOf(n: String) = when (n.substringAfterLast('.', "").lowercase()) {
+        "pdf" -> "📕"; "doc", "docx", "rtf", "txt" -> "📝"; "xls", "xlsx", "csv" -> "📊"; "ppt", "pptx" -> "📽"
+        "zip", "rar", "7z" -> "🗜"; "jpg", "jpeg", "png", "gif", "webp", "bmp" -> "🖼"; else -> "📎"
+    }
+    private fun sizeOf(n: Long) = if (n >= 1_000_000) "%.1f MB".format(n / 1_000_000.0) else "${maxOf(1L, n / 1000)} KB"
+
+    // ---------- gửi ----------
+    private fun emails(s: String): List<String> =
+        s.split(',', ';', '\n', ' ').map { it.trim().trim('<', '>') }.filter { it.isNotEmpty() }
+
+    private fun send(item: NotifStore.Item) {
+        if (sending) return
+        if (!Mail.smtpConfigured(this)) { Toast.makeText(this, "Chưa cài đặt gửi thư (SMTP). Vào Cài đặt > Hộp thư.", Toast.LENGTH_LONG).show(); return }
+        val to = emails(toEt.text.toString()); val cc = emails(ccEt.text.toString())
+        val bad = (to + cc).firstOrNull { !Regex("^[^@\\s<>\"]+@[^@\\s<>\"]+\\.[^@\\s<>\"]+$").matches(it) }
+        if (to.isEmpty()) { Toast.makeText(this, "Chưa có người nhận", Toast.LENGTH_SHORT).show(); return }
+        if (bad != null) { Toast.makeText(this, "Địa chỉ không hợp lệ: $bad", Toast.LENGTH_LONG).show(); return }
+        val subject = subjEt.text.toString().trim().ifBlank { "(Không có tiêu đề)" }
+        sending = true; sendBtn.alpha = 0.5f
+        web.evaluateJavascript("getContent()") { r ->
+            val o = try { JSONObject(JSONObject("{\"v\":$r}").getString("v")) } catch (e: Exception) { null }
+            if (o == null) { sending = false; sendBtn.alpha = 1f; Toast.makeText(this, "Không đọc được nội dung thư", Toast.LENGTH_SHORT).show(); return@evaluateJavascript }
+            val html0 = o.optString("html"); val text0 = o.optString("text").trim()
+            if (text0.isEmpty() && !html0.contains("<img") && atts.isEmpty()) {
+                sending = false; sendBtn.alpha = 1f; Toast.makeText(this, "Thư chưa có nội dung", Toast.LENGTH_SHORT).show(); return@evaluateJavascript
+            }
+            Toast.makeText(this, "Đang gửi…", Toast.LENGTH_SHORT).show()
+            val app = applicationContext
+            Thread {
+                // ảnh data: trong thân thư → ảnh nhúng cid
+                val inl = ArrayList<MailSend.Part>()
+                var html = html0
+                val seen = HashMap<String, String>()
+                html = Regex("src=\"data:(image/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=]+)\"").replace(html) { m ->
+                    val key = m.groupValues[2]
+                    val cid = seen.getOrPut(key) {
+                        val c = "img" + (inl.size + 1) + "." + UUID.randomUUID().toString().take(8) + "@viethub"
+                        val ext = when (m.groupValues[1]) { "image/png" -> "png"; "image/gif" -> "gif"; "image/webp" -> "webp"; else -> "jpg" }
+                        inl.add(MailSend.Part("anh" + (inl.size + 1) + "." + ext, m.groupValues[1], Base64.decode(key, Base64.DEFAULT), c)); c
+                    }
+                    "src=\"cid:$cid\""
+                }
+                val full = "<html><head><meta charset=\"utf-8\"></head><body style=\"font-family:'Segoe UI',Calibri,Arial,sans-serif;font-size:15px;color:#1b1b1b\">$html</body></html>"
+                val parts = atts.map { MailSend.Part(it.name, it.type, it.file.readBytes()) }
+                val err = Mail.sendRich(app, to, cc, subject, text0, full, inl, parts, inReplyTo)
+                runOnUiThread {
+                    sending = false; sendBtn.alpha = 1f
+                    if (err == null) {
+                        val now = System.currentTimeMillis()
+                        NotifStore.addOutgoing(this, "mail:out:$now|$uid", Mail.PKG, Mail.APP, itemTitle, text0.take(400), now)
+                        Toast.makeText(this, if (fwd) "Đã chuyển tiếp thư" else "Đã gửi thư trả lời", Toast.LENGTH_SHORT).show()
+                        cleanup(); finish()
+                    } else Toast.makeText(this, err, Toast.LENGTH_LONG).show()
+                }
+            }.start()
+        }
+    }
+
+    private fun cleanup() { try { File(cacheDir, "compose").deleteRecursively() } catch (e: Exception) { } }
+
+    override fun onBackPressed() {
+        if (sending) return
+        web.evaluateJavascript("document.getElementById('ed').dataset.dirty||''") { r ->
+            val dirty = r != null && r.trim('"').isNotEmpty() && r != "null"
+            if (!dirty && atts.isEmpty()) { cleanup(); finish(); return@evaluateJavascript }
+            AlertDialog.Builder(this, theme()).setMessage("Bỏ thư đang soạn?")
+                .setPositiveButton("Bỏ") { _, _ -> cleanup(); finish() }.setNegativeButton("Tiếp tục soạn", null).show()
+        }
+    }
+
+    override fun onDestroy() { try { web.destroy() } catch (e: Exception) { }; super.onDestroy() }
+
+    // ---------- trang soạn thảo ----------
+    private fun editorPage(): String {
+        val css = "html,body{margin:0;padding:0;background:#fff}" +
+            "#ed{min-height:100%;box-sizing:border-box;padding:12px 10px 40vh;font-family:'Segoe UI',Calibri,Roboto,Arial,sans-serif;font-size:16px;line-height:1.45;color:#1b1b1b;outline:none;word-wrap:break-word}" +
+            "#ed img{max-width:100%;height:auto}#ed table{max-width:100%}" +
+            "#quote{margin-top:14px;padding-left:12px;border-left:3px solid #c8c8c8;color:#555;font-size:14.5px}" +
+            "#quote .qh{color:#777;margin-bottom:8px}#quote pre{white-space:pre-wrap;font-family:inherit;margin:0}" +
+            "#ed a{color:#0a58ca}#ed blockquote{margin:6px 0;padding-left:10px;border-left:3px solid #ddd}"
+        val script = """
+var ed=document.getElementById('ed');
+var DROP={SCRIPT:1,STYLE:1,HEAD:1,TITLE:1,IFRAME:1,OBJECT:1,EMBED:1,FORM:1,INPUT:1,BUTTON:1,SELECT:1,TEXTAREA:1,LINK:1,META:1,SVG:1,MATH:1,AUDIO:1,VIDEO:1,CANVAS:1,NOSCRIPT:1,BASE:1};
+var KEEP={A:1,B:1,STRONG:1,I:1,EM:1,U:1,S:1,STRIKE:1,P:1,DIV:1,SPAN:1,BR:1,UL:1,OL:1,LI:1,H1:1,H2:1,H3:1,H4:1,H5:1,H6:1,BLOCKQUOTE:1,PRE:1,CODE:1,TABLE:1,THEAD:1,TBODY:1,TFOOT:1,TR:1,TD:1,TH:1,IMG:1,FONT:1,HR:1,SUP:1,SUB:1,CENTER:1};
+var STY=/^(color|background-color|font-weight|font-style|font-size|font-family|text-align|text-decoration|border(-top|-bottom|-left|-right)?(-width|-style|-color)?|border-collapse|padding(-top|-bottom|-left|-right)?|margin(-top|-bottom|-left|-right)?|width|max-width|vertical-align)$/;
+function cleanStyle(s){var out=[];(s||'').split(';').forEach(function(d){var i=d.indexOf(':');if(i<0)return;var k=d.slice(0,i).trim().toLowerCase(),v=d.slice(i+1).trim();
+ if(STY.test(k)&&!/url\(|expression|javascript|@import|[<>]/i.test(v))out.push(k+':'+v);});return out.join(';');}
+function clean(node,into){
+ for(var c=node.firstChild;c;c=c.nextSibling){
+  if(c.nodeType===3){into.appendChild(document.createTextNode(c.nodeValue));continue;}
+  if(c.nodeType!==1)continue;
+  var t=c.tagName;
+  if(DROP[t])continue;
+  if(!KEEP[t]){clean(c,into);continue;}
+  if(t==='IMG'){var s=c.getAttribute('src')||'';if(!/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+\/=]+$/i.test(s))continue;
+   var im=document.createElement('img');im.setAttribute('src',s);into.appendChild(im);continue;}
+  var e=document.createElement(t.toLowerCase());
+  if(t==='A'){var h=(c.getAttribute('href')||'').trim();if(/^(https?:|mailto:|tel:)/i.test(h)){e.setAttribute('href',h);e.setAttribute('rel','noopener');}}
+  ['colspan','rowspan','align','valign'].forEach(function(a){var v=c.getAttribute(a);if(v&&/^[a-z0-9]{1,10}${'$'}/i.test(v))e.setAttribute(a,v);});
+  var st=cleanStyle(c.getAttribute('style'));if(st)e.setAttribute('style',st);
+  clean(c,e);into.appendChild(e);
+ }
+}
+function mark(){ed.dataset.dirty='1';}
+ed.addEventListener('input',mark);
+function focusEd(){ed.focus();mark();}
+var qEl=null;
+function setQuote(s){
+ var i=s.indexOf('\u0001');var headHtml=s.slice(0,i),body=s.slice(i+1);
+ var doc=new DOMParser().parseFromString(body,'text/html');
+ var q=document.createElement('div');q.id='quote';
+ var h=document.createElement('div');h.className='qh';
+ // phần đầu "Vào ..., X đã viết:" do ứng dụng tạo (đã mã hoá ký tự), vẫn đi qua DOMParser
+ var hd=new DOMParser().parseFromString(headHtml,'text/html');clean(hd.body,h.appendChild(document.createElement('span')));
+ q.appendChild(h);
+ var holder=document.createElement('div');clean(doc.body,holder);q.appendChild(holder);
+ qEl=q;
+ if(!ed.firstChild){var p=document.createElement('div');p.appendChild(document.createElement('br'));ed.appendChild(p);}
+ ed.appendChild(q);
+ var f=ed.firstChild;try{var r=document.createRange();r.setStart(f,0);r.collapse(true);var sel=getSelection();sel.removeAllRanges();sel.addRange(r);}catch(x){}
+}
+function showQuote(on){if(!qEl)return;if(on){if(!qEl.parentNode)ed.appendChild(qEl);}else if(qEl.parentNode){qEl.parentNode.removeChild(qEl);}}
+function insertImg(u){ed.focus();document.execCommand('insertHTML',false,'<img src="'+u+'"><br>');mark();}
+function insertLink(u){ed.focus();var s=getSelection();if(s&&!s.isCollapsed){document.execCommand('createLink',false,u);}else{document.execCommand('insertHTML',false,'<a href="'+u.replace(/"/g,'')+'">'+u.replace(/[<>&"]/g,'')+'</a>&nbsp;');}mark();}
+// dán: chỉ lấy chữ thuần, không đưa HTML lạ vào thư
+ed.addEventListener('paste',function(e){e.preventDefault();var t=(e.clipboardData||window.clipboardData).getData('text/plain');document.execCommand('insertText',false,t);});
+function getContent(){
+ var tx=ed.innerText||ed.textContent||'';
+ var q=ed.querySelector('#quote');
+ if(q){var qt=q.innerText||'';var main=tx.replace(qt,'').trim();tx=main+'\n\n'+qt.split('\n').map(function(l){return '> '+l;}).join('\n');}
+ var c=ed.cloneNode(true);
+ return JSON.stringify({html:c.innerHTML,text:tx});}
+"""
+        return "<!DOCTYPE html><html><head><meta charset=\"utf-8\">" +
+            "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">" +
+            "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'nonce-" + nonce + "'\">" +
+            "<style>" + css + "</style></head><body><div id=\"ed\" contenteditable=\"true\"></div>" +
+            "<script nonce=\"" + nonce + "\">" + script + "</script></body></html>"
+    }
+}

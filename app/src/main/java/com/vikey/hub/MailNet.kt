@@ -164,9 +164,12 @@ class Smtp(host: String, port: Int, sec: String) : MailConn(host, port, sec) {
     }
 
     /** Gửi một thư đã dựng sẵn (chỉ ký tự ASCII: tiêu đề mã hoá, thân base64). */
-    fun send(from: String, to: String, data: String) {
+    fun send(from: String, to: String, data: String) = send(from, listOf(to), data)
+
+    /** Gửi cho nhiều người nhận (Tới + Cc + Bcc đều là RCPT TO; Bcc không xuất hiện trong tiêu đề thư). */
+    fun send(from: String, rcpts: List<String>, data: String) {
         cmd("MAIL FROM:<$from>", 250)
-        cmd("RCPT TO:<$to>", 250, 251)
+        for (r in rcpts) cmd("RCPT TO:<$r>", 250, 251)
         cmd("DATA", 354)
         val sb = StringBuilder()
         for (l in data.replace("\r\n", "\n").split("\n")) { if (l.startsWith(".")) sb.append('.'); sb.append(l).append("\r\n") }
@@ -210,6 +213,88 @@ object MailSend {
         sb.append("Content-Type: text/plain; charset=UTF-8\r\n")
         sb.append("Content-Transfer-Encoding: base64\r\n\r\n")
         sb.append(Base64.encodeToString(body.toByteArray(Charsets.UTF_8), Base64.CRLF))
+        return sb.toString()
+    }
+
+    class Part(val name: String, val type: String, val bytes: ByteArray, val cid: String = "")
+
+    private fun pct(s: String): String {
+        val sb = StringBuilder()
+        for (b in s.toByteArray(Charsets.UTF_8)) {
+            val c = b.toInt() and 0xFF
+            if ((c in 48..57) || (c in 65..90) || (c in 97..122) || c == '.'.code || c == '-'.code || c == '_'.code) sb.append(c.toChar())
+            else sb.append('%').append("%02X".format(c))
+        }
+        return sb.toString()
+    }
+
+    private fun fname(n: String): String {
+        val ascii = n.map { if (it.code in 32..126 && it != '"' && it != '\\') it else '_' }.joinToString("").ifBlank { "tep" }
+        return "filename=\"" + ascii + "\"" + (if (ascii != n) "; filename*=UTF-8''" + pct(n) else "")
+    }
+
+    private fun b64Lines(b: ByteArray) = Base64.encodeToString(b, Base64.CRLF)
+
+    /**
+     * Thư trả lời dạng HTML đầy đủ: multipart/mixed( multipart/related( multipart/alternative(text/plain, text/html), ảnh nhúng cid ), tệp đính kèm ).
+     * Chỉ ASCII; mọi thân đều base64.
+     */
+    fun buildMime(from: String, to: List<String>, cc: List<String>, subject: String, text: String, html: String,
+                  inlines: List<Part>, atts: List<Part>, inReplyTo: String): String {
+        val fmt = SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss Z", Locale.ENGLISH)
+        val dom = from.substringAfter('@', "viethub.local")
+        val tag = UUID.randomUUID().toString().replace("-", "")
+        val bMixed = "=_vh_m_$tag"; val bRel = "=_vh_r_$tag"; val bAlt = "=_vh_a_$tag"
+        val sb = StringBuilder()
+        sb.append("From: ").append(from).append("\r\n")
+        sb.append("To: ").append(to.joinToString(", ")).append("\r\n")
+        if (cc.isNotEmpty()) sb.append("Cc: ").append(cc.joinToString(", ")).append("\r\n")
+        sb.append("Subject: ").append(encodeHeader(subject)).append("\r\n")
+        sb.append("Date: ").append(fmt.format(Date())).append("\r\n")
+        sb.append("Message-ID: <").append(UUID.randomUUID()).append('@').append(dom).append(">\r\n")
+        if (inReplyTo.isNotBlank()) { sb.append("In-Reply-To: ").append(inReplyTo).append("\r\n"); sb.append("References: ").append(inReplyTo).append("\r\n") }
+        sb.append("MIME-Version: 1.0\r\n")
+        val wrapMixed = atts.isNotEmpty()
+        val wrapRel = inlines.isNotEmpty()
+        sb.append("Content-Type: multipart/").append(if (wrapMixed) "mixed" else if (wrapRel) "related" else "alternative")
+            .append("; boundary=\"").append(if (wrapMixed) bMixed else if (wrapRel) bRel else bAlt).append("\"\r\n\r\n")
+        sb.append("This is a multi-part message in MIME format.\r\n")
+        if (wrapMixed) {
+            sb.append("--").append(bMixed).append("\r\n")
+            if (wrapRel) sb.append("Content-Type: multipart/related; boundary=\"").append(bRel).append("\"\r\n\r\n")
+            else sb.append("Content-Type: multipart/alternative; boundary=\"").append(bAlt).append("\"\r\n\r\n")
+        }
+        if (wrapRel) {
+            sb.append("--").append(bRel).append("\r\n")
+            sb.append("Content-Type: multipart/alternative; boundary=\"").append(bAlt).append("\"\r\n\r\n")
+        }
+        sb.append("--").append(bAlt).append("\r\n")
+        sb.append("Content-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n")
+        sb.append(b64Lines(text.toByteArray(Charsets.UTF_8)))
+        sb.append("--").append(bAlt).append("\r\n")
+        sb.append("Content-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n")
+        sb.append(b64Lines(html.toByteArray(Charsets.UTF_8)))
+        sb.append("--").append(bAlt).append("--\r\n")
+        if (wrapRel) {
+            for (p in inlines) {
+                sb.append("--").append(bRel).append("\r\n")
+                sb.append("Content-Type: ").append(p.type).append("; name=\"").append(p.name).append("\"\r\n")
+                sb.append("Content-Transfer-Encoding: base64\r\nContent-ID: <").append(p.cid).append(">\r\n")
+                sb.append("Content-Disposition: inline; ").append(fname(p.name)).append("\r\n\r\n")
+                sb.append(b64Lines(p.bytes))
+            }
+            sb.append("--").append(bRel).append("--\r\n")
+        }
+        if (wrapMixed) {
+            for (p in atts) {
+                sb.append("--").append(bMixed).append("\r\n")
+                sb.append("Content-Type: ").append(p.type.ifBlank { "application/octet-stream" }).append("\r\n")
+                sb.append("Content-Transfer-Encoding: base64\r\n")
+                sb.append("Content-Disposition: attachment; ").append(fname(p.name)).append("\r\n\r\n")
+                sb.append(b64Lines(p.bytes))
+            }
+            sb.append("--").append(bMixed).append("--\r\n")
+        }
         return sb.toString()
     }
 }

@@ -1,44 +1,61 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Biểu tượng "trả lời" 3D: ô xanh bóng có viền sáng, đổ bóng, mũi tên cong trắng nổi khối -->
+<!-- Biểu tượng "trả lời" 3D: ô bo tròn bóng như kính, nổi khối (bóng đổ 2 lớp, viền sáng trên, bóng tối dưới), mũi tên trắng có chiều sâu -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
     android:width="18dp" android:height="18dp" android:viewportWidth="24" android:viewportHeight="24">
-    <!-- bóng đổ dưới ô -->
-    <path android:pathData="M7,1.9 H17 A6,6 0 0 1 23,7.9 V17.9 A6,6 0 0 1 17,23.9 H7 A6,6 0 0 1 1,17.9 V7.9 A6,6 0 0 1 7,1.9 Z" android:fillColor="#33000000"/>
-    <!-- thân ô: gradient xanh từ sáng (trên trái) sang đậm (dưới phải) -->
+    <!-- bóng đổ 2 lớp dưới ô -->
+    <path android:pathData="M7,2.2 H17 A6,6 0 0 1 23,8.2 V18.2 A6,6 0 0 1 17,24.2 H7 A6,6 0 0 1 1,18.2 V8.2 A6,6 0 0 1 7,2.2 Z" android:fillColor="#26000000"/>
+    <path android:pathData="M7,1.3 H17 A6,6 0 0 1 23,7.3 V17.3 A6,6 0 0 1 17,23.3 H7 A6,6 0 0 1 1,17.3 V7.3 A6,6 0 0 1 7,1.3 Z" android:fillColor="#33000000"/>
+    <!-- thân ô: gradient chéo sáng (trên trái) -> đậm (dưới phải) -->
     <path android:pathData="M7,0.5 H17 A6,6 0 0 1 23,6.5 V16.5 A6,6 0 0 1 17,22.5 H7 A6,6 0 0 1 1,16.5 V6.5 A6,6 0 0 1 7,0.5 Z">
         <aapt:attr name="android:fillColor">
-            <gradient android:type="linear" android:startX="4" android:startY="0" android:endX="20" android:endY="23">
-                <item android:offset="0" android:color="#FF5AC8FA"/>
-                <item android:offset="0.45" android:color="#FF2F8BFF"/>
-                <item android:offset="1" android:color="#FF0A55D6"/>
+            <gradient android:type="linear" android:startX="3" android:startY="0" android:endX="21" android:endY="23">
+                <item android:offset="0" android:color="#FF6FD3FF"/>
+                <item android:offset="0.5" android:color="#FF2F8BFF"/>
+                <item android:offset="1" android:color="#FF0846C4"/>
             </gradient>
         </aapt:attr>
     </path>
-    <!-- vệt sáng nửa trên (bóng kính) -->
-    <path android:pathData="M7,0.5 H17 A6,6 0 0 1 23,6.5 V10.2 Q12,13.6 1,10.2 V6.5 A6,6 0 0 1 7,0.5 Z">
+    <!-- bóng tối ở đáy ô cho cảm giác khối tròn -->
+    <path android:pathData="M7,0.5 H17 A6,6 0 0 1 23,6.5 V16.5 A6,6 0 0 1 17,22.5 H7 A6,6 0 0 1 1,16.5 V6.5 A6,6 0 0 1 7,0.5 Z">
         <aapt:attr name="android:fillColor">
-            <gradient android:type="linear" android:startX="12" android:startY="0.5" android:endX="12" android:endY="12">
-                <item android:offset="0" android:color="#73FFFFFF"/>
-                <item android:offset="1" android:color="#05FFFFFF"/>
+            <gradient android:type="linear" android:startX="12" android:startY="10" android:endX="12" android:endY="22.5">
+                <item android:offset="0" android:color="#00000000"/>
+                <item android:offset="1" android:color="#660A3FA8"/>
             </gradient>
         </aapt:attr>
     </path>
-    <!-- viền sáng mảnh -->
-    <path android:pathData="M7,0.5 H17 A6,6 0 0 1 23,6.5 V16.5 A6,6 0 0 1 17,22.5 H7 A6,6 0 0 1 1,16.5 V6.5 A6,6 0 0 1 7,0.5 Z"
-        android:fillColor="#00000000" android:strokeColor="#4DFFFFFF" android:strokeWidth="0.7"/>
-    <!-- mũi tên: bóng, rồi thân trắng đổ gradient -->
+    <!-- vệt kính bóng nửa trên -->
+    <path android:pathData="M7,0.9 H17 A5.6,5.6 0 0 1 22.6,6.5 V9.6 Q12,13.4 1.4,9.6 V6.5 A5.6,5.6 0 0 1 7,0.9 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="12" android:startY="0.9" android:endX="12" android:endY="12">
+                <item android:offset="0" android:color="#9EFFFFFF"/>
+                <item android:offset="1" android:color="#0DFFFFFF"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- viền: sáng ở trên, tối nhẹ ở dưới -->
+    <path android:pathData="M7,0.5 H17 A6,6 0 0 1 23,6.5 V16.5 A6,6 0 0 1 17,22.5 H7 A6,6 0 0 1 1,16.5 V6.5 A6,6 0 0 1 7,0.5 Z" android:fillColor="#00000000" android:strokeWidth="0.8">
+        <aapt:attr name="android:strokeColor">
+            <gradient android:type="linear" android:startX="12" android:startY="0.5" android:endX="12" android:endY="22.5">
+                <item android:offset="0" android:color="#B3FFFFFF"/>
+                <item android:offset="0.55" android:color="#1AFFFFFF"/>
+                <item android:offset="1" android:color="#59002C80"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- mũi tên: bóng đổ rồi thân trắng đổ gradient + điểm sáng -->
     <group android:pivotX="12" android:pivotY="11.5" android:scaleX="0.64" android:scaleY="0.64">
-        <group android:translateX="0.5" android:translateY="1.3">
-            <path android:pathData="M10,9 V5 L3,12 L10,19 V14.9 C15,14.9 18.5,16.5 21,20 C20,15 17,10 10,9 Z"
-                android:fillColor="#59002C80"/>
+        <group android:translateX="0.4" android:translateY="1.6">
+            <path android:pathData="M10,9 V5 L3,12 L10,19 V14.9 C15,14.9 18.5,16.5 21,20 C20,15 17,10 10,9 Z" android:fillColor="#66002C80"/>
         </group>
         <path android:pathData="M10,9 V5 L3,12 L10,19 V14.9 C15,14.9 18.5,16.5 21,20 C20,15 17,10 10,9 Z">
             <aapt:attr name="android:fillColor">
                 <gradient android:type="linear" android:startX="4" android:startY="5" android:endX="19" android:endY="20">
                     <item android:offset="0" android:color="#FFFFFFFF"/>
-                    <item android:offset="1" android:color="#FFCFE4FF"/>
+                    <item android:offset="1" android:color="#FFD6E6FF"/>
                 </gradient>
             </aapt:attr>
         </path>
+        <path android:pathData="M10,9 V5 L3,12 L10,19 V14.9 C15,14.9 18.5,16.5 21,20 C20,15 17,10 10,9 Z" android:fillColor="#00000000" android:strokeColor="#80FFFFFF" android:strokeWidth="0.5"/>
     </group>
 </vector>

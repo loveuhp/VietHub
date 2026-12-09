@@ -377,6 +377,17 @@ object Mail {
 
     // ---------- tải toàn bộ thư ----------
 
+    /** Gửi thư trả lời HTML có ảnh nhúng và tệp đính kèm (từ màn hình soạn thư). Trả về null nếu thành công, ngược lại là lời báo lỗi. */
+    fun sendRich(ctx: Context, to: List<String>, cc: List<String>, subject: String, text: String, html: String,
+                 inlines: List<MailSend.Part>, atts: List<MailSend.Part>, inReplyTo: String): String? {
+        val c = smtpCfg(ctx) ?: return "Chưa cài đặt gửi thư (SMTP). Vào Cài đặt > Hộp thư."
+        return try {
+            val data = MailSend.buildMime(c.from, to, cc, subject, text, html, inlines, atts, inReplyTo)
+            Smtp(c.host, c.port, c.sec).use { s -> s.login(c.user, c.pass); s.send(c.from, to + cc, data) }
+            null
+        } catch (e: Exception) { explain(e) }
+    }
+
     class MailFile(val name: String, val type: String, val size: Long, val file: File, val inline: Boolean, val cid: String)
     class FullMail(val html: String, val text: String, val files: List<MailFile>, val to: String = "", val cc: String = "")
 
