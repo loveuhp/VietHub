@@ -36,6 +36,9 @@ object ZaloDiary {
     /** Tiêu đề của một cuộc trò chuyện nhật ký (4 nhóm của 1.55, kể cả "Tên - Đã đăng nhật ký"). */
     fun isDiaryTitle(title: String): Boolean = title.trim().let { it.endsWith(SUFFIX) || it.endsWith(OLD_SUFFIX) || it in groups }
 
+    /** Nhóm gộp nhiều người (“Zalo - Bày tỏ cảm xúc”, “Zalo - Bình Luận bài viết”, “Zalo - Nhắc đến/Gắn thẻ”). */
+    fun isSharedTitle(title: String): Boolean = title.trim() in groups
+
     private fun head(text: String): Head? {
         val norm = Normalizer.normalize(text, Normalizer.Form.NFC)
         val line = norm.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: return null

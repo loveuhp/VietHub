@@ -87,6 +87,9 @@ object NotifStore {
         } catch (e: Exception) { }
     }
 
+    /** Chỉ báo giao diện vẽ lại (không ghi file), dùng khi avatar mới được lưu. */
+    fun refreshUi() { main.post { for (l in listeners) l() } }
+
     /** Lưu (gộp nhiều thay đổi liên tiếp thành một lần ghi) và báo cho giao diện vẽ lại. */
     private fun changed(ctx: Context) {
         val app = ctx.applicationContext

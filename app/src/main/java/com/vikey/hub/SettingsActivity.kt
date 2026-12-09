@@ -368,6 +368,7 @@ class SettingsActivity : Activity() {
         content.addView(header("Hiển thị"))
         addCard(
             sw("Hiện số tin chưa đọc trên biểu tượng", "Đăng một thông báo yên lặng để biểu tượng VietHub có số. Một số launcher chỉ hiện chấm.", "badge", true),
+            sw("Hiện ảnh đại diện", "Hiện avatar của người gửi / nhóm cạnh mỗi cuộc trò chuyện (Zalo, Messenger, Facebook), lấy từ thông báo gốc. Thông báo không kèm avatar thì hiện hình người chung.", "avatar", true),
             sw("Gom theo ứng dụng", "Mỗi ứng dụng một nhóm: tên ứng dụng nổi bật, thông báo mới nhất ở trên cùng.", "groupByApp", true),
             sw("Nút nhanh dưới tin nhắn", "Tự nhận số điện thoại, link, email, mã OTP và địa chỉ trong tin đến, hiện thành nút để gọi, mở, chép hoặc mở bản đồ.", "extract", true)
         )

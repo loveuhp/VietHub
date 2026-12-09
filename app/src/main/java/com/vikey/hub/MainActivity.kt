@@ -1399,6 +1399,13 @@ class MainActivity : Activity() {
         val title = tv("", 15f, ui.tx, true)
         val cnt = tv("", 11f, Color.WHITE, true)
         val body = tv("", 14f, ui.gray, false)
+        val ava = ImageView(this@MainActivity).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP; visibility = View.GONE
+            outlineProvider = object : android.view.ViewOutlineProvider() {
+                override fun getOutline(v: View, o: android.graphics.Outline) { o.setOval(0, 0, v.width, v.height) }
+            }
+            clipToOutline = true
+        }
         val thumb = ImageView(this@MainActivity).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP; visibility = View.GONE
             outlineProvider = object : android.view.ViewOutlineProvider() {
@@ -1415,9 +1422,11 @@ class MainActivity : Activity() {
                 val gutter = FrameLayout(this@MainActivity)
                 gutter.addView(dot, FrameLayout.LayoutParams(px(8), px(8), Gravity.CENTER_HORIZONTAL or Gravity.TOP).apply { topMargin = px(7) })
                 row.addView(gutter, LinearLayout.LayoutParams(px(18), WRAP))
+                row.addView(ava, LinearLayout.LayoutParams(px(40), px(40)).apply { rightMargin = px(10); gravity = Gravity.CENTER_VERTICAL })
             } else {
                 row.addView(dot, LinearLayout.LayoutParams(px(8), px(8)).apply { topMargin = px(16); rightMargin = px(4) })
                 row.addView(icon, LinearLayout.LayoutParams(px(40), px(40)).apply { rightMargin = px(10) })
+                row.addView(ava, LinearLayout.LayoutParams(px(40), px(40)).apply { rightMargin = px(10) })
             }
             val col = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
             val l1 = LinearLayout(this@MainActivity).apply { gravity = Gravity.CENTER_VERTICAL }
@@ -1581,6 +1590,21 @@ class MainActivity : Activity() {
                     val p = c.latest
                     h.dot.visibility = if (c.unread > 0) View.VISIBLE else View.INVISIBLE
                     h.icon.setImageDrawable(Icons.get(this@MainActivity, c.pkg))
+                    // avatar người gửi / nhóm (Zalo, Messenger, Facebook): avatar thật nếu thông báo có kèm, không thì hình người chung.
+                    // Luôn một ô tròn 40dp: dòng riêng thay biểu tượng ứng dụng, dòng gom nhóm thêm cạnh chấm chưa đọc.
+                    val showAva = prefs.getBoolean("avatar", true) && Avatars.supports(c.pkg)
+                    if (showAva) h.ava.setImageBitmap(null)
+                    if (showAva) {
+                        val av = Avatars.load(this@MainActivity, c.conv)
+                        if (av != null) h.ava.setImageBitmap(av) else h.ava.setImageDrawable(PersonDrawable(ui.dark))
+                    } else h.ava.setImageDrawable(null)
+                    h.ava.visibility = if (showAva) View.VISIBLE else View.GONE
+                    if (!r.grouped) h.icon.visibility = if (showAva) View.GONE else View.VISIBLE
+                    run {
+                        val lp = h.sep.layoutParams as LinearLayout.LayoutParams
+                        val want = px((if (r.grouped) 26 else 70) + (if (r.grouped && showAva) 50 else 0))
+                        if (lp.leftMargin != want) { lp.leftMargin = want; h.sep.layoutParams = lp }
+                    }
                     h.name.text = if (c.pinned) "📌 ${c.app}" else c.app
                     h.time.text = Fmt.time(p.time)
                     // biểu tượng trả lời 3D đứng trước giờ nếu trả lời trực tiếp được

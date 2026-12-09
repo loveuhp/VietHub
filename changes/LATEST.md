@@ -1,2 +1,2 @@
-## Mới trong 1.56
-- Zalo: bài đăng nhật ký mới nay hiện tên cuộc trò chuyện là “Tên - Đã đăng nhật ký” (thay cho “Tên · Nhật ký”). Các cuộc trò chuyện cũ được đổi sang tên mới khi có thông báo mới hoặc khi chạy “Tách nhật ký Zalo cũ theo tên”.
+## Mới trong 1.58
+- Avatar: cuộc trò chuyện Zalo, Messenger, Facebook mà thông báo không kèm avatar nay hiện hình người chung (nền tròn xám nhạt, bóng người trắng; chế độ tối đổi sang xám đậm) thay vì để trống. Mọi avatar, thật hay chung, cùng một ô tròn 40dp nên các dòng thẳng hàng với nhau và với chữ.

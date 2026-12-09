@@ -271,6 +271,11 @@ class HubListener : NotificationListenerService() {
             ReplyHub.putConv(NotifStore.convId(sbn.packageName, title, sbn.key), ref)
             val appCtx = applicationContext
             val appLabel = appName(sbn.packageName)
+            // avatar (Zalo, Messenger, Facebook): lấy từ biểu tượng lớn / ảnh người gửi của thông báo, lưu theo cuộc trò chuyện
+            if (Avatars.wanted(sbn.packageName, title)) {
+                val avaConv = NotifStore.convId(sbn.packageName, title, sbn.key)
+                Images.io.execute { Avatars.capture(appCtx, avaConv, n, ex) }
+            }
             val msgs = msgList(ex, title, sbn.postTime)
             if (msgs.isNotEmpty()) {
                 // cuộc trò chuyện (Zalo, Messenger, Telegram...): mỗi tin một mục theo giờ gửi, kể cả tin bạn đã trả lời
