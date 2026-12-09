@@ -82,16 +82,15 @@ class MailViewActivity : Activity() {
         plainMode = Mail.viewPlain(this)
         pcMode = Mail.viewPc(this)
 
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(ui.bg); fitsSystemWindows = true }
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, px(10), 0, 0) }
 
-        // thanh trên cùng cùng kiểu Đọc hết / Xoá tất cả: Quay lại · Trả lời · Chuyển tiếp
-        val bar = ui.actionBar()
-        fun lp(w: Float, last: Boolean = false) = LinearLayout.LayoutParams(0, MATCH, w).apply { if (!last) rightMargin = px(4) }
+        // thanh nút nổi ở đáy như thanh Tab: Quay lại · Trả lời · Chuyển tiếp
+        val bar = ui.floatBar()
+        fun lp() = LinearLayout.LayoutParams(0, WRAP, 1f)
         fun compose(mode: String) = startActivity(Intent(this, MailComposeActivity::class.java).putExtra("id", id).putExtra("mode", mode))
-        bar.addView(ui.actionCell(R.drawable.ic_btn_back, "Quay lại", ui.tabGray) { finish() }, lp(0.95f))
-        bar.addView(ui.actionCell(R.drawable.ic_btn_reply, "Trả lời", ui.blue) { compose("reply") }, lp(1f))
-        bar.addView(ui.actionCell(R.drawable.ic_btn_forward, "Chuyển tiếp", ui.green) { compose("fwd") }, lp(1.2f, true))
-        root.addView(bar, LinearLayout.LayoutParams(MATCH, px(46)).apply { setMargins(px(12), px(10), px(12), px(6)) })
+        bar.addView(ui.floatCell(R.drawable.ic_btn_back, "Quay lại", ui.tabGray) { finish() }, lp())
+        bar.addView(ui.floatCell(R.drawable.ic_btn_reply, "Trả lời", ui.tabBlue) { compose("reply") }, lp())
+        bar.addView(ui.floatCell(R.drawable.ic_btn_forward, "Chuyển tiếp", ui.green) { compose("fwd") }, lp())
 
         // đầu thư: tiêu đề, người gửi (ảnh chữ cái), ngày giờ, Tới / Cc
         val head = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = ui.round(ui.cardBg, 18); setPadding(px(16), px(14), px(16), px(12)) }
@@ -157,8 +156,11 @@ class MailViewActivity : Activity() {
                 }
             }
         }
-        root.addView(web, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { setMargins(px(12), px(2), px(12), px(8)) })
-        setContentView(root)
+        root.addView(web, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { setMargins(px(12), px(2), px(12), px(100)) })
+        val outer = android.widget.FrameLayout(this).apply { setBackgroundColor(ui.bg); fitsSystemWindows = true }
+        outer.addView(root, android.widget.FrameLayout.LayoutParams(MATCH, MATCH))
+        outer.addView(bar, android.widget.FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM).apply { setMargins(px(22), 0, px(22), px(14)) })
+        setContentView(outer)
 
         Thread {
             val (m, err) = Mail.loadFull(this, uid)

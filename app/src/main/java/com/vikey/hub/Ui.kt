@@ -36,30 +36,30 @@ class Ui(private val ctx: Context) {
     val segBg: Int get() = if (dark) 0xFF2C2C2E.toInt() else 0xFFE9E9EB.toInt()
     val segSel: Int get() = if (dark) 0xFF636366.toInt() else 0xFFFFFFFF.toInt()
 
-    /** Màu nền nhạt của ô hành động (cùng độ đậm với ô Đọc hết trên màn chính). */
-    fun soft(color: Int): Int = (color and 0x00FFFFFF) or ((if (dark) 0x33 else 0x1F) shl 24)
-
-    /** Thanh nút kiểu Đọc hết / Xoá tất cả: thẻ trắng bo 24, đổ bóng, đệm 4; cao 46 (bằng ô tìm kiếm). Thêm các ô actionCell vào với trọng số. */
-    fun actionBar(): android.widget.LinearLayout = android.widget.LinearLayout(ctx).apply {
-        setPadding(px(4), px(4), px(4), px(4)); background = round(cardBg, 24); elevation = px(4).toFloat()
+    /** Thanh nút nổi kiểu thanh Tab: thẻ bo 30 (viền sáng khi nền tối), đệm 6, đổ bóng 10. Đặt ở đáy FrameLayout, lề 22 hai bên, 14 dưới. */
+    fun floatBar(): android.widget.LinearLayout = android.widget.LinearLayout(ctx).apply {
+        gravity = android.view.Gravity.CENTER; setPadding(px(6), px(6), px(6), px(6)); background = tabBarBg(); elevation = px(10).toFloat()
     }
 
     /**
-     * Ô hành động: nền nhạt bo 18 (hoặc đặc màu + chữ trắng khi solid), icon phẳng nét 1.8 như thanh Tab 20dp + nhãn đậm 13.5,
-     * bấm có hiệu ứng nảy giống nút Đọc hết.
+     * Ô của thanh nổi, dựng giống ô của thanh Tab: icon phẳng nét 1.8 cỡ 26 ở trên, nhãn 11.5 ở dưới.
+     * solid = true: ô đặc màu bo 22, icon và chữ trắng (nút chính, như tab đang chọn). Nhãn là con thứ hai của ô (để thu gọn khi mở bàn phím).
      */
-    fun actionCell(iconRes: Int, label: String, color: Int, solid: Boolean = false, onClick: () -> Unit): android.widget.LinearLayout {
+    fun floatCell(iconRes: Int, label: String, color: Int, solid: Boolean = false, onClick: () -> Unit): android.widget.LinearLayout {
         val fg = if (solid) 0xFFFFFFFF.toInt() else color
         val ic = android.widget.ImageView(ctx).apply { setImageResource(iconRes); setColorFilter(fg) }
-        val tx = android.widget.TextView(ctx).apply {
-            text = label; textSize = 13.5f; setTextColor(fg); setTypeface(null, android.graphics.Typeface.BOLD)
-            maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
+        val iconBox = android.widget.FrameLayout(ctx)
+        iconBox.addView(ic, android.widget.FrameLayout.LayoutParams(px(26), px(26), android.view.Gravity.CENTER))
+        val lb = android.widget.TextView(ctx).apply {
+            text = label; textSize = 11.5f; setTextColor(fg); gravity = android.view.Gravity.CENTER; maxLines = 1
+            if (solid) setTypeface(null, android.graphics.Typeface.BOLD)
         }
         return android.widget.LinearLayout(ctx).apply {
-            gravity = android.view.Gravity.CENTER; setPadding(px(6), 0, px(6), 0)
-            background = round(if (solid) color else soft(color), 18)
-            addView(ic, android.widget.LinearLayout.LayoutParams(px(20), px(20)).apply { rightMargin = px(5) })
-            addView(tx, android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT))
+            orientation = android.widget.LinearLayout.VERTICAL; gravity = android.view.Gravity.CENTER
+            setPadding(px(4), px(9), px(4), px(7))
+            if (solid) background = round(color, 22)
+            addView(iconBox, android.widget.LinearLayout.LayoutParams(px(46), px(28)))
+            addView(lb, android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = px(2) })
             setOnClickListener { v ->
                 v.animate().cancel()
                 v.animate().scaleX(0.94f).scaleY(0.94f).setDuration(70).withEndAction {

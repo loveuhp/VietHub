@@ -104,14 +104,14 @@ class MailComposeActivity : Activity() {
         inReplyTo = if (fwd) "" else meta.getOrNull(2).orEmpty().trim()
         nonce = UUID.randomUUID().toString().replace("-", "")
 
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(ui.bg); fitsSystemWindows = true }
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, px(10), 0, 0) }
 
-        // thanh trên cùng kiểu Đọc hết / Xoá tất cả: Huỷ · Gửi (Gửi đặc màu như trạng thái "Xoá?" để nổi bật)
-        val bar = ui.actionBar()
-        bar.addView(ui.actionCell(R.drawable.ic_btn_cancel, "Huỷ", ui.tabGray) { onBackPressed() }, LinearLayout.LayoutParams(0, MATCH, 1f).apply { rightMargin = px(4) })
-        sendBtn = ui.actionCell(R.drawable.ic_btn_send, "Gửi", ui.blue, true) { send(item) }
-        bar.addView(sendBtn, LinearLayout.LayoutParams(0, MATCH, 1f))
-        root.addView(bar, LinearLayout.LayoutParams(MATCH, px(46)).apply { setMargins(px(12), px(10), px(12), px(6)) })
+        // thanh nút nổi ở đáy như thanh Tab: Huỷ · Gửi (Gửi đặc màu như tab đang chọn)
+        val bar = ui.floatBar()
+        val cancel = ui.floatCell(R.drawable.ic_btn_cancel, "Huỷ", ui.tabGray) { onBackPressed() }
+        sendBtn = ui.floatCell(R.drawable.ic_btn_send, "Gửi", ui.blue, true) { send(item) }
+        bar.addView(cancel, LinearLayout.LayoutParams(0, WRAP, 1f))
+        bar.addView(sendBtn, LinearLayout.LayoutParams(0, WRAP, 1f))
 
         // đầu thư giống màn hình đọc: tiêu đề, người nhận (ảnh chữ cái), các ô Từ / Tới / Cc
         val head = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = ui.round(ui.cardBg, 18); setPadding(px(16), px(12), px(16), px(8)) }
@@ -177,8 +177,25 @@ class MailComposeActivity : Activity() {
                 }
             }
         }
-        root.addView(web, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { setMargins(px(12), px(2), px(12), px(8)) })
-        setContentView(root)
+        val webLp = LinearLayout.LayoutParams(MATCH, 0, 1f).apply { setMargins(px(12), px(2), px(12), px(100)) }
+        root.addView(web, webLp)
+        val outer = android.widget.FrameLayout(this).apply { setBackgroundColor(ui.bg); fitsSystemWindows = true }
+        outer.addView(root, android.widget.FrameLayout.LayoutParams(MATCH, MATCH))
+        val barLp = android.widget.FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM).apply { setMargins(px(22), 0, px(22), px(14)) }
+        outer.addView(bar, barLp)
+        setContentView(outer)
+        // khi bàn phím mở: thanh nổi thu gọn còn icon (ẩn nhãn, sát đáy) để nhường chỗ soạn thư
+        var compact = false
+        outer.viewTreeObserver.addOnGlobalLayoutListener {
+            val r = android.graphics.Rect(); outer.getWindowVisibleDisplayFrame(r)
+            val kb = outer.rootView.height - r.bottom > px(160)
+            if (kb != compact) {
+                compact = kb
+                for (c in listOf(cancel, sendBtn as LinearLayout)) c.getChildAt(1).visibility = if (kb) View.GONE else View.VISIBLE
+                barLp.bottomMargin = if (kb) px(6) else px(14); bar.layoutParams = barLp
+                webLp.bottomMargin = if (kb) px(64) else px(100); web.layoutParams = webLp
+            }
+        }
 
         web.loadDataWithBaseURL("about:blank", editorPage(), "text/html", "utf-8", null)
 
