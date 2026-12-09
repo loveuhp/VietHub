@@ -53,7 +53,7 @@ class MailComposeActivity : Activity() {
     private lateinit var quoteBtn: TextView
     private lateinit var attScroll: HorizontalScrollView
     private lateinit var attRow: LinearLayout
-    private lateinit var sendBtn: TextView
+    private lateinit var sendBtn: View
     private val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
     private val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
 
@@ -106,13 +106,12 @@ class MailComposeActivity : Activity() {
 
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(ui.bg); fitsSystemWindows = true }
 
-        // thanh trên: Huỷ · Gửi
-        val bar = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(px(18), px(10), px(14), px(6)) }
-        bar.addView(ui.actionBtn("✕ Huỷ", 0xFF6E6E73.toInt()).apply { setOnClickListener { onBackPressed() } }, LinearLayout.LayoutParams(WRAP, WRAP))
-        bar.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-        sendBtn = ui.actionBtn("Gửi ➤", ui.blue).apply { setOnClickListener { send(item) } }
-        bar.addView(sendBtn)
-        root.addView(bar)
+        // thanh trên cùng kiểu Đọc hết / Xoá tất cả: Huỷ · Gửi (Gửi đặc màu như trạng thái "Xoá?" để nổi bật)
+        val bar = ui.actionBar()
+        bar.addView(ui.actionCell(R.drawable.ic_btn_cancel, "Huỷ", ui.tabGray) { onBackPressed() }, LinearLayout.LayoutParams(0, MATCH, 1f).apply { rightMargin = px(4) })
+        sendBtn = ui.actionCell(R.drawable.ic_btn_send, "Gửi", ui.blue, true) { send(item) }
+        bar.addView(sendBtn, LinearLayout.LayoutParams(0, MATCH, 1f))
+        root.addView(bar, LinearLayout.LayoutParams(MATCH, px(46)).apply { setMargins(px(12), px(10), px(12), px(6)) })
 
         // đầu thư giống màn hình đọc: tiêu đề, người nhận (ảnh chữ cái), các ô Từ / Tới / Cc
         val head = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = ui.round(ui.cardBg, 18); setPadding(px(16), px(12), px(16), px(8)) }

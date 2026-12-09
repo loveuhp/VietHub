@@ -84,17 +84,14 @@ class MailViewActivity : Activity() {
 
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(ui.bg); fitsSystemWindows = true }
 
-        // thanh trên cùng: Quay lại · Trả lời · Chuyển tiếp
-        val bar = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(px(18), px(10), px(12), px(6)) }
-        val navGray = 0xFF6E6E73.toInt()
-        bar.addView(ui.actionBtn("‹ Quay lại", navGray).apply { setOnClickListener { finish() } }, LinearLayout.LayoutParams(WRAP, WRAP))
-        bar.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-        fun act(label: String, color: Int, mode: String) = ui.actionBtn(label, color).apply {
-            setOnClickListener { startActivity(Intent(this@MailViewActivity, MailComposeActivity::class.java).putExtra("id", id).putExtra("mode", mode)) }
-        }
-        bar.addView(act("↩ Trả lời", ui.blue, "reply"), LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = px(8) })
-        bar.addView(act("↪ Chuyển tiếp", 0xFF1FA34A.toInt(), "fwd"), LinearLayout.LayoutParams(WRAP, WRAP))
-        root.addView(bar)
+        // thanh trên cùng cùng kiểu Đọc hết / Xoá tất cả: Quay lại · Trả lời · Chuyển tiếp
+        val bar = ui.actionBar()
+        fun lp(w: Float, last: Boolean = false) = LinearLayout.LayoutParams(0, MATCH, w).apply { if (!last) rightMargin = px(4) }
+        fun compose(mode: String) = startActivity(Intent(this, MailComposeActivity::class.java).putExtra("id", id).putExtra("mode", mode))
+        bar.addView(ui.actionCell(R.drawable.ic_btn_back, "Quay lại", ui.tabGray) { finish() }, lp(0.95f))
+        bar.addView(ui.actionCell(R.drawable.ic_btn_reply, "Trả lời", ui.blue) { compose("reply") }, lp(1f))
+        bar.addView(ui.actionCell(R.drawable.ic_btn_forward, "Chuyển tiếp", ui.green) { compose("fwd") }, lp(1.2f, true))
+        root.addView(bar, LinearLayout.LayoutParams(MATCH, px(46)).apply { setMargins(px(12), px(10), px(12), px(6)) })
 
         // đầu thư: tiêu đề, người gửi (ảnh chữ cái), ngày giờ, Tới / Cc
         val head = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = ui.round(ui.cardBg, 18); setPadding(px(16), px(14), px(16), px(12)) }

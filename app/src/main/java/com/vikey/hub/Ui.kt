@@ -36,22 +36,38 @@ class Ui(private val ctx: Context) {
     val segBg: Int get() = if (dark) 0xFF2C2C2E.toInt() else 0xFFE9E9EB.toInt()
     val segSel: Int get() = if (dark) 0xFF636366.toInt() else 0xFFFFFFFF.toInt()
 
+    /** Màu nền nhạt của ô hành động (cùng độ đậm với ô Đọc hết trên màn chính). */
+    fun soft(color: Int): Int = (color and 0x00FFFFFF) or ((if (dark) 0x33 else 0x1F) shl 24)
+
+    /** Thanh nút kiểu Đọc hết / Xoá tất cả: thẻ trắng bo 24, đổ bóng, đệm 4; cao 46 (bằng ô tìm kiếm). Thêm các ô actionCell vào với trọng số. */
+    fun actionBar(): android.widget.LinearLayout = android.widget.LinearLayout(ctx).apply {
+        setPadding(px(4), px(4), px(4), px(4)); background = round(cardBg, 24); elevation = px(4).toFloat()
+    }
+
     /**
-     * Nút hành động dùng chung (Quay lại, Huỷ, Trả lời, Chuyển tiếp, Gửi): viên thuốc bo tròn, chữ trắng đậm,
-     * nền đổ gradient sáng trên → đậm dưới, viền sáng mảnh và đổ bóng nhẹ cho đồng bộ kiểu 3D bóng.
+     * Ô hành động: nền nhạt bo 18 (hoặc đặc màu + chữ trắng khi solid), icon phẳng nét 1.8 như thanh Tab 20dp + nhãn đậm 13.5,
+     * bấm có hiệu ứng nảy giống nút Đọc hết.
      */
-    fun actionBtn(text: String, color: Int): android.widget.TextView = android.widget.TextView(ctx).apply {
-        this.text = text; textSize = 14.5f; setTextColor(0xFFFFFFFF.toInt()); setTypeface(null, android.graphics.Typeface.BOLD)
-        gravity = android.view.Gravity.CENTER; maxLines = 1
-        setPadding(px(13), px(8), px(13), px(8))
-        val top = android.graphics.Color.rgb(
-            (android.graphics.Color.red(color) + (255 - android.graphics.Color.red(color)) * 0.28f).toInt(),
-            (android.graphics.Color.green(color) + (255 - android.graphics.Color.green(color)) * 0.28f).toInt(),
-            (android.graphics.Color.blue(color) + (255 - android.graphics.Color.blue(color)) * 0.28f).toInt())
-        background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(top, color)).apply {
-            cornerRadius = px(16).toFloat(); setStroke(maxOf(1, px(1)), 0x59FFFFFF)
+    fun actionCell(iconRes: Int, label: String, color: Int, solid: Boolean = false, onClick: () -> Unit): android.widget.LinearLayout {
+        val fg = if (solid) 0xFFFFFFFF.toInt() else color
+        val ic = android.widget.ImageView(ctx).apply { setImageResource(iconRes); setColorFilter(fg) }
+        val tx = android.widget.TextView(ctx).apply {
+            text = label; textSize = 13.5f; setTextColor(fg); setTypeface(null, android.graphics.Typeface.BOLD)
+            maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
         }
-        elevation = px(2).toFloat()
+        return android.widget.LinearLayout(ctx).apply {
+            gravity = android.view.Gravity.CENTER; setPadding(px(6), 0, px(6), 0)
+            background = round(if (solid) color else soft(color), 18)
+            addView(ic, android.widget.LinearLayout.LayoutParams(px(20), px(20)).apply { rightMargin = px(5) })
+            addView(tx, android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT))
+            setOnClickListener { v ->
+                v.animate().cancel()
+                v.animate().scaleX(0.94f).scaleY(0.94f).setDuration(70).withEndAction {
+                    v.animate().scaleX(1f).scaleY(1f).setDuration(160).setInterpolator(android.view.animation.OvershootInterpolator(2.4f)).start()
+                }.start()
+                onClick()
+            }
+        }
     }
 
     fun round(color: Int, r: Int): GradientDrawable =

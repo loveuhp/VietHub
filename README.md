@@ -1,4 +1,4 @@
-# VietHub by HuyArs 1.72 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
+# VietHub by HuyArs 1.73 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
 
 Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đẩy lên GitHub để Actions tự build APK.
 
@@ -18,6 +18,9 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 
 Lần đầu: mở VietHub -> chạm khung cam -> bật "VietHub" trong "Truy cập thông báo". Nếu Android 13+ chặn
 (cài ngoài CH Play): Cài đặt > Ứng dụng > VietHub > ⋮ > Cho phép cài đặt bị hạn chế.
+
+## Mới trong 1.73
+- Thanh nút Quay lại / Trả lời / Chuyển tiếp (màn hình đọc thư) và Huỷ / Gửi (màn hình soạn thư) làm lại cùng kiểu thanh “Đọc hết / Xoá tất cả”: thẻ trắng bo tròn cao 46dp, ô nền nhạt bo 18, icon phẳng nét mảnh như thanh Tab, hiệu ứng nảy khi bấm. Gửi là ô xanh đặc.
 
 ## Mới trong 1.72
 - Đồng bộ nút trên đầu màn hình đọc thư và màn hình soạn thư: Quay lại, Huỷ, Trả lời, Chuyển tiếp, Gửi cùng dạng viên thuốc bo tròn đổ gradient bóng, chữ trắng đậm, có bóng nổi (Gửi/Trả lời xanh dương, Chuyển tiếp xanh lá, Quay lại/Huỷ xám).
