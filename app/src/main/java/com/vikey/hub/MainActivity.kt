@@ -895,6 +895,19 @@ class MainActivity : Activity() {
         toast("Đã xoá ${ids.size} thông báo")
     }
 
+    /**
+     * Các cuộc trò chuyện hiện sẵn của một ứng dụng (g đã xếp theo ghim rồi giờ mới nhất):
+     *  - nhiều hơn PREVIEW cuộc có tin mới (chưa đọc): hiện toàn bộ các cuộc có tin mới, ẩn cuộc cũ;
+     *  - từ PREVIEW cuộc trở xuống có tin mới (kể cả không có): hiện tối đa PREVIEW cuộc, ưu tiên cuộc có tin mới rồi bù bằng cuộc gần nhất.
+     */
+    private fun preview(g: List<Conversation>): List<Conversation> {
+        val fresh = g.filter { it.unread > 0 }
+        if (fresh.size > PREVIEW) return fresh
+        val pick = HashSet<Conversation>(fresh)
+        for (c in g) { if (pick.size >= PREVIEW) break; pick.add(c) }
+        return g.filter { it in pick }
+    }
+
     /** Xếp danh sách: mỗi ứng dụng một nhóm (tên app nổi bật), bên dưới là các cuộc trò chuyện, mới nhất ở trên cùng. */
     private fun buildRows() {
         val ids = HashSet<Long>(); for (n in shown) ids.add(n.id)
@@ -925,8 +938,9 @@ class MainActivity : Activity() {
             out.add(Row.Head(pkg, g[0].app, g.size, g.sumOf { it.unread }, isCol, pkg in pinnedApps))
             if (isCol) continue
             val all = searching || oneApp || pkg in expanded
-            for (c in if (all) g else g.take(PREVIEW)) out.add(Row.Conv(c, true))
-            if (!searching && !oneApp && g.size > PREVIEW) out.add(Row.More(pkg, g.size - PREVIEW, pkg in expanded))
+            val pv = preview(g)
+            for (c in if (all) g else pv) out.add(Row.Conv(c, true))
+            if (!searching && !oneApp && g.size > pv.size) out.add(Row.More(pkg, g.size - pv.size, pkg in expanded))
         }
         rows = out
     }
@@ -1139,6 +1153,12 @@ class MainActivity : Activity() {
                 // tin lẻ có liên kết gốc (hay gặp ở nhật ký Zalo): chạm để mở đúng bài
                 val tap: (() -> Unit)? = if (!m.out && !m.call && (ReplyHub.hasItem(m.id) || ZaloDiary.isDiaryTitle(m.title) || (m.pkg.startsWith("com.zing.zalo") && Fmt.fold(m.title.trim()) == "zalo"))) ({ dlg.dismiss(); openItem(c, m) }) else null
                 chat.addView(bubble(body, m.out, m.time, m.img, m.call, m.recalled, tap), LinearLayout.LayoutParams(MATCH, WRAP))
+                // bài nhật ký Zalo có ảnh nhưng thông báo không kèm ảnh: hiện thẻ số ảnh, chạm để mở bài trong Zalo
+                val card0 = if (!m.out && m.img.isEmpty() && ZaloDiary.personOf(m.title) != null) ZaloDiary.mediaCard(m.text.ifBlank { m.full }) else null
+                if (card0 != null) chat.addView(tv(card0, 14f, ui.blue, true).apply {
+                    background = ui.round(ui.segBg, 14); setPadding(px(12), px(8), px(12), px(8))
+                    setOnClickListener { dlg.dismiss(); openItem(c, m) }
+                }, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = px(2); bottomMargin = px(4); leftMargin = px(2) })
             }
         }
         fill(c.items)
@@ -1227,6 +1247,11 @@ class MainActivity : Activity() {
         }
         var ids = c.items.map { it.id }
         val bar = LinearLayout(this)
+        // cuộc “Tên - Đã đăng nhật ký”: nút mở đúng bài đăng mới nhất bằng liên kết gốc của thông báo
+        val diaryPost = if (ZaloDiary.personOf(c.title) != null) c.items.firstOrNull { !it.out } else null
+        if (diaryPost != null) bar.addView(btn("Mở bài", ui.blue) {
+            dlg.dismiss(); openItem(c, diaryPost)
+        }, LinearLayout.LayoutParams(0, WRAP, 1f))
         bar.addView(btn("Mở ứng dụng", ui.blue) {
             dlg.dismiss(); openConv(c)
         }, LinearLayout.LayoutParams(0, WRAP, 1f))

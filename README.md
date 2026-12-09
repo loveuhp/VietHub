@@ -1,4 +1,4 @@
-# VietHub by HuyArs 1.60 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
+# VietHub by HuyArs 1.61 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
 
 Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đẩy lên GitHub để Actions tự build APK.
 
@@ -18,6 +18,10 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 
 Lần đầu: mở VietHub -> chạm khung cam -> bật "VietHub" trong "Truy cập thông báo". Nếu Android 13+ chặn
 (cài ngoài CH Play): Cài đặt > Ứng dụng > VietHub > ⋮ > Cho phép cài đặt bị hạn chế.
+
+## Mới trong 1.61
+- Mỗi ứng dụng hiện sẵn ít hay nhiều cuộc trò chuyện tuỳ tin mới: có nhiều hơn 3 cuộc có tin mới thì hiện toàn bộ các cuộc có tin mới và ẩn cuộc cũ; có từ 3 cuộc mới trở xuống thì hiện tối đa 3 cuộc (ưu tiên cuộc có tin mới, bù bằng cuộc gần nhất); không có tin mới thì chỉ hiện 3 cuộc gần nhất. Phần ẩn nằm sau “Xem thêm N mục”.
+- Bài nhật ký Zalo có ảnh: thông báo của Zalo không kèm ảnh nên trong cuộc hội thoại hiện thẻ “🖼 5 ảnh · mở Zalo để xem” (đọc số ảnh từ câu thông báo), chạm để mở bài. Cuộc “Tên - Đã đăng nhật ký” có thêm nút “Mở bài” mở đúng bài mới nhất qua liên kết gốc của thông báo. Liên kết mất khi khởi động lại máy hoặc Zalo huỷ thông báo gốc, lúc đó chỉ mở được Zalo.
 
 ## Mới trong 1.60
 - Sửa dòng “Tên - Đã đăng nhật ký” của Zalo hiện logo Zalo thay cho avatar: thông báo nhật ký chỉ kèm biểu tượng Zalo chứ không kèm avatar người đăng. Nay dòng này mượn avatar của cuộc chat cùng tên (nếu đã có), không thì hiện hình người chung.

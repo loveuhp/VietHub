@@ -47,6 +47,16 @@ object ZaloDiary {
         return n.ifEmpty { null }
     }
 
+    private val media = Regex("""(?iu)đăng\s+(?:(\d+)\s+)?(hình ảnh|ảnh|video)""")
+
+    /** Thẻ báo bài nhật ký có ảnh / video (“🖼 5 ảnh · mở Zalo để xem”), null nếu câu thông báo không nói đến ảnh. Thông báo của Zalo không kèm ảnh nên chỉ báo số lượng. */
+    fun mediaCard(text: String): String? {
+        val m = media.find(Normalizer.normalize(text, Normalizer.Form.NFC)) ?: return null
+        val n = m.groupValues[1]
+        val video = m.groupValues[2].lowercase() == "video"
+        return (if (video) "🎬 " else "🖼 ") + (if (n.isNotEmpty()) "$n " else "") + (if (video) "video" else "ảnh") + " · mở Zalo để xem"
+    }
+
     /** Nhóm gộp nhiều người (“Zalo - Bày tỏ cảm xúc”, “Zalo - Bình Luận bài viết”, “Zalo - Nhắc đến/Gắn thẻ”). */
     fun isSharedTitle(title: String): Boolean = title.trim() in groups
 
