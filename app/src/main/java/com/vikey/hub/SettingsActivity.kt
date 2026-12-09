@@ -532,7 +532,25 @@ class SettingsActivity : Activity() {
         label("Dung lượng mỗi thư tối đa")
         form.addView(segment(listOf("2 MB", "5 MB", "10 MB", "Tối đa"), mbIdx) { mbIdx = it })
         val autoFull = toggle("Tự động tải toàn bộ thư và tệp đính kèm", Mail.autoFull(this))
-        note("30 ngày: chỉ lấy thư gửi trong 30 ngày gần đây khi đồng bộ lần đầu; chọn Tất cả để lấy cả thư cũ hơn. Thư lớn hơn mức đã chọn chỉ tải phần đầu, chạm vào thư để tải đầy đủ. “Tối đa” là 25 MB mỗi thư. Tự động tải sẽ lưu HTML, ảnh và tệp đính kèm xuống máy ngay khi đồng bộ nên mở thư không cần mạng, nhưng tốn dung lượng máy và dữ liệu.")
+        var fmtIdx = if (Mail.viewPlain(this)) 1 else 0
+        label("Dạng thư (xem và tự tải)")
+        form.addView(segment(listOf("HTML (đầy đủ)", "Plain (chữ thuần)"), fmtIdx) { fmtIdx = it })
+        var layIdx = if (Mail.viewPc(this)) 0 else 1
+        label("Bố cục khi xem thư")
+        form.addView(segment(listOf("Như Outlook PC", "Vừa màn hình"), layIdx) { layIdx = it })
+        note("30 ngày: chỉ lấy thư gửi trong 30 ngày gần đây khi đồng bộ lần đầu; chọn Tất cả để lấy cả thư cũ hơn. Thư lớn hơn mức đã chọn chỉ tải phần đầu, chạm vào thư để tải đầy đủ. “Tối đa” là 25 MB mỗi thư. Tự động tải lưu thư và tệp đính kèm xuống máy ngay khi đồng bộ nên mở thư không cần mạng. HTML giữ định dạng và ảnh nhúng; Plain chỉ chữ, bỏ ảnh nhúng cho nhẹ. Khi xem thư vẫn chuyển qua lại được giữa hai dạng. Tốn dung lượng máy và dữ liệu.")
+        if (had) {
+            val info = tv("", 13f, ui.gray, false).apply { setPadding(0, px(8), 0, px(2)) }
+            fun stats() { val t = Mail.total(this); info.text = "Trên máy chủ: " + (if (t < 0) "?" else t.toString()) + " thư  ·  Đã đồng bộ về máy: " + Mail.stored(this) + " thư" }
+            stats()
+            form.addView(info)
+            form.addView(button("Đồng bộ lại toàn bộ thư") {
+                Mail.saveSync(this, histIdx == 1, mbs[mbIdx], autoFull.isChecked, fmtIdx == 1)
+                Mail.resync(this)
+                info.text = "Đang đồng bộ…"
+                info.postDelayed({ stats() }, 6000); info.postDelayed({ stats() }, 15000)
+            }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = px(8) })
+        }
 
         // ---- gửi thư ----
         section("Gửi thư (SMTP)")
@@ -629,7 +647,8 @@ class SettingsActivity : Activity() {
                     if (same.isChecked) "" else o[2], if (same.isChecked) "" else sPass.edit.text.toString(), from.edit.text.toString().trim())
             }
             Mail.savePush(this, push.isChecked, pushSecs[pushIdx], notif.isChecked)
-            Mail.saveSync(this, histIdx == 1, mbs[mbIdx], autoFull.isChecked)
+            Mail.saveSync(this, histIdx == 1, mbs[mbIdx], autoFull.isChecked, fmtIdx == 1)
+            Mail.saveLayout(this, layIdx == 0)
             Mail.syncAsync(this, 0L)
             dlg.dismiss(); render()
             toast("Đã lưu. VietHub đang tải thư, xem ở tab Mail.")

@@ -1,4 +1,4 @@
-# VietHub by HuyArs 1.65 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
+# VietHub by HuyArs 1.67 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
 
 Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đẩy lên GitHub để Actions tự build APK.
 
@@ -18,6 +18,19 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 
 Lần đầu: mở VietHub -> chạm khung cam -> bật "VietHub" trong "Truy cập thông báo". Nếu Android 13+ chặn
 (cài ngoài CH Play): Cài đặt > Ứng dụng > VietHub > ⋮ > Cho phép cài đặt bị hạn chế.
+
+## Mới trong 1.67
+- Màn hình đọc thư làm lại theo kiểu Outlook trên máy tính: đầu thư có tiêu đề lớn, ảnh chữ cái người gửi, địa chỉ, ngày giờ, dòng Tới và Cc (chạm để mở rộng); tệp đính kèm là các thẻ ngay dưới đầu thư (chạm để Mở hoặc Lưu); thanh vàng báo ảnh từ web đã bị chặn kèm nút “Tải ảnh”; nút “Trả lời” ngay trong thư.
+- Thân thư dàn ở bề rộng máy tính (860 px) rồi thu nhỏ vừa màn hình, nền trắng, phóng to bằng hai ngón hoặc chạm đúp. Nút “Bố cục” đổi sang chữ vừa màn hình điện thoại; nút “Dạng” đổi HTML / Plain.
+- Cài đặt > Hộp thư > Đồng bộ thư: thêm “Bố cục khi xem thư” (Như Outlook PC / Vừa màn hình), mặc định Như Outlook PC.
+
+## Mới trong 1.66
+- Sửa lỗi hộp thư có 66 thư nhưng chỉ đồng bộ một phần: bản cũ đã đánh dấu “đã thấy” cả những thư chưa tải về nên không bao giờ lấy lại. Lần chạy đầu của bản này tự quét lại toàn bộ hộp thư (thư đã có được giữ nguyên), mặc định lấy tất cả thư.
+- Sửa lỗi quét lại bị ghi đè khi push mail đang chạy cùng lúc với lúc bấm Lưu ở Cài đặt.
+- Mỗi thư là một dòng riêng trong tab Mail (trước đây thư cùng người gửi bị gộp thành một dòng nên nhìn như thiếu thư). Thư trả lời vẫn nằm cùng dòng với thư gốc.
+- Cài đặt > Hộp thư > Đồng bộ thư: thêm “Dạng thư” HTML (đầy đủ) hoặc Plain (chữ thuần, bỏ ảnh nhúng khi tự tải); khi xem thư có nút chuyển qua lại giữa HTML và Plain.
+- Hiện số thư trên máy chủ và số thư đã đồng bộ về máy, kèm nút “Đồng bộ lại toàn bộ thư”.
+- Mặc định mới: đồng bộ tất cả thư, giới hạn 10 MB mỗi thư.
 
 ## Mới trong 1.65
 - Tab Mail: dòng đầu mỗi thư có biểu tượng thư nhỏ kèm tên tài khoản nhận thư (nhóm Mail trong tab Tất cả cũng hiện tài khoản); biểu tượng ứng dụng Mail riêng thay cho biểu tượng Android mặc định.

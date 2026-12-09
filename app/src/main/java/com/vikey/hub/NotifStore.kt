@@ -35,7 +35,10 @@ object NotifStore {
     private const val MAX = 3000
 
     /** Mã cuộc trò chuyện: cùng ứng dụng + cùng tên người gửi / nhóm (không có tên thì theo khoá thông báo). */
-    fun convId(pkg: String, title: String, key: String) = pkg + "|" + title.trim().lowercase().ifBlank { key }
+    fun convId(pkg: String, title: String, key: String) =
+        // thư: mỗi thư một dòng riêng (thư trả lời "mail:out:<giờ>|<uid>" thuộc cùng dòng với thư gốc)
+        if (pkg == Mail.PKG && !key.startsWith("mail:out:") || pkg == Mail.PKG && key.contains('|')) pkg + "|" + (if (key.startsWith("mail:out:")) key.substringAfter('|') else key.removePrefix("mail:"))
+        else pkg + "|" + title.trim().lowercase().ifBlank { key }
     private val items = ArrayList<Item>()
     private var loaded = false
     private var nextId = 1L

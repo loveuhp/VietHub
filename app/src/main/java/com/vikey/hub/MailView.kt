@@ -1,6 +1,7 @@
 package com.vikey.hub
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.Intent
@@ -12,6 +13,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
+import android.text.InputType
 import android.text.TextUtils
 import android.util.Base64
 import android.view.Gravity
@@ -22,6 +24,9 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.EditText
+import android.widget.HorizontalScrollView
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -33,16 +38,26 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Xem thư đầy đủ: tải về máy (HTML, ảnh nhúng, tệp đính kèm) rồi hiển thị trong WebView đã khoá
- * (không chạy JavaScript, không đọc file, mặc định chặn ảnh từ web để không bị theo dõi; bấm nút để tải ảnh).
+ * Xem thư đầy đủ như Outlook trên máy tính: tiêu đề, người gửi, Tới / Cc, thanh tệp đính kèm, rồi thân thư trong WebView đã khoá
+ * (không chạy JavaScript, không đọc file, mặc định chặn ảnh từ web để không bị theo dõi; bấm "Tải ảnh" để hiện).
+ * Bố cục "Như Outlook PC": thư dàn ở bề rộng máy tính rồi thu nhỏ vừa màn hình, phóng to bằng hai ngón hoặc chạm đúp.
  */
 class MailViewActivity : Activity() {
     private lateinit var ui: Ui
     private lateinit var web: WebView
     private lateinit var status: TextView
-    private lateinit var remoteBtn: TextView
-    private lateinit var attBox: LinearLayout
+    private lateinit var remoteBar: LinearLayout
+    private lateinit var attScroll: HorizontalScrollView
+    private lateinit var attRow: LinearLayout
+    private lateinit var fmtBtn: TextView
+    private lateinit var layBtn: TextView
+    private lateinit var toLine: TextView
+    private lateinit var ccLine: TextView
     private var html = ""
+    private var full: Mail.FullMail? = null
+    private var plainMode = false
+    private var pcMode = true
+    private var allowRemote = false
     private var saveFile: File? = null
     private val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
     private val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
@@ -51,6 +66,8 @@ class MailViewActivity : Activity() {
     private fun tv(text: String, sp: Float, color: Int, bold: Boolean) = TextView(this).apply {
         this.text = text; textSize = sp; setTextColor(color); if (bold) setTypeface(null, Typeface.BOLD)
     }
+    private fun theme() = if (ui.dark) AlertDialog.THEME_DEVICE_DEFAULT_DARK else AlertDialog.THEME_DEVICE_DEFAULT_LIGHT
+    private fun pill() = tv("", 13.5f, ui.blue, true).apply { setPadding(px(12), px(7), px(12), px(7)); background = ui.round(ui.segBg, 14); visibility = View.GONE }
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -62,29 +79,72 @@ class MailViewActivity : Activity() {
         val uid = item.key.removePrefix("mail:")
         val meta = item.meta.split("\n")
         val subject = meta.getOrNull(1).orEmpty().ifBlank { item.text.substringBefore(" — ") }
+        plainMode = Mail.viewPlain(this)
+        pcMode = Mail.viewPc(this)
 
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(ui.bg); fitsSystemWindows = true }
-        root.addView(tv("‹  Quay lại", 16f, ui.blue, true).apply { setPadding(px(18), px(12), px(18), px(8)); setOnClickListener { finish() } })
-        val head = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(18), px(2), px(18), px(8)) }
+
+        // thanh trên cùng: Quay lại · Trả lời
+        val bar = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(px(18), px(10), px(12), px(6)) }
+        bar.addView(tv("‹  Quay lại", 16f, ui.blue, true).apply { setOnClickListener { finish() } }, LinearLayout.LayoutParams(0, WRAP, 1f))
+        bar.addView(tv("↩  Trả lời", 15f, ui.blue, true).apply { setPadding(px(10), px(6), px(6), px(6)); setOnClickListener { replyDialog(item, uid) } })
+        root.addView(bar)
+
+        // đầu thư: tiêu đề, người gửi (ảnh chữ cái), ngày giờ, Tới / Cc
+        val head = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = ui.round(ui.cardBg, 18); setPadding(px(16), px(14), px(16), px(12)) }
         head.addView(tv(subject.ifBlank { "(Không có tiêu đề)" }, 19f, ui.tx, true))
-        head.addView(tv(item.title + (meta.getOrNull(0)?.takeIf { it.contains("@") }?.let { "  <$it>" } ?: ""), 13.5f, ui.gray, false).apply { setPadding(0, px(3), 0, 0) })
-        head.addView(tv(SimpleDateFormat("EEEE, dd/MM/yyyy HH:mm", Locale("vi")).format(Date(item.time)), 12.5f, ui.gray, false))
-        root.addView(head, LinearLayout.LayoutParams(MATCH, WRAP))
+        val who = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, px(12), 0, 0) }
+        who.addView(ImageView(this).apply { setImageDrawable(InitialDrawable(InitialDrawable.initials(item.title), item.title, ui.dark)) },
+            LinearLayout.LayoutParams(px(42), px(42)).apply { rightMargin = px(12) })
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        col.addView(tv(item.title, 15.5f, ui.tx, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+        val addr = meta.getOrNull(0)?.takeIf { it.contains("@") }.orEmpty()
+        if (addr.isNotEmpty()) col.addView(tv(addr, 12.5f, ui.gray, false).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+        col.addView(tv(SimpleDateFormat("EEEE, dd/MM/yyyy HH:mm", Locale("vi")).format(Date(item.time)), 12.5f, ui.gray, false))
+        who.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
+        head.addView(who)
+        toLine = tv("", 12.5f, ui.gray, false).apply {
+            setPadding(0, px(8), 0, 0); visibility = View.GONE; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+            setOnClickListener { maxLines = if (maxLines == 1) 20 else 1 }
+        }
+        ccLine = tv("", 12.5f, ui.gray, false).apply {
+            setPadding(0, px(3), 0, 0); visibility = View.GONE; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+            setOnClickListener { maxLines = if (maxLines == 1) 20 else 1 }
+        }
+        head.addView(toLine); head.addView(ccLine)
+        root.addView(head, LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(px(12), px(2), px(12), px(6)) })
+
+        // nút đổi dạng (HTML / Plain) và bố cục (Máy tính / Điện thoại)
+        val pills = LinearLayout(this).apply { setPadding(px(12), 0, px(12), px(6)) }
+        fmtBtn = pill().apply { setOnClickListener { full?.let { plainMode = !plainMode; render(it) } } }
+        layBtn = pill().apply { setOnClickListener { full?.let { pcMode = !pcMode; render(it) } } }
+        pills.addView(fmtBtn, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = px(8) })
+        pills.addView(layBtn)
+        root.addView(pills)
+
+        // thanh tệp đính kèm (dưới đầu thư, như Outlook)
+        attRow = LinearLayout(this).apply { setPadding(px(12), px(2), px(12), px(6)) }
+        attScroll = HorizontalScrollView(this).apply { addView(attRow); visibility = View.GONE; isHorizontalScrollBarEnabled = false }
+        root.addView(attScroll)
+
         status = tv("Đang tải thư về máy…", 14f, ui.gray, false).apply { setPadding(px(18), px(8), px(18), px(8)) }
         root.addView(status)
-        remoteBtn = tv("🖼  Tải ảnh từ web trong thư này", 14f, ui.blue, true).apply {
-            setPadding(px(18), px(8), px(18), px(8)); visibility = View.GONE
-            setOnClickListener { visibility = View.GONE; web.settings.blockNetworkLoads = false; web.loadDataWithBaseURL("about:blank", html, "text/html", "utf-8", null) }
+
+        // thanh vàng báo đã chặn ảnh từ web
+        remoteBar = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL; background = ui.round(0xFFFFF4CE.toInt(), 10); setPadding(px(12), px(8), px(12), px(8)); visibility = View.GONE
         }
-        root.addView(remoteBtn)
+        remoteBar.addView(tv("Ảnh trong thư đã bị chặn để bảo vệ quyền riêng tư.", 12.5f, 0xFF3B3300.toInt(), false), LinearLayout.LayoutParams(0, WRAP, 1f))
+        remoteBar.addView(tv("Tải ảnh", 13.5f, ui.blue, true).apply { setPadding(px(10), px(4), px(2), px(4)); setOnClickListener { allowRemote = true; full?.let { render(it) } } })
+        root.addView(remoteBar, LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(px(12), 0, px(12), px(6)) })
+
         web = WebView(this).apply {
             setBackgroundColor(Color.WHITE)
             with(settings) {
                 javaScriptEnabled = false; allowFileAccess = false; allowContentAccess = false
                 blockNetworkLoads = true
-                builtInZoomControls = true; displayZoomControls = false
+                setSupportZoom(true); builtInZoomControls = true; displayZoomControls = false
                 useWideViewPort = true; loadWithOverviewMode = true
-                layoutAlgorithm = WebSettings.LayoutAlgorithm.TEXT_AUTOSIZING
             }
             webViewClient = object : WebViewClient() {
                 // chỉ mở liên kết khi người dùng chạm (tránh trang tự chuyển hướng); mở bằng ứng dụng ngoài, không điều hướng trong thư
@@ -94,9 +154,7 @@ class MailViewActivity : Activity() {
                 }
             }
         }
-        root.addView(web, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { setMargins(px(12), px(4), px(12), px(4)) })
-        attBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(18), px(8), px(18), px(10)); visibility = View.GONE }
-        root.addView(ScrollView(this).apply { addView(attBox) }, LinearLayout.LayoutParams(MATCH, WRAP))
+        root.addView(web, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { setMargins(px(12), px(2), px(12), px(8)) })
         setContentView(root)
 
         Thread {
@@ -111,39 +169,104 @@ class MailViewActivity : Activity() {
 
     /** Khi chưa tải được bản đầy đủ thì vẫn cho đọc bản chữ đã lưu. */
     private fun showText(t: String) {
-        html = wrap("<pre>" + TextUtils.htmlEncode(t.ifBlank { "(Không có nội dung)" }) + "</pre>")
+        html = wrap("<pre>" + TextUtils.htmlEncode(t.ifBlank { "(Không có nội dung)" }) + "</pre>", pcMode)
         web.loadDataWithBaseURL("about:blank", html, "text/html", "utf-8", null)
     }
 
-    private fun wrap(body: String) = "<html><head><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><style>" +
-        "body{font-family:sans-serif;word-wrap:break-word;margin:12px;color:#111;background:#fff}img{max-width:100%;height:auto}table{max-width:100%}pre{white-space:pre-wrap;font-family:sans-serif;font-size:15px}" +
-        "</style></head><body>" + body + "</body></html>"
+    /** Khung HTML của thư. Máy tính: bề rộng 860 rồi thu nhỏ vừa màn hình (như khung đọc của Outlook); Điện thoại: chữ vừa màn hình. */
+    private fun wrap(body: String, pc: Boolean): String {
+        val vp = if (pc) "width=860" else "width=device-width, initial-scale=1"
+        val fs = if (pc) "15px" else "16px"
+        val font = "'Segoe UI',Calibri,Roboto,Arial,sans-serif"
+        return "<html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"" + vp + "\"><style>" +
+            "body{font-family:" + font + ";font-size:" + fs + ";word-wrap:break-word;margin:" + (if (pc) "16px 20px" else "12px") + ";color:#1b1b1b;background:#fff}" +
+            "img{max-width:100%;height:auto}table{max-width:100%}" +
+            "pre{white-space:pre-wrap;font-family:" + font + ";font-size:" + fs + ";margin:0}" +
+            "</style></head><body>" + body + "</body></html>"
+    }
+
+    /** Bản chữ thuần của thư: phần text/plain nếu có, không thì lấy chữ từ bản HTML. */
+    private fun plainText(m: Mail.FullMail): String =
+        m.text.ifBlank {
+            if (m.html.isBlank()) "" else android.text.Html.fromHtml(m.html.replace(Regex("(?is)<(style|script|head)[^>]*>.*?</\\1>"), ""), android.text.Html.FROM_HTML_MODE_LEGACY).toString().trim()
+        }
+
+    /** Hiện thư theo dạng (HTML / Plain) và bố cục (Máy tính / Điện thoại) đang chọn. */
+    private fun render(m: Mail.FullMail) {
+        val asHtml = !plainMode && m.html.isNotBlank()
+        var body = if (asHtml) m.html else "<pre>" + TextUtils.htmlEncode(plainText(m).ifBlank { "(Thư không có nội dung)" }) + "</pre>"
+        if (asHtml) for (f in m.files) if (f.cid.isNotEmpty() && f.type.startsWith("image/") && f.size <= 3_000_000L) {
+            try { body = body.replace("cid:" + f.cid, "data:" + f.type + ";base64," + Base64.encodeToString(f.file.readBytes(), Base64.NO_WRAP), ignoreCase = true) } catch (e: Exception) { }
+        }
+        html = wrap(body, pcMode)
+        web.settings.layoutAlgorithm = if (pcMode) WebSettings.LayoutAlgorithm.NORMAL else WebSettings.LayoutAlgorithm.TEXT_AUTOSIZING
+        web.settings.blockNetworkLoads = !allowRemote
+        remoteBar.visibility = if (asHtml && !allowRemote && Regex("(?i)<img[^>]+src\\s*=\\s*[\"']?https?://").containsMatchIn(body)) View.VISIBLE else View.GONE
+        web.loadDataWithBaseURL("about:blank", html, "text/html", "utf-8", null)
+        fmtBtn.visibility = if (m.html.isNotBlank()) View.VISIBLE else View.GONE
+        fmtBtn.text = "Dạng: " + (if (asHtml) "HTML" else "Plain") + "  ⇄"
+        layBtn.visibility = View.VISIBLE
+        layBtn.text = "Bố cục: " + (if (pcMode) "Máy tính" else "Điện thoại") + "  ⇄"
+    }
 
     private fun show(m: Mail.FullMail) {
         status.visibility = View.GONE
-        var body = m.html
-        if (body.isBlank()) body = "<pre>" + TextUtils.htmlEncode(m.text.ifBlank { "(Thư không có nội dung)" }) + "</pre>"
-        for (f in m.files) if (f.cid.isNotEmpty() && f.type.startsWith("image/") && f.size <= 3_000_000L) {
-            try { body = body.replace("cid:" + f.cid, "data:" + f.type + ";base64," + Base64.encodeToString(f.file.readBytes(), Base64.NO_WRAP), ignoreCase = true) } catch (e: Exception) { }
-        }
-        html = wrap(body)
-        remoteBtn.visibility = if (Regex("(?i)<img[^>]+src\\s*=\\s*[\"']?https?://").containsMatchIn(body)) View.VISIBLE else View.GONE
-        web.loadDataWithBaseURL("about:blank", html, "text/html", "utf-8", null)
+        full = m
+        if (m.to.isNotBlank()) { toLine.text = "Tới: " + m.to; toLine.visibility = View.VISIBLE }
+        if (m.cc.isNotBlank()) { ccLine.text = "Cc: " + m.cc; ccLine.visibility = View.VISIBLE }
+        render(m)
 
         val atts = m.files.filter { !it.inline }
         if (atts.isEmpty()) return
-        attBox.visibility = View.VISIBLE
-        attBox.addView(tv("Tệp đính kèm (${atts.size})", 14f, ui.gray, true).apply { setPadding(0, 0, 0, px(4)) })
+        attScroll.visibility = View.VISIBLE
+        attRow.removeAllViews()
         for (f in atts) {
-            val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, px(6), 0, px(6)) }
-            val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            col.addView(tv(f.name, 14.5f, ui.tx, false).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.MIDDLE })
-            col.addView(tv(size(f.size), 12f, ui.gray, false))
-            row.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
-            row.addView(tv("Mở", 15f, ui.blue, true).apply { setPadding(px(12), px(8), px(12), px(8)); setOnClickListener { open(f) } })
-            row.addView(tv("Lưu", 15f, ui.blue, true).apply { setPadding(px(12), px(8), px(4), px(8)); setOnClickListener { save(f) } })
-            attBox.addView(row)
+            val chip = tv(icon(f) + " " + f.name + "  ·  " + size(f.size), 13f, ui.tx, false).apply {
+                maxLines = 1; ellipsize = TextUtils.TruncateAt.MIDDLE; maxWidth = px(280)
+                setPadding(px(12), px(8), px(12), px(8)); background = ui.round(ui.cardBg, 12)
+                setOnClickListener {
+                    AlertDialog.Builder(this@MailViewActivity, theme()).setTitle(f.name)
+                        .setItems(arrayOf("Mở", "Lưu vào máy…")) { _, which -> if (which == 0) open(f) else save(f) }.show()
+                }
+            }
+            attRow.addView(chip, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = px(8) })
         }
+    }
+
+    private fun icon(f: Mail.MailFile): String = when (f.name.substringAfterLast('.', "").lowercase()) {
+        "pdf" -> "📕"
+        "doc", "docx", "rtf", "txt" -> "📝"
+        "xls", "xlsx", "csv" -> "📊"
+        "ppt", "pptx" -> "📽"
+        "zip", "rar", "7z" -> "🗜"
+        "jpg", "jpeg", "png", "gif", "webp", "bmp" -> "🖼"
+        else -> "📎"
+    }
+
+    /** Trả lời thư ngay trong màn hình đọc (qua SMTP đã cài đặt). */
+    private fun replyDialog(item: NotifStore.Item, uid: String) {
+        if (!Mail.smtpConfigured(this)) { Toast.makeText(this, "Chưa cài đặt gửi thư (SMTP). Vào Cài đặt > Hộp thư.", Toast.LENGTH_LONG).show(); return }
+        val et = EditText(this).apply {
+            hint = "Nội dung trả lời"; minLines = 4; gravity = Gravity.TOP; setTextColor(ui.tx); setHintTextColor(ui.gray)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        }
+        val box = LinearLayout(this).apply { setPadding(px(20), px(8), px(20), 0); addView(et, MATCH, WRAP) }
+        AlertDialog.Builder(this, theme()).setTitle("Trả lời " + item.title).setView(box)
+            .setPositiveButton("Gửi") { _, _ ->
+                val t = et.text.toString().trim()
+                if (t.isEmpty()) return@setPositiveButton
+                Toast.makeText(this, "Đang gửi…", Toast.LENGTH_SHORT).show()
+                Thread {
+                    val err = Mail.reply(applicationContext, item.meta, t)
+                    runOnUiThread {
+                        if (err == null) {
+                            val now = System.currentTimeMillis()
+                            NotifStore.addOutgoing(this, "mail:out:$now|$uid", Mail.PKG, Mail.APP, item.title, t, now)
+                            Toast.makeText(this, "Đã gửi thư trả lời", Toast.LENGTH_SHORT).show()
+                        } else Toast.makeText(this, err, Toast.LENGTH_LONG).show()
+                    }
+                }.start()
+            }.setNegativeButton("Huỷ", null).show()
     }
 
     private fun size(n: Long) = if (n >= 1_000_000) "%.1f MB".format(n / 1_000_000.0) else "${maxOf(1L, n / 1000)} KB"

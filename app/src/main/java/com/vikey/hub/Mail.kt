@@ -63,19 +63,34 @@ object Mail {
     fun lastSync(ctx: Context) = sp(ctx).getLong("last", 0L)
 
     // ---- đồng bộ thư cũ / dung lượng / tự tải ----
-    /** false = chỉ thư trong 30 ngày gần đây, true = đồng bộ tất cả thư trên máy chủ. */
-    fun histAll(ctx: Context) = sp(ctx).getBoolean("histAll", false)
+    /** false = chỉ thư trong 30 ngày gần đây, true = đồng bộ tất cả thư trên máy chủ (mặc định). */
+    fun histAll(ctx: Context) = sp(ctx).getBoolean("histAll", true)
     /** Dung lượng tối đa của một thư để đồng bộ (MB): 2, 5, 10 hoặc 25 (= tối đa). Thư lớn hơn chỉ tải phần đầu. */
-    fun maxMb(ctx: Context) = sp(ctx).getInt("maxMb", 5)
+    fun maxMb(ctx: Context) = sp(ctx).getInt("maxMb", 10)
     fun autoFull(ctx: Context) = sp(ctx).getBoolean("autoFull", false)
+    /** true = xem / tải thư dạng Plain (chữ thuần, nhẹ); false = HTML đầy đủ (ảnh nhúng, định dạng). */
+    fun viewPlain(ctx: Context) = sp(ctx).getBoolean("viewPlain", false)
+    /** true = bố cục như Outlook trên máy tính (thu nhỏ vừa màn hình, phóng to bằng hai ngón); false = chữ vừa màn hình điện thoại. */
+    fun viewPc(ctx: Context) = sp(ctx).getBoolean("viewPc", true)
+    fun saveLayout(ctx: Context, pc: Boolean) { sp(ctx).edit().putBoolean("viewPc", pc).apply() }
+    /** Số thư trên máy chủ ở lần kiểm tra gần nhất (-1 nếu chưa biết) và số thư đã về máy. */
+    fun total(ctx: Context) = sp(ctx).getInt("total", -1)
+    fun stored(ctx: Context) = NotifStore.snapshot(ctx).count { it.pkg == PKG && !it.out }
 
-    fun saveSync(ctx: Context, histAll: Boolean, maxMb: Int, autoFull: Boolean) {
+    fun saveSync(ctx: Context, histAll: Boolean, maxMb: Int, autoFull: Boolean, plain: Boolean) {
         val p = sp(ctx)
         // chuyển từ "30 ngày" sang "tất cả": quét lại danh sách để lấy thêm thư cũ (thư đã có trên máy không bị tải lại)
-        val widen = histAll && !p.getBoolean("histAll", false)
-        val e = p.edit().putBoolean("histAll", histAll).putInt("maxMb", maxMb).putBoolean("autoFull", autoFull)
-        if (widen) e.putString("seen", "[]").putBoolean("init", false)
+        val widen = histAll && !p.getBoolean("histAll", true)
+        val e = p.edit().putBoolean("histAll", histAll).putInt("maxMb", maxMb).putBoolean("autoFull", autoFull).putBoolean("viewPlain", plain)
+        if (widen) e.putString("seen", "[]").putBoolean("init", false).putInt("gen", p.getInt("gen", 0) + 1)
         e.apply()
+    }
+
+    /** Quét lại toàn bộ hộp thư: thư đã có trên máy giữ nguyên, thư chưa có được tải về. */
+    fun resync(ctx: Context) {
+        val p = sp(ctx)
+        p.edit().putString("seen", "[]").putBoolean("init", false).putInt("gen", p.getInt("gen", 0) + 1).apply()
+        syncAsync(ctx, 0L)
     }
 
     /** Lưu cấu hình. pass rỗng = giữ mật khẩu cũ. Đổi máy chủ / tài khoản thì bắt đầu lại danh sách thư đã thấy. */
@@ -84,7 +99,7 @@ object Mail {
         val changed = p.getString("host", "") != host || p.getString("user", "") != user
         val e = p.edit().putString("host", host).putInt("port", port).putString("sec", sec).putString("user", user).putInt("minutes", minutes)
         if (pass.isNotEmpty()) e.putString("pass", MailCrypt.enc(pass))
-        if (changed) e.putString("seen", "[]").putBoolean("init", false).putString("err", "")
+        if (changed) e.putString("seen", "[]").putBoolean("init", false).putString("err", "").putInt("gen", p.getInt("gen", 0) + 1)
         e.apply()
         schedule(ctx, true)
     }
@@ -135,13 +150,19 @@ object Mail {
         if (running) return null
         running = true
         val p = sp(app)
+        var rerun = false
         try {
+            // bản cũ (trước 1.66) có thể đã đánh dấu "đã thấy" cả những thư chưa tải về: quét lại một lần, lấy tất cả thư
+            if (p.getInt("syncVer", 0) < 2)
+                p.edit().putInt("syncVer", 2).putBoolean("histAll", true).putString("seen", "[]").putBoolean("init", false).putInt("gen", p.getInt("gen", 0) + 1).apply()
+            val gen = p.getInt("gen", 0)
             val seen = HashSet<String>()
             try { val a = JSONArray(p.getString("seen", "[]")); for (i in 0 until a.length()) seen.add(a.getString(i)) } catch (e: Exception) { }
             val first = !p.getBoolean("init", false)          // lần đầu / đang quét lại: thư để ở trạng thái đã đọc, không báo
             val histAll = p.getBoolean("histAll", false)
-            val limit = p.getInt("maxMb", 5) * 1_000_000L
+            val limit = p.getInt("maxMb", 10) * 1_000_000L
             val auto = p.getBoolean("autoFull", false)
+            val plain = p.getBoolean("viewPlain", false)
             val fresh2 = ArrayList<String>()
             Pop3(c.host, c.port, c.sec).use { s ->
                 s.login(c.user, c.pass)
@@ -172,16 +193,18 @@ object Mail {
                         val big = size > limit
                         val raw = if (big) s.top(n, 80) else s.retr(n, (limit + limit / 8).toInt())
                         add(app, "mail:$uid", MailParse.parse(raw), first, if (big) size else 0L)?.let { fresh2.add(it) }
-                        if (auto && !big) try { saveLocal(app, uid, raw) } catch (e: IOException) { }
+                        if (auto && !big) try { saveLocal(app, uid, raw, plain) } catch (e: IOException) { }
                         done.add(uid)
                     } catch (e: IOException) { throw e } catch (e: Exception) { done.add(uid) }
                 }
                 val remaining = fresh.any { (uids[it] ?: "") !in done }
                 val keep = JSONArray()
                 for (u in uids.values) if (u in seen || u in done) keep.put(u)
-                p.edit().putString("seen", keep.toString()).putBoolean("init", !(first && remaining))
-                    .putLong("last", System.currentTimeMillis()).putString("err", "").apply()
-                if (auto) try { prefetch(app, s, uids, sizes, limit) } catch (e: Exception) { }
+                val ed = p.edit().putInt("total", uids.size).putLong("last", System.currentTimeMillis()).putString("err", "")
+                // cài đặt đổi giữa chừng (quét lại): không ghi đè danh sách "đã thấy", chạy lại ngay sau đó
+                if (p.getInt("gen", 0) == gen) ed.putString("seen", keep.toString()).putBoolean("init", !(first && remaining)) else rerun = true
+                ed.apply()
+                if (auto) try { prefetch(app, s, uids, sizes, limit, plain) } catch (e: Exception) { }
             }
             if (!first && fresh2.isNotEmpty() && p.getBoolean("notifyNew", true)) notifyNew(app, fresh2)
             return null
@@ -189,17 +212,21 @@ object Mail {
             val msg = explain(e)
             p.edit().putString("err", msg).apply()
             return msg
-        } finally { running = false }
+        } finally {
+            running = false
+            if (rerun) Thread { sync(app) }.start()
+        }
     }
 
     private fun dirOf(app: Context, uid: String) = File(File(app.filesDir, "hub/mail"), md5(uid))
 
     /** Lưu thư đầy đủ (.eml) và các tệp đính kèm / ảnh nhúng xuống máy: lần sau mở thư không cần mạng. */
-    private fun saveLocal(app: Context, uid: String, raw: String) {
+    private fun saveLocal(app: Context, uid: String, raw: String, plain: Boolean = false) {
         val dir = dirOf(app, uid)
         dir.mkdirs()
         val f = MailParse.full(raw)
         f.parts.forEachIndexed { i, pt ->
+            if (plain && pt.inline) return@forEachIndexed      // dạng Plain: bỏ ảnh nhúng cho nhẹ, vẫn giữ tệp đính kèm
             val out = File(dir, "f" + i + "_" + safe(pt.name))
             if (!out.exists() || out.length() != pt.bytes.size.toLong()) out.writeBytes(pt.bytes)
         }
@@ -207,7 +234,7 @@ object Mail {
     }
 
     /** Tự tải nốt các thư đã có trong danh sách nhưng chưa tải đầy đủ (mới bật tự tải, hoặc trước đó vượt giới hạn dung lượng). */
-    private fun prefetch(app: Context, s: Pop3, uids: Map<Int, String>, sizes: Map<Int, Int>, limit: Long) {
+    private fun prefetch(app: Context, s: Pop3, uids: Map<Int, String>, sizes: Map<Int, Int>, limit: Long, plain: Boolean) {
         val num = HashMap<String, Int>()
         for ((n, u) in uids) num[u] = n
         val todo = NotifStore.snapshot(app).filter { it.pkg == PKG && !it.out && it.key.startsWith("mail:") }
@@ -216,7 +243,7 @@ object Mail {
             .filter { u -> val n = num[u]; n != null && (sizes[n] ?: 0) <= limit && !File(dirOf(app, u), "message.eml").exists() }
             .take(20)
         for (u in todo) {
-            try { saveLocal(app, u, s.retr(num[u]!!, (limit + limit / 8).toInt())) }
+            try { saveLocal(app, u, s.retr(num[u]!!, (limit + limit / 8).toInt()), plain) }
             catch (e: IOException) { return }      // kết nối có thể đã lệch: để lượt sau
             catch (e: Exception) { }
         }
@@ -351,7 +378,7 @@ object Mail {
     // ---------- tải toàn bộ thư ----------
 
     class MailFile(val name: String, val type: String, val size: Long, val file: File, val inline: Boolean, val cid: String)
-    class FullMail(val html: String, val text: String, val files: List<MailFile>)
+    class FullMail(val html: String, val text: String, val files: List<MailFile>, val to: String = "", val cc: String = "")
 
     private fun md5(s: String) = MessageDigest.getInstance("MD5").digest(s.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
 
@@ -380,14 +407,16 @@ object Mail {
                 dir.mkdirs()
                 eml.writeText(raw, Charsets.ISO_8859_1)
             }
-            val f = MailParse.full(eml.readText(Charsets.ISO_8859_1))
+            val rawText = eml.readText(Charsets.ISO_8859_1)
+            val f = MailParse.full(rawText)
+            val hd = MailParse.heads(rawText.take(100_000))
             val files = ArrayList<MailFile>()
             f.parts.forEachIndexed { i, p ->
                 val out = File(dir, "f" + i + "_" + safe(p.name))
                 if (!out.exists() || out.length() != p.bytes.size.toLong()) out.writeBytes(p.bytes)
                 files.add(MailFile(p.name, p.type, p.bytes.size.toLong(), out, p.inline, p.cid))
             }
-            return FullMail(f.html, f.text, files) to null
+            return FullMail(f.html, f.text, files, hd.to, hd.cc) to null
         } catch (e: Exception) { return null to explain(e) }
     }
 

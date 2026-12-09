@@ -1301,7 +1301,7 @@ class MainActivity : Activity() {
                         send.isEnabled = true; send.text = "Gửi"
                         if (err == null) {
                             val now = System.currentTimeMillis()
-                            NotifStore.addOutgoing(this, "mail:out:$now", c.pkg, c.app, c.title, t, now)
+                            NotifStore.addOutgoing(this, "mail:out:$now|" + target?.key.orEmpty().removePrefix("mail:"), c.pkg, c.app, c.title, t, now)
                             chat.addView(bubble(t, true, now), LinearLayout.LayoutParams(MATCH, WRAP))
                             et.setText("")
                             scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }

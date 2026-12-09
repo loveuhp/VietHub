@@ -14,6 +14,14 @@ object MailParse {
     class Msg(val from: String, val addr: String, val subject: String, val date: Long, val body: String, val attach: List<String>,
               val msgId: String = "", val replyTo: String = "")
 
+    /** Người nhận (To) và đồng gửi (Cc) đã giải mã, để hiện ở đầu thư như Outlook. */
+    class Head(val to: String, val cc: String)
+
+    fun heads(raw: String): Head {
+        val (hdr, _) = split(raw.replace("\r\n", "\n").replace('\r', '\n'))
+        return Head(decodeWords(hdr["to"].orEmpty()).trim(), decodeWords(hdr["cc"].orEmpty()).trim())
+    }
+
     /** Một phần của thư: tệp đính kèm hoặc ảnh nhúng (cid). */
     class Part(val name: String, val type: String, val cid: String, val inline: Boolean, val bytes: ByteArray)
 

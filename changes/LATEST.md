@@ -1,6 +1,4 @@
-## Mới trong 1.65
-- Tab Mail: dòng đầu mỗi thư có biểu tượng thư nhỏ kèm tên tài khoản nhận thư (nhóm Mail trong tab Tất cả cũng hiện tài khoản); biểu tượng ứng dụng Mail riêng thay cho biểu tượng Android mặc định.
-- Cài đặt > Hộp thư > mục “Đồng bộ thư”: chọn lấy thư cũ trong 30 ngày gần đây hoặc tất cả; chuyển sang “Tất cả” sẽ quét lại để lấy thêm thư cũ (thư đã có không bị tải lại).
-- Giới hạn dung lượng mỗi thư khi đồng bộ: 2 MB, 5 MB, 10 MB hoặc tối đa (25 MB). Thư lớn hơn chỉ tải phần đầu, chạm vào thư để tải đầy đủ.
-- Tuỳ chọn tự động tải toàn bộ thư và tệp đính kèm xuống máy khi đồng bộ (mở thư không cần mạng); bật sau cũng tự tải nốt các thư đã có.
-- Đồng bộ nhiều thư chia theo lượt (mới nhất trước), thư chưa kịp tải sẽ được lấy tiếp ở lượt sau thay vì bị bỏ qua.
+## Mới trong 1.67
+- Màn hình đọc thư làm lại theo kiểu Outlook trên máy tính: đầu thư có tiêu đề lớn, ảnh chữ cái người gửi, địa chỉ, ngày giờ, dòng Tới và Cc (chạm để mở rộng); tệp đính kèm là các thẻ ngay dưới đầu thư (chạm để Mở hoặc Lưu); thanh vàng báo ảnh từ web đã bị chặn kèm nút “Tải ảnh”; nút “Trả lời” ngay trong thư.
+- Thân thư dàn ở bề rộng máy tính (860 px) rồi thu nhỏ vừa màn hình, nền trắng, phóng to bằng hai ngón hoặc chạm đúp. Nút “Bố cục” đổi sang chữ vừa màn hình điện thoại; nút “Dạng” đổi HTML / Plain.
+- Cài đặt > Hộp thư > Đồng bộ thư: thêm “Bố cục khi xem thư” (Như Outlook PC / Vừa màn hình), mặc định Như Outlook PC.
