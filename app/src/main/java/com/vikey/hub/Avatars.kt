@@ -57,6 +57,8 @@ object Avatars {
      */
     fun wanted(pkg: String, title: String): Boolean {
         val t = title.trim()
+        // thông báo nhật ký Zalo chỉ kèm biểu tượng Zalo (không phải avatar người đăng): không lưu, dùng avatar chat của người đó
+        if (ZaloDiary.personOf(t) != null) return false
         if (t.isEmpty() || ZaloDiary.isSharedTitle(t)) return false
         val f = Fmt.fold(t)
         return f != "zalo" && f != "facebook" && f != "messenger" && f != "nhat ky"
@@ -73,6 +75,15 @@ object Avatars {
             cache.remove(convId)
             NotifStore.refreshUi()
         } catch (e: Exception) { }
+    }
+
+    /**
+     * Avatar để hiện cho một cuộc trò chuyện. Dòng “Tên - Đã đăng nhật ký” của Zalo mượn avatar của cuộc chat cùng tên
+     * (nếu đã có), vì thông báo nhật ký chỉ kèm biểu tượng Zalo.
+     */
+    fun forConv(ctx: Context, pkg: String, title: String, convId: String): Bitmap? {
+        val person = if (pkg.startsWith("com.zing.zalo")) ZaloDiary.personOf(title) else null
+        return if (person != null) load(ctx, NotifStore.convId(pkg, person, "")) else load(ctx, convId)
     }
 
     /** Avatar đã lưu của cuộc trò chuyện, hoặc null. Có bộ nhớ đệm. */

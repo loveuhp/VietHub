@@ -1594,7 +1594,7 @@ class MainActivity : Activity() {
                     // hoặc biểu tượng ứng dụng (ứng dụng khác). Dòng riêng thay biểu tượng ứng dụng, dòng gom nhóm thêm cạnh chấm chưa đọc.
                     val showAva = prefs.getBoolean("avatar", true)
                     if (showAva) {
-                        val av = Avatars.load(this@MainActivity, c.conv)
+                        val av = Avatars.forConv(this@MainActivity, c.pkg, c.title, c.conv)
                         when {
                             av != null -> { h.ava.setPadding(0, 0, 0, 0); h.ava.background = null; h.ava.setImageBitmap(av) }
                             Avatars.isPeople(c.pkg) -> { h.ava.setPadding(0, 0, 0, 0); h.ava.background = null; h.ava.setImageDrawable(PersonDrawable(ui.dark)) }

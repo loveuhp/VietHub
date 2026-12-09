@@ -1,4 +1,4 @@
-# VietHub by HuyArs 1.59 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
+# VietHub by HuyArs 1.60 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
 
 Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đẩy lên GitHub để Actions tự build APK.
 
@@ -18,6 +18,9 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 
 Lần đầu: mở VietHub -> chạm khung cam -> bật "VietHub" trong "Truy cập thông báo". Nếu Android 13+ chặn
 (cài ngoài CH Play): Cài đặt > Ứng dụng > VietHub > ⋮ > Cho phép cài đặt bị hạn chế.
+
+## Mới trong 1.60
+- Sửa dòng “Tên - Đã đăng nhật ký” của Zalo hiện logo Zalo thay cho avatar: thông báo nhật ký chỉ kèm biểu tượng Zalo chứ không kèm avatar người đăng. Nay dòng này mượn avatar của cuộc chat cùng tên (nếu đã có), không thì hiện hình người chung.
 
 ## Mới trong 1.59
 - Avatar cho mọi ứng dụng, tất cả cùng một ô tròn 40dp. Có avatar thật trong thông báo thì hiện avatar; không có thì ứng dụng nhắn tin (Zalo, Facebook / Messenger, Telegram, WhatsApp, Viber, SMS) hiện hình người chung, ứng dụng khác hiện biểu tượng ứng dụng trong vòng tròn.

@@ -36,6 +36,17 @@ object ZaloDiary {
     /** Tiêu đề của một cuộc trò chuyện nhật ký (4 nhóm của 1.55, kể cả "Tên - Đã đăng nhật ký"). */
     fun isDiaryTitle(title: String): Boolean = title.trim().let { it.endsWith(SUFFIX) || it.endsWith(OLD_SUFFIX) || it in groups }
 
+    /** Tên người trong cuộc trò chuyện “Tên - Đã đăng nhật ký” (hoặc “Tên · Nhật ký” cũ), null nếu không phải. */
+    fun personOf(title: String): String? {
+        val t = title.trim()
+        val n = when {
+            t.endsWith(SUFFIX) -> t.removeSuffix(SUFFIX)
+            t.endsWith(OLD_SUFFIX) -> t.removeSuffix(OLD_SUFFIX)
+            else -> return null
+        }.trim()
+        return n.ifEmpty { null }
+    }
+
     /** Nhóm gộp nhiều người (“Zalo - Bày tỏ cảm xúc”, “Zalo - Bình Luận bài viết”, “Zalo - Nhắc đến/Gắn thẻ”). */
     fun isSharedTitle(title: String): Boolean = title.trim() in groups
 

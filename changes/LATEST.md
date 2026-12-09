@@ -1,3 +1,2 @@
-## Mới trong 1.59
-- Avatar cho mọi ứng dụng, tất cả cùng một ô tròn 40dp. Có avatar thật trong thông báo thì hiện avatar; không có thì ứng dụng nhắn tin (Zalo, Facebook / Messenger, Telegram, WhatsApp, Viber, SMS) hiện hình người chung, ứng dụng khác hiện biểu tượng ứng dụng trong vòng tròn.
-- Sửa avatar Zalo bị nhỏ và vuông: Zalo gửi avatar kèm viền trong suốt / trắng rất rộng nên khi bo tròn trông như ảnh vuông nhỏ lọt thỏm giữa vòng tròn. VietHub nay cắt bỏ viền đó rồi mới cắt vuông và bo tròn. Avatar lưu từ bản trước được bỏ để tải lại cho đúng, nên avatar hiện lại sau khi có thông báo mới của từng cuộc trò chuyện.
+## Mới trong 1.60
+- Sửa dòng “Tên - Đã đăng nhật ký” của Zalo hiện logo Zalo thay cho avatar: thông báo nhật ký chỉ kèm biểu tượng Zalo chứ không kèm avatar người đăng. Nay dòng này mượn avatar của cuộc chat cùng tên (nếu đã có), không thì hiện hình người chung.
