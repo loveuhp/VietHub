@@ -1590,13 +1590,20 @@ class MainActivity : Activity() {
                     val p = c.latest
                     h.dot.visibility = if (c.unread > 0) View.VISIBLE else View.INVISIBLE
                     h.icon.setImageDrawable(Icons.get(this@MainActivity, c.pkg))
-                    // avatar người gửi / nhóm (Zalo, Messenger, Facebook): avatar thật nếu thông báo có kèm, không thì hình người chung.
-                    // Luôn một ô tròn 40dp: dòng riêng thay biểu tượng ứng dụng, dòng gom nhóm thêm cạnh chấm chưa đọc.
-                    val showAva = prefs.getBoolean("avatar", true) && Avatars.supports(c.pkg)
-                    if (showAva) h.ava.setImageBitmap(null)
+                    // avatar tròn 40dp cho mọi ứng dụng: avatar thật nếu thông báo có kèm; không thì hình người chung (ứng dụng nhắn tin)
+                    // hoặc biểu tượng ứng dụng (ứng dụng khác). Dòng riêng thay biểu tượng ứng dụng, dòng gom nhóm thêm cạnh chấm chưa đọc.
+                    val showAva = prefs.getBoolean("avatar", true)
                     if (showAva) {
                         val av = Avatars.load(this@MainActivity, c.conv)
-                        if (av != null) h.ava.setImageBitmap(av) else h.ava.setImageDrawable(PersonDrawable(ui.dark))
+                        when {
+                            av != null -> { h.ava.setPadding(0, 0, 0, 0); h.ava.background = null; h.ava.setImageBitmap(av) }
+                            Avatars.isPeople(c.pkg) -> { h.ava.setPadding(0, 0, 0, 0); h.ava.background = null; h.ava.setImageDrawable(PersonDrawable(ui.dark)) }
+                            else -> {
+                                h.ava.setPadding(px(7), px(7), px(7), px(7))
+                                h.ava.background = ui.circle(if (ui.dark) Color.rgb(0x3A, 0x3F, 0x47) else Color.rgb(0xE6, 0xE9, 0xEE))
+                                h.ava.setImageDrawable(Icons.get(this@MainActivity, c.pkg))
+                            }
+                        }
                     } else h.ava.setImageDrawable(null)
                     h.ava.visibility = if (showAva) View.VISIBLE else View.GONE
                     if (!r.grouped) h.icon.visibility = if (showAva) View.GONE else View.VISIBLE

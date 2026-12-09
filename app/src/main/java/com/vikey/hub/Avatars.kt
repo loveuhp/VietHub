@@ -31,22 +31,31 @@ object Avatars {
     private const val REFRESH_MS = 6 * 3600_000L
     private val cache = LruCache<String, Bitmap>(80)
 
-    private fun dir(ctx: Context) = File(ctx.filesDir, "hub/ava").also { it.mkdirs() }
+    // ava2: bản 1.59 cắt bỏ viền trong suốt / trắng quanh avatar nên bỏ thư mục cũ "ava" (ảnh cũ có viền, nhìn nhỏ và vuông)
+    private fun dir(ctx: Context) = File(ctx.filesDir, "hub/ava2").also {
+        it.mkdirs()
+        File(ctx.filesDir, "hub/ava").takeIf { o -> o.exists() }?.deleteRecursively()
+    }
 
     private fun fileOf(ctx: Context, convId: String): File {
         val md = MessageDigest.getInstance("MD5").digest(convId.toByteArray(Charsets.UTF_8))
         return File(dir(ctx), md.joinToString("") { "%02x".format(it) } + ".jpg")
     }
 
-    /** Ứng dụng được hỗ trợ avatar. */
-    fun supports(pkg: String) = pkg.startsWith("com.zing.zalo") || pkg.startsWith("com.facebook.")
+    /** Mọi ứng dụng đều có avatar (ảnh thật nếu thông báo kèm, không thì hình dự phòng). */
+    @Suppress("UNUSED_PARAMETER")
+    fun supports(pkg: String) = true
+
+    /** Ứng dụng nhắn tin / mạng xã hội: hình dự phòng là hình người chung. Ứng dụng khác dự phòng bằng biểu tượng ứng dụng. */
+    fun isPeople(pkg: String) = pkg.startsWith("com.zing.zalo") || pkg.startsWith("com.facebook.") ||
+        pkg == "org.telegram.messenger" || pkg == "com.whatsapp" || pkg == "com.viber.voip" ||
+        pkg == "com.google.android.apps.messaging" || pkg == "com.samsung.android.messaging" || pkg == "com.skype.raider"
 
     /**
      * Có nên lấy avatar cho cuộc trò chuyện này không. Bỏ qua các nhóm gộp nhiều người của nhật ký Zalo
      * (“Zalo - Bày tỏ cảm xúc”...) và tiêu đề chung (“Zalo”, “Facebook”, “Messenger”) vì ảnh sẽ không thuộc về một người.
      */
     fun wanted(pkg: String, title: String): Boolean {
-        if (!supports(pkg)) return false
         val t = title.trim()
         if (t.isEmpty() || ZaloDiary.isSharedTitle(t)) return false
         val f = Fmt.fold(t)
@@ -109,20 +118,59 @@ object Avatars {
         val w = d.intrinsicWidth
         val h = d.intrinsicHeight
         if (w <= 0 || h <= 0) return null
-        val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val k = minOf(1f, 512f / maxOf(w, h))
+        val bw = (w * k).toInt().coerceAtLeast(1)
+        val bh = (h * k).toInt().coerceAtLeast(1)
+        val b = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
         val c = Canvas(b)
-        d.setBounds(0, 0, w, h)
+        d.setBounds(0, 0, bw, bh)
         d.draw(c)
         return b
+    }
+
+    private fun empty(p: Int): Boolean {
+        if (Color.alpha(p) < 24) return true
+        return Color.red(p) >= 245 && Color.green(p) >= 245 && Color.blue(p) >= 245
+    }
+
+    /**
+     * Zalo / Facebook hay đặt avatar vào một ảnh có viền trong suốt (hoặc trắng) rất rộng nên khi cắt tròn trông nhỏ và vuông.
+     * Tìm khung chứa phần có nội dung rồi cắt theo khung đó. Nếu khung quá nhỏ (dưới 30% cạnh ảnh, ví dụ avatar gần như toàn trắng) thì giữ nguyên ảnh.
+     */
+    private fun contentRect(bmp: Bitmap): Rect {
+        val w = bmp.width
+        val h = bmp.height
+        val full = Rect(0, 0, w, h)
+        if (w * h > 600_000) return full
+        val px = IntArray(w * h)
+        bmp.getPixels(px, 0, w, 0, 0, w, h)
+        var l = w; var t = h; var r = -1; var btm = -1
+        for (y in 0 until h) {
+            val o = y * w
+            for (x in 0 until w) {
+                if (!empty(px[o + x])) {
+                    if (x < l) l = x
+                    if (x > r) r = x
+                    if (y < t) t = y
+                    if (y > btm) btm = y
+                }
+            }
+        }
+        if (r < l || btm < t) return full
+        val rect = Rect(l, t, r + 1, btm + 1)
+        return if (minOf(rect.width(), rect.height()) < minOf(w, h) * 0.3f) full else rect
     }
 
     /** Cắt vuông ở giữa, thu về SIZE x SIZE, nền trắng (JPEG không có trong suốt). */
     private fun square(src0: Bitmap): ByteArray? {
         var src: Bitmap = src0
-        if (src0.config == Bitmap.Config.HARDWARE) src = src0.copy(Bitmap.Config.ARGB_8888, false) ?: return null
-        val side = minOf(src.width, src.height)
+        if (src0.config != Bitmap.Config.ARGB_8888) src = src0.copy(Bitmap.Config.ARGB_8888, false) ?: return null
+        val box = contentRect(src)
+        val side = minOf(box.width(), box.height())
         if (side <= 0) return null
-        val from = Rect((src.width - side) / 2, (src.height - side) / 2, (src.width + side) / 2, (src.height + side) / 2)
+        val cxb = (box.left + box.right) / 2
+        val cyb = (box.top + box.bottom) / 2
+        val from = Rect(cxb - side / 2, cyb - side / 2, cxb - side / 2 + side, cyb - side / 2 + side)
         val out = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
         val c = Canvas(out)
         c.drawColor(Color.WHITE)
