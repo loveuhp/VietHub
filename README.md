@@ -1,4 +1,4 @@
-# VietHub by HuyArs 1.67 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
+# VietHub by HuyArs 1.68 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
 
 Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đẩy lên GitHub để Actions tự build APK.
 
@@ -18,6 +18,9 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 
 Lần đầu: mở VietHub -> chạm khung cam -> bật "VietHub" trong "Truy cập thông báo". Nếu Android 13+ chặn
 (cài ngoài CH Play): Cài đặt > Ứng dụng > VietHub > ⋮ > Cho phép cài đặt bị hạn chế.
+
+## Mới trong 1.68
+- Chạm vào một thư trong tab Mail mở thẳng màn hình đọc thư đầy đủ (kiểu Outlook), bỏ bước hộp thoại trung gian và thao tác chạm “Mở thư đầy đủ”.
 
 ## Mới trong 1.67
 - Màn hình đọc thư làm lại theo kiểu Outlook trên máy tính: đầu thư có tiêu đề lớn, ảnh chữ cái người gửi, địa chỉ, ngày giờ, dòng Tới và Cc (chạm để mở rộng); tệp đính kèm là các thẻ ngay dưới đầu thư (chạm để Mở hoặc Lưu); thanh vàng báo ảnh từ web đã bị chặn kèm nút “Tải ảnh”; nút “Trả lời” ngay trong thư.

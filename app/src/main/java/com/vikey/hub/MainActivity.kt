@@ -1028,7 +1028,11 @@ class MainActivity : Activity() {
 
     private fun onRowClick(r: Row) {
         when (r) {
-            is Row.Conv -> showConversation(r.c)
+            is Row.Conv -> {
+                // thư: mở thẳng màn hình đọc thư đầy đủ, không qua hộp thoại trung gian
+                val mail = if (r.c.pkg == Mail.PKG) r.c.items.filter { !it.out && it.key.startsWith("mail:") }.maxByOrNull { it.time } else null
+                if (mail != null) startActivity(Intent(this, MailViewActivity::class.java).putExtra("id", mail.id)) else showConversation(r.c)
+            }
             is Row.More -> { if (!expanded.remove(r.pkg)) expanded.add(r.pkg); refresh() }
             is Row.App -> changeTab("pkg:" + r.pkg, 1)
             is Row.Head -> {
