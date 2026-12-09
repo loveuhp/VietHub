@@ -25,6 +25,7 @@ import android.widget.EditText
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.MultiAutoCompleteTextView
 import android.widget.TextView
 import android.widget.Toast
 import org.json.JSONObject
@@ -77,10 +78,10 @@ class MailComposeActivity : Activity() {
     private fun theme() = if (ui.dark) AlertDialog.THEME_DEVICE_DEFAULT_DARK else AlertDialog.THEME_DEVICE_DEFAULT_LIGHT
     private fun pill(t: String) = tv(t, 13.5f, ui.blue, true).apply { setPadding(px(12), px(7), px(12), px(7)); background = ui.round(ui.segBg, 14) }
 
-    private fun field(label: String, hint: String, type: Int): Pair<LinearLayout, EditText> {
+    private fun field(label: String, hint: String, type: Int, suggest: Boolean = false): Pair<LinearLayout, EditText> {
         val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, px(2), 0, px(2)) }
         if (label.isNotEmpty()) row.addView(tv(label, 13.5f, ui.gray, false).apply { minWidth = px(54) })
-        val et = EditText(this).apply {
+        val et = (if (suggest) MultiAutoCompleteTextView(this).apply { setTokenizer(MultiAutoCompleteTextView.CommaTokenizer()); threshold = 1; setDropDownBackgroundDrawable(ui.round(ui.cardBg, 12)) } else EditText(this)).apply {
             this.hint = hint; setHintTextColor(ui.gray); setTextColor(ui.tx); textSize = 15f; background = null; inputType = type
             setPadding(0, px(8), 0, px(8))
         }
@@ -130,10 +131,10 @@ class MailComposeActivity : Activity() {
         who.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
         who.addView(tv("Cc", 13.5f, ui.blue, true).apply { setPadding(px(10), px(6), px(2), px(6)); setOnClickListener { ccRow.visibility = View.VISIBLE; ccEt.requestFocus() } })
         head.addView(who)
-        val toRow = field("Tới:", "người nhận", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS or InputType.TYPE_TEXT_FLAG_MULTI_LINE)
+        val toRow = field("Tới:", "người nhận", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS or InputType.TYPE_TEXT_FLAG_MULTI_LINE, true)
         toEt = toRow.second; if (!fwd) toEt.setText(addr) else toEt.requestFocus()
         head.addView(toRow.first)
-        val cr = field("Cc:", "cách nhau bằng dấu phẩy", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS or InputType.TYPE_TEXT_FLAG_MULTI_LINE)
+        val cr = field("Cc:", "cách nhau bằng dấu phẩy", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS or InputType.TYPE_TEXT_FLAG_MULTI_LINE, true)
         ccRow = cr.first; ccEt = cr.second; ccRow.visibility = View.GONE
         head.addView(ccRow)
         root.addView(head, LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(px(12), px(2), px(12), px(6)) })
@@ -177,26 +178,31 @@ class MailComposeActivity : Activity() {
                 }
             }
         }
-        val webLp = LinearLayout.LayoutParams(MATCH, 0, 1f).apply { setMargins(px(12), px(2), px(12), px(100)) }
+        val webLp = LinearLayout.LayoutParams(MATCH, 0, 1f).apply { setMargins(px(12), px(2), px(12), px(64)) }
         root.addView(web, webLp)
         val outer = android.widget.FrameLayout(this).apply { setBackgroundColor(ui.bg); fitsSystemWindows = true }
         outer.addView(root, android.widget.FrameLayout.LayoutParams(MATCH, MATCH))
-        val barLp = android.widget.FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM).apply { setMargins(px(22), 0, px(22), px(14)) }
+        val barLp = android.widget.FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM).apply { setMargins(px(22), 0, px(22), px(12)) }
         outer.addView(bar, barLp)
         setContentView(outer)
-        // khi bàn phím mở: thanh nổi thu gọn còn icon (ẩn nhãn, sát đáy) để nhường chỗ soạn thư
+        // khi bàn phím mở: thanh nổi sát đáy hơn để nhường chỗ soạn thư
         var compact = false
         outer.viewTreeObserver.addOnGlobalLayoutListener {
             val r = android.graphics.Rect(); outer.getWindowVisibleDisplayFrame(r)
             val kb = outer.rootView.height - r.bottom > px(160)
             if (kb != compact) {
                 compact = kb
-                for (c in listOf(cancel, sendBtn as LinearLayout)) c.getChildAt(1).visibility = if (kb) View.GONE else View.VISIBLE
-                barLp.bottomMargin = if (kb) px(6) else px(14); bar.layoutParams = barLp
-                webLp.bottomMargin = if (kb) px(64) else px(100); web.layoutParams = webLp
+                barLp.bottomMargin = if (kb) px(6) else px(12); bar.layoutParams = barLp
+                webLp.bottomMargin = if (kb) px(52) else px(64); web.layoutParams = webLp
             }
         }
 
+        loadContacts()
+        val hp = getSharedPreferences("hub", MODE_PRIVATE)
+        if (!MailContacts.hasPhonePermission(this) && !hp.getBoolean("askedContacts", false)) {
+            hp.edit().putBoolean("askedContacts", true).apply()
+            try { requestPermissions(arrayOf(android.Manifest.permission.READ_CONTACTS), 61) } catch (e: Exception) { }
+        }
         web.loadDataWithBaseURL("about:blank", editorPage(), "text/html", "utf-8", null)
 
         // nạp thư gốc (đã lưu trên máy nên nhanh) để trích dẫn
@@ -241,6 +247,24 @@ class MailComposeActivity : Activity() {
                 if (pageReady) js("setQuote(" + JSONObject.quote(q) + ");") else pendingQuote = q
             }
         }.start()
+    }
+
+    /** Nạp danh bạ gợi ý (người gửi trong hộp thư, địa chỉ đã gửi, danh bạ điện thoại nếu được cấp quyền) ở luồng nền. */
+    private fun loadContacts() {
+        Thread {
+            val list = MailContacts.load(applicationContext)
+            runOnUiThread {
+                if (isFinishing) return@runOnUiThread
+                val ad = ContactAdapter(this, ui, list)
+                (toEt as? MultiAutoCompleteTextView)?.setAdapter(ad)
+                (ccEt as? MultiAutoCompleteTextView)?.setAdapter(ad)
+            }
+        }.start()
+    }
+
+    override fun onRequestPermissionsResult(req: Int, perms: Array<out String>, res: IntArray) {
+        super.onRequestPermissionsResult(req, perms, res)
+        if (req == 61 && res.isNotEmpty() && res[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) loadContacts()
     }
 
     private fun js(code: String) { try { web.evaluateJavascript(code, null) } catch (e: Exception) { } }
@@ -398,6 +422,7 @@ class MailComposeActivity : Activity() {
                 runOnUiThread {
                     sending = false; sendBtn.alpha = 1f
                     if (err == null) {
+                        MailContacts.remember(app, to + cc)
                         val now = System.currentTimeMillis()
                         NotifStore.addOutgoing(this, "mail:out:$now|$uid", Mail.PKG, Mail.APP, itemTitle, text0.take(400), now)
                         Toast.makeText(this, if (fwd) "Đã chuyển tiếp thư" else "Đã gửi thư trả lời", Toast.LENGTH_SHORT).show()

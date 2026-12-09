@@ -1,3 +1,10 @@
+## Mới trong 1.76
+- Sửa lỗi biên dịch ở gợi ý danh bạ (MailContacts) làm bản 1.75 build APK thất bại.
+
+## Mới trong 1.75
+- Thanh nút nổi ở đáy (đọc thư / soạn thư) thấp đi một nửa (khoảng 36dp): icon và nhãn xếp ngang trong một viên thuốc gọn.
+- Soạn thư: ô Tới / Cc có gợi ý địa chỉ khi gõ (tìm không phân biệt dấu) từ người gửi trong hộp thư, địa chỉ đã từng gửi tới và email trong danh bạ điện thoại (hỏi quyền đọc danh bạ một lần; từ chối thì vẫn dùng hai nguồn đầu). Chọn gợi ý chỉ chèn địa chỉ; nhiều người nhận cách nhau bằng dấu phẩy.
+
 ## Mới trong 1.74
 - Chuyển các nút Quay lại / Trả lời / Chuyển tiếp (màn hình đọc thư) và Huỷ / Gửi (màn hình soạn thư) xuống đáy, dạng thanh nổi giống thanh Tab: thẻ bo tròn đổ bóng, icon phẳng nét mảnh ở trên và nhãn ở dưới; Gửi là ô xanh đặc. Khi mở bàn phím ở màn hình soạn, thanh thu gọn còn icon để nhường chỗ.
 
