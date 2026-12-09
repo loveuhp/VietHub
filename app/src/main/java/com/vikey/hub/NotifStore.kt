@@ -24,7 +24,9 @@ object NotifStore {
         /** Là thông báo cuộc gọi (nhỡ / đến). */
         var call: Boolean = false,
         /** Người gửi đã thu hồi tin này sau khi VietHub nhận được: vẫn giữ nội dung gốc để bạn đọc. */
-        var recalled: Boolean = false
+        var recalled: Boolean = false,
+        /** Dữ liệu riêng của nguồn tin (thư POP3: địa chỉ người gửi, tiêu đề, Message-ID để trả lời). */
+        var meta: String = ""
     ) {
         /** Cuộc trò chuyện: cùng ứng dụng + cùng tên người gửi / nhóm. */
         val conv: String get() = convId(pkg, title, key)
@@ -55,7 +57,7 @@ object NotifStore {
                 o.getLong("id"), o.getString("key"), o.getString("pkg"), o.optString("app"),
                 o.optString("title"), o.optString("text"), o.getLong("time"),
                 o.optBoolean("read"), o.optBoolean("pinned"), o.optString("full"), o.optBoolean("out"),
-                o.optString("img"), o.optBoolean("call"), o.optBoolean("recalled")
+                o.optString("img"), o.optBoolean("call"), o.optBoolean("recalled"), o.optString("meta")
             ))
         }
         return out
@@ -66,7 +68,7 @@ object NotifStore {
         for (n in items) a.put(JSONObject()
             .put("id", n.id).put("key", n.key).put("pkg", n.pkg).put("app", n.app)
             .put("title", n.title).put("text", n.text).put("time", n.time)
-            .put("read", n.read).put("pinned", n.pinned).put("full", n.full).put("out", n.out).put("img", n.img).put("call", n.call).put("recalled", n.recalled))
+            .put("read", n.read).put("pinned", n.pinned).put("full", n.full).put("out", n.out).put("img", n.img).put("call", n.call).put("recalled", n.recalled).put("meta", n.meta))
         return a
     }
 
@@ -189,10 +191,11 @@ object NotifStore {
     }
 
     /** Thêm một thư POP3 (khoá "mail:<uid>" là duy nhất; thư đã có thì bỏ qua). */
-    @Synchronized fun addMail(ctx: Context, key: String, pkg: String, app: String, title: String, text: String, time: Long, full: String, read: Boolean): Long {
+    @Synchronized fun addMail(ctx: Context, key: String, pkg: String, app: String, title: String, text: String, time: Long, full: String, read: Boolean, meta: String = ""): Long {
         load(ctx)
         if (items.any { it.key == key }) return 0L
         val item = Item(nextId++, key, pkg, app, title, text, time, read, false, full)
+        item.meta = meta
         items.add(0, item)
         trim(ctx)
         changed(ctx)

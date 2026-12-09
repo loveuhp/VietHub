@@ -1,5 +1,10 @@
 package com.vikey.hub
 
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Intent
 import android.app.job.JobInfo
 import android.app.job.JobParameters
 import android.app.job.JobScheduler
@@ -10,27 +15,19 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import org.json.JSONArray
-import java.io.BufferedInputStream
-import java.io.ByteArrayOutputStream
-import java.io.Closeable
 import java.io.EOFException
+import java.io.File
 import java.io.IOException
-import java.io.InputStream
-import java.io.OutputStream
-import java.net.InetSocketAddress
-import java.net.Socket
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
+import java.security.MessageDigest
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
-import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SSLException
 import javax.net.ssl.SSLPeerUnverifiedException
-import javax.net.ssl.SSLSocket
-import javax.net.ssl.SSLSocketFactory
 
 /**
  * Hộp thư POP3: VietHub tự tải thư mới về và đưa vào danh sách như một ứng dụng “Mail”.
@@ -81,6 +78,8 @@ object Mail {
         sp(ctx).edit().clear().apply()
         schedule(ctx, true)
         NotifStore.deleteApp(ctx, PKG)
+        try { File(ctx.filesDir, "hub/mail").deleteRecursively() } catch (e: Exception) { }
+        applyPush(ctx)
     }
 
     /** Hẹn giờ kiểm tra thư định kỳ (tối thiểu 15 phút theo giới hạn của Android). */
@@ -124,6 +123,7 @@ object Mail {
             val seen = HashSet<String>()
             try { val a = JSONArray(p.getString("seen", "[]")); for (i in 0 until a.length()) seen.add(a.getString(i)) } catch (e: Exception) { }
             val first = !p.getBoolean("init", false)
+            val fresh2 = ArrayList<String>()
             Pop3(c.host, c.port, c.sec).use { s ->
                 s.login(c.user, c.pass)
                 val uids = s.uidl()
@@ -133,12 +133,13 @@ object Mail {
                 for (n in fresh.takeLast(if (first) 15 else 50)) {
                     try {
                         val raw = if ((sizes[n] ?: 0) > 1_500_000) s.top(n, 80) else s.retr(n)
-                        add(app, "mail:" + uids[n], MailParse.parse(raw), first)
+                        add(app, "mail:" + uids[n], MailParse.parse(raw), first)?.let { fresh2.add(it) }
                     } catch (e: IOException) { throw e } catch (e: Exception) { }
                 }
                 val all = JSONArray(); for (u in uids.values) all.put(u)
                 p.edit().putString("seen", all.toString()).putBoolean("init", true).putLong("last", System.currentTimeMillis()).putString("err", "").apply()
             }
+            if (!first && fresh2.isNotEmpty() && p.getBoolean("notifyNew", true)) notifyNew(app, fresh2)
             return null
         } catch (e: Exception) {
             val msg = explain(e)
@@ -147,7 +148,8 @@ object Mail {
         } finally { running = false }
     }
 
-    private fun add(ctx: Context, key: String, m: MailParse.Msg, read: Boolean) {
+    /** Thêm thư vào danh sách. Trả về "người gửi\ntiêu đề" nếu là thư mới, null nếu đã có. */
+    private fun add(ctx: Context, key: String, m: MailParse.Msg, read: Boolean): String? {
         val title = m.from.ifBlank { m.addr }.ifBlank { "(Không rõ người gửi)" }
         val subject = m.subject.ifBlank { "(Không có tiêu đề)" }
         val snippet = m.body.replace(Regex("\\s+"), " ").trim().take(140)
@@ -159,7 +161,9 @@ object Mail {
         }
         val now = System.currentTimeMillis()
         val t = if (m.date in 1..now) m.date else now
-        NotifStore.addMail(ctx, key, PKG, APP, title, text, t, full, read)
+        val meta = (m.replyTo.ifBlank { m.addr }) + "\n" + m.subject + "\n" + m.msgId
+        val id = NotifStore.addMail(ctx, key, PKG, APP, title, text, t, full, read, meta)
+        return if (id > 0) title + "\n" + subject else null
     }
 
     /** Thử đăng nhập (không tải thư). Trả về câu kết quả. */
@@ -171,6 +175,146 @@ object Mail {
                 "Kết nối thành công: có $n thư trên máy chủ."
             }
         } catch (e: Exception) { explain(e) }
+
+    // ---------- gửi thư (SMTP) ----------
+
+    class SmtpCfg(val host: String, val port: Int, val sec: String, val user: String, val pass: String, val from: String)
+
+    fun smtpHost(ctx: Context) = sp(ctx).getString("smtpHost", "").orEmpty()
+    fun smtpPort(ctx: Context) = sp(ctx).getInt("smtpPort", 465)
+    fun smtpSec(ctx: Context) = sp(ctx).getString("smtpSec", "ssl") ?: "ssl"
+    fun smtpSame(ctx: Context) = sp(ctx).getBoolean("smtpSame", true)
+    fun smtpUser(ctx: Context) = sp(ctx).getString("smtpUser", "").orEmpty()
+    fun smtpFrom(ctx: Context) = sp(ctx).getString("from", "").orEmpty()
+
+    fun saveOut(ctx: Context, host: String, port: Int, sec: String, same: Boolean, user: String, pass: String, from: String) {
+        val e = sp(ctx).edit().putString("smtpHost", host).putInt("smtpPort", port).putString("smtpSec", sec)
+            .putBoolean("smtpSame", same).putString("smtpUser", user).putString("from", from)
+        if (pass.isNotEmpty()) e.putString("smtpPass", MailCrypt.enc(pass))
+        e.apply()
+    }
+
+    fun smtpCfg(ctx: Context): SmtpCfg? {
+        val p = sp(ctx)
+        val host = p.getString("smtpHost", "").orEmpty()
+        if (host.isBlank()) return null
+        val same = p.getBoolean("smtpSame", true)
+        val c = cfg(ctx)
+        val user = (if (same) c?.user else p.getString("smtpUser", "")).orEmpty()
+        val pass = (if (same) c?.pass else MailCrypt.dec(p.getString("smtpPass", "").orEmpty())).orEmpty()
+        if (user.isBlank() || pass.isBlank()) return null
+        val f = p.getString("from", "").orEmpty().trim()
+        val from = if (f.contains("@")) f else if (user.contains("@")) user else return null
+        return SmtpCfg(host, p.getInt("smtpPort", 465), p.getString("smtpSec", "ssl") ?: "ssl", user, pass, from)
+    }
+
+    fun smtpConfigured(ctx: Context) = smtpCfg(ctx) != null
+
+    /** Trả lời một thư. meta = "địa chỉ\ntiêu đề\nMessage-ID" của thư gốc. Trả về null nếu gửi được, hoặc câu lỗi. */
+    fun reply(ctx: Context, meta: String, text: String): String? {
+        val c = smtpCfg(ctx) ?: return "Chưa cài đặt gửi thư (SMTP). Vào Cài đặt > Hộp thư."
+        val p = meta.split("\n")
+        val to = p.getOrNull(0).orEmpty().trim()
+        if (!to.contains("@")) return "Thư này không có địa chỉ người gửi để trả lời."
+        val sub = p.getOrNull(1).orEmpty().trim().ifBlank { "(Không có tiêu đề)" }
+        val subject = if (sub.startsWith("Re:", true)) sub else "Re: $sub"
+        return try {
+            val data = MailSend.build(c.from, to, subject, text, p.getOrNull(2).orEmpty().trim())
+            Smtp(c.host, c.port, c.sec).use { s -> s.login(c.user, c.pass); s.send(c.from, to, data) }
+            null
+        } catch (e: Exception) { explain(e) }
+    }
+
+    fun testSmtp(host: String, port: Int, sec: String, user: String, pass: String): String =
+        try {
+            Smtp(host, port, sec).use { it.login(user, pass) }
+            "Kết nối gửi thư thành công: máy chủ chấp nhận đăng nhập."
+        } catch (e: Exception) { explain(e) }
+
+    // ---------- push mail ----------
+
+    fun pushOn(ctx: Context) = sp(ctx).getBoolean("push", false)
+    fun pushSec(ctx: Context) = sp(ctx).getInt("pushSec", 120)
+    fun notifyNewOn(ctx: Context) = sp(ctx).getBoolean("notifyNew", true)
+
+    fun savePush(ctx: Context, push: Boolean, sec: Int, notify: Boolean) {
+        sp(ctx).edit().putBoolean("push", push).putInt("pushSec", sec).putBoolean("notifyNew", notify).apply()
+        applyPush(ctx)
+    }
+
+    /** Bật / tắt dịch vụ nền “push mail” theo cài đặt. */
+    fun applyPush(ctx: Context) {
+        val app = ctx.applicationContext
+        try {
+            val i = Intent(app, MailPush::class.java)
+            if (pushOn(app) && configured(app)) app.startForegroundService(i) else app.stopService(i)
+        } catch (e: Exception) { }
+    }
+
+    private fun notifyNew(ctx: Context, list: List<String>) {
+        try {
+            val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
+            nm.createNotificationChannel(NotificationChannel("mailnew", "Thư mới", NotificationManager.IMPORTANCE_DEFAULT))
+            val one = list.size == 1
+            val f = list.first().split("\n")
+            val title = if (one) f[0] else "${list.size} thư mới"
+            val text = if (one) f.getOrElse(1) { "" } else list.take(3).joinToString("\n") { it.replace("\n", " · ") }
+            val pi = PendingIntent.getActivity(ctx, 0,
+                Intent(ctx, MainActivity::class.java).putExtra("openTab", "mail").addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            nm.notify(7301, Notification.Builder(ctx, "mailnew").setSmallIcon(R.drawable.ic_stat).setContentTitle(title)
+                .setContentText(text).setStyle(Notification.BigTextStyle().bigText(text)).setContentIntent(pi).setAutoCancel(true).build())
+        } catch (e: Exception) { }
+    }
+
+    /** Làm mới ngay (kéo xuống để làm mới): chạy ở luồng nền, gọi cb(lỗi hoặc null) ở luồng nền. */
+    fun syncNow(ctx: Context, cb: (String?) -> Unit) {
+        val app = ctx.applicationContext
+        Thread { cb(if (configured(app)) sync(app) else "Chưa thêm hộp thư") }.start()
+    }
+
+    // ---------- tải toàn bộ thư ----------
+
+    class MailFile(val name: String, val type: String, val size: Long, val file: File, val inline: Boolean, val cid: String)
+    class FullMail(val html: String, val text: String, val files: List<MailFile>)
+
+    private fun md5(s: String) = MessageDigest.getInstance("MD5").digest(s.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+
+    private fun safe(n: String): String {
+        val s = n.replace(Regex("[\\\\/:*?\"<>|\\u0000-\\u001f]"), "_").trim().take(80)
+        return s.ifEmpty { "tep" }
+    }
+
+    /**
+     * Tải toàn bộ một thư (HTML, ảnh nhúng, tệp đính kèm) về máy: lần đầu lấy từ máy chủ theo mã UIDL rồi lưu .eml,
+     * các lần sau đọc lại từ máy. Trả về (thư, lỗi).
+     */
+    fun loadFull(ctx: Context, uid: String): Pair<FullMail?, String?> {
+        val app = ctx.applicationContext
+        val dir = File(File(app.filesDir, "hub/mail"), md5(uid))
+        val eml = File(dir, "message.eml")
+        try {
+            if (!eml.exists()) {
+                val c = cfg(app) ?: return null to "Chưa thêm hộp thư."
+                val raw = Pop3(c.host, c.port, c.sec).use { s ->
+                    s.login(c.user, c.pass)
+                    val n = s.uidl().entries.firstOrNull { it.value == uid }?.key
+                        ?: return null to "Thư không còn trên máy chủ (đã bị xoá hoặc chuyển đi)."
+                    s.retr(n, 25_000_000)
+                }
+                dir.mkdirs()
+                eml.writeText(raw, Charsets.ISO_8859_1)
+            }
+            val f = MailParse.full(eml.readText(Charsets.ISO_8859_1))
+            val files = ArrayList<MailFile>()
+            f.parts.forEachIndexed { i, p ->
+                val out = File(dir, "f" + i + "_" + safe(p.name))
+                if (!out.exists() || out.length() != p.bytes.size.toLong()) out.writeBytes(p.bytes)
+                files.add(MailFile(p.name, p.type, p.bytes.size.toLong(), out, p.inline, p.cid))
+            }
+            return FullMail(f.html, f.text, files) to null
+        } catch (e: Exception) { return null to explain(e) }
+    }
 
     private fun explain(e: Exception): String = when {
         e is UnknownHostException -> "Không tìm thấy máy chủ. Kiểm tra lại địa chỉ."
@@ -224,96 +368,4 @@ object MailCrypt {
         c.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, b, 0, 12))
         String(c.doFinal(b, 12, b.size - 12), Charsets.UTF_8)
     } catch (e: Exception) { null }
-}
-
-/** Máy khách POP3 tối thiểu: USER/PASS, UIDL, LIST, RETR, TOP, QUIT. Không có DELE. */
-class Pop3(private val host: String, private val port: Int, private val sec: String) : Closeable {
-    private var sock: Socket? = null
-    private var inp: InputStream? = null
-    private var out: OutputStream? = null
-
-    private fun tls(base: Socket): SSLSocket {
-        val s = (SSLSocketFactory.getDefault() as SSLSocketFactory).createSocket(base, host, port, true) as SSLSocket
-        s.useClientMode = true
-        s.soTimeout = 25_000
-        s.startHandshake()
-        if (!HttpsURLConnection.getDefaultHostnameVerifier().verify(host, s.session)) {
-            s.close()
-            throw SSLPeerUnverifiedException("Chứng chỉ không khớp $host")
-        }
-        return s
-    }
-
-    private fun attach(s: Socket) { sock = s; inp = BufferedInputStream(s.getInputStream()); out = s.getOutputStream() }
-
-    private fun line(): String {
-        val b = ByteArrayOutputStream()
-        val i = inp ?: throw IOException("Chưa kết nối")
-        while (true) {
-            val c = i.read()
-            if (c < 0) throw EOFException()
-            if (c == '\n'.code) break
-            if (c != '\r'.code) b.write(c)
-            if (b.size() > 200_000) throw IOException("Dòng trả về quá dài")
-        }
-        return b.toString("ISO-8859-1")
-    }
-
-    private fun send(cmd: String) { val o = out ?: throw IOException("Chưa kết nối"); o.write((cmd + "\r\n").toByteArray(Charsets.ISO_8859_1)); o.flush() }
-
-    private fun ok(cmd: String): String {
-        send(cmd)
-        val r = line()
-        if (!r.startsWith("+OK")) throw IOException(r.ifBlank { "-ERR" })
-        return r
-    }
-
-    private fun multi(): List<String> {
-        val l = ArrayList<String>()
-        var total = 0
-        while (true) {
-            var s = line()
-            if (s == ".") break
-            if (s.startsWith("..")) s = s.substring(1)   // bỏ dấu chấm chèn thêm của POP3
-            total += s.length + 2
-            if (total > 4_000_000) throw IOException("Thư quá lớn")
-            l.add(s)
-        }
-        return l
-    }
-
-    fun login(user: String, pass: String) {
-        val base = Socket()
-        base.connect(InetSocketAddress(host, port), 15_000)
-        base.soTimeout = 25_000
-        if (sec == "ssl") attach(tls(base)) else attach(base)
-        val g = line()
-        if (!g.startsWith("+OK")) throw IOException(g)
-        if (sec == "starttls") { ok("STLS"); attach(tls(sock!!)) }
-        ok("USER $user")
-        ok("PASS $pass")
-    }
-
-    /** Số thư -> mã định danh duy nhất của thư (UIDL). */
-    fun uidl(): Map<Int, String> {
-        ok("UIDL")
-        val m = LinkedHashMap<Int, String>()
-        for (l in multi()) { val p = l.trim().split(" ", limit = 2); val n = p[0].toIntOrNull(); if (n != null && p.size == 2) m[n] = p[1].trim() }
-        return m
-    }
-
-    fun list(): Map<Int, Int> {
-        ok("LIST")
-        val m = HashMap<Int, Int>()
-        for (l in multi()) { val p = l.trim().split(" "); val n = p[0].toIntOrNull(); val sz = p.getOrNull(1)?.toIntOrNull(); if (n != null && sz != null) m[n] = sz }
-        return m
-    }
-
-    fun retr(n: Int): String { ok("RETR $n"); return multi().joinToString("\n") }
-    fun top(n: Int, lines: Int): String { ok("TOP $n $lines"); return multi().joinToString("\n") }
-
-    override fun close() {
-        try { send("QUIT") } catch (e: Exception) { }
-        try { sock?.close() } catch (e: Exception) { }
-    }
 }

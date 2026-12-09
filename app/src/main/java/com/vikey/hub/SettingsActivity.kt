@@ -468,19 +468,24 @@ class SettingsActivity : Activity() {
     private var updStatus: String? = null
     private var updBusy = false
 
-    /** Hộp thoại thêm / sửa hộp thư POP3: máy chủ, cổng, bảo mật, tài khoản, chu kỳ kiểm tra, thử kết nối. */
+    /** Hộp thoại hộp thư: nhận thư (POP3), gửi thư (SMTP), push mail; có nút thử nhận và thử gửi. */
     private fun showMailSetup() {
         val had = Mail.configured(this)
+        val hadOut = Mail.smtpHost(this).isNotEmpty()
         val pad = px(20)
-        val form = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(pad, px(8), pad, 0) }
-        fun field(label: String, value: String, hint: String = "", type: Int = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI): android.widget.EditText {
-            form.addView(tv(label, 12.5f, ui.gray, false).apply { setPadding(0, px(10), 0, px(3)) })
+        val form = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(pad, px(8), pad, px(8)) }
+        class F(val box: LinearLayout, val edit: android.widget.EditText)
+        fun section(t: String) = form.addView(tv(t.uppercase(), 12.5f, ui.blue, true).apply { setPadding(0, px(18), 0, px(2)) })
+        fun field(label: String, value: String, hint: String = "", type: Int = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI): F {
+            val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            box.addView(tv(label, 12.5f, ui.gray, false).apply { setPadding(0, px(10), 0, px(3)) })
             val e = android.widget.EditText(this).apply {
                 setText(value); this.hint = hint; textSize = 15f; setTextColor(ui.tx); setHintTextColor(ui.gray)
                 background = ui.round(ui.segBg, 12); setPadding(px(12), px(9), px(12), px(9)); inputType = type; setSingleLine()
             }
-            form.addView(e, LinearLayout.LayoutParams(MATCH, WRAP))
-            return e
+            box.addView(e, LinearLayout.LayoutParams(MATCH, WRAP))
+            form.addView(box, LinearLayout.LayoutParams(MATCH, WRAP))
+            return F(box, e)
         }
         fun segment(opts: List<String>, start: Int, pick: (Int) -> Unit): LinearLayout {
             val box = LinearLayout(this).apply { background = ui.round(ui.segBg, 14); setPadding(px(3), px(3), px(3), px(3)) }
@@ -493,56 +498,125 @@ class SettingsActivity : Activity() {
             paint(start)
             return box
         }
+        fun label(t: String) = form.addView(tv(t, 12.5f, ui.gray, false).apply { setPadding(0, px(10), 0, px(3)) })
+        fun note(t: String) = form.addView(tv(t, 12f, ui.gray, false).apply { setPadding(0, px(8), 0, px(2)) })
+        fun toggle(t: String, on: Boolean) = android.widget.Switch(this).apply { text = t; isChecked = on; setTextColor(ui.tx); textSize = 15f; setPadding(0, px(10), 0, px(6)) }.also { form.addView(it) }
+        fun button(t: String, c: () -> Unit) = tv(t, 15f, ui.blue, true).apply {
+            setPadding(px(14), px(11), px(14), px(11)); background = ui.round(ui.segBg, 12); gravity = Gravity.CENTER; setOnClickListener { c() }
+        }
+
+        // ---- nhận thư ----
+        section("Nhận thư (POP3)")
         val host = field("Máy chủ POP3", Mail.host(this), "mail.congty.vn")
         val port = field("Cổng", if (had) Mail.port(this).toString() else "995", "995", android.text.InputType.TYPE_CLASS_NUMBER)
         var secIdx = if (Mail.sec(this) == "starttls") 1 else 0
-        form.addView(tv("Bảo mật", 12.5f, ui.gray, false).apply { setPadding(0, px(10), 0, px(3)) })
+        label("Bảo mật")
         form.addView(segment(listOf("SSL/TLS (995)", "STARTTLS (110)"), secIdx) { secIdx = it
-            if (it == 0 && port.text.toString() == "110") port.setText("995")
-            if (it == 1 && port.text.toString() == "995") port.setText("110") })
+            if (it == 0 && port.edit.text.toString() == "110") port.edit.setText("995")
+            if (it == 1 && port.edit.text.toString() == "995") port.edit.setText("110") })
         val user = field("Email / tên đăng nhập", Mail.user(this), "ten@congty.vn", android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
         val pass = field("Mật khẩu", "", if (had) "Để trống = giữ mật khẩu cũ" else "", android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD)
         val mins = listOf(0, 15, 30, 60)
         var minIdx = mins.indexOf(Mail.minutes(this)).let { if (it < 0) 1 else it }
-        form.addView(tv("Kiểm tra thư mới", 12.5f, ui.gray, false).apply { setPadding(0, px(10), 0, px(3)) })
+        label("Kiểm tra thư mới (chế độ thường)")
         form.addView(segment(listOf("Khi mở app", "15 phút", "30 phút", "1 giờ"), minIdx) { minIdx = it })
-        form.addView(tv("VietHub chỉ đọc thư, không bao giờ xoá thư trên máy chủ. Mật khẩu được mã hoá trên máy. Android chỉ cho kiểm tra nền tối thiểu 15 phút một lần.", 12f, ui.gray, false).apply { setPadding(0, px(12), 0, px(4)) })
-        val status = tv("", 13.5f, ui.gray, false).apply { setPadding(0, px(6), 0, px(2)) }
+        note("VietHub chỉ đọc thư, không bao giờ xoá thư trên máy chủ. Mật khẩu được mã hoá trên máy. Chế độ thường: Android chỉ cho kiểm tra nền tối thiểu 15 phút một lần.")
+
+        // ---- gửi thư ----
+        section("Gửi thư (SMTP)")
+        note("Dùng khi bạn trả lời thư trong VietHub. Bỏ trống máy chủ nếu chỉ cần đọc.")
+        val sHost = field("Máy chủ SMTP", Mail.smtpHost(this), "smtp.congty.vn")
+        val sPort = field("Cổng", if (hadOut) Mail.smtpPort(this).toString() else "465", "465", android.text.InputType.TYPE_CLASS_NUMBER)
+        var sSecIdx = if (Mail.smtpSec(this) == "starttls") 1 else 0
+        label("Bảo mật")
+        form.addView(segment(listOf("SSL/TLS (465)", "STARTTLS (587)"), sSecIdx) { sSecIdx = it
+            if (it == 0 && sPort.edit.text.toString() == "587") sPort.edit.setText("465")
+            if (it == 1 && sPort.edit.text.toString() == "465") sPort.edit.setText("587") })
+        val same = toggle("Dùng chung tên đăng nhập và mật khẩu với phần nhận thư", Mail.smtpSame(this))
+        val sUser = field("Tên đăng nhập gửi thư", Mail.smtpUser(this), "ten@congty.vn", android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
+        val sPass = field("Mật khẩu gửi thư", "", if (hadOut && !Mail.smtpSame(this)) "Để trống = giữ mật khẩu cũ" else "", android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        val from = field("Địa chỉ người gửi (From)", Mail.smtpFrom(this), "Để trống = dùng email đăng nhập", android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
+        fun syncSame() { val v = if (same.isChecked) View.GONE else View.VISIBLE; sUser.box.visibility = v; sPass.box.visibility = v }
+        same.setOnCheckedChangeListener { _, _ -> syncSame() }
+        syncSame()
+
+        // ---- push ----
+        section("Push mail")
+        val push = toggle("Nhận thư gần như tức thì (dịch vụ nền)", Mail.pushOn(this))
+        val pushSecs = listOf(60, 120, 300)
+        var pushIdx = pushSecs.indexOf(Mail.pushSec(this)).let { if (it < 0) 1 else it }
+        label("Hỏi máy chủ mỗi")
+        form.addView(segment(listOf("1 phút", "2 phút", "5 phút"), pushIdx) { pushIdx = it })
+        val notif = toggle("Báo khi có thư mới", Mail.notifyNewOn(this))
+        note("POP3 không có chức năng máy chủ tự đẩy thư, nên push mail ở đây là VietHub giữ một dịch vụ nền (có thông báo thường trực) và hỏi máy chủ thường xuyên. Tốn pin hơn chế độ thường. Nên tắt tối ưu pin cho VietHub (tab Quyền) để hệ thống không tắt dịch vụ.")
+
+        // ---- thử ----
+        val status = tv("", 13.5f, ui.gray, false).apply { setPadding(0, px(12), 0, px(2)) }
+        val tests = LinearLayout(this).apply { setPadding(0, px(14), 0, 0) }
+        form.addView(tests, LinearLayout.LayoutParams(MATCH, WRAP))
         form.addView(status)
-        val scroll = ScrollView(this).apply { addView(form) }
-        val dlg = AlertDialog.Builder(this, theme()).setTitle("Hộp thư POP3").setView(scroll)
-            .setPositiveButton("Lưu", null).setNeutralButton("Thử kết nối", null).setNegativeButton("Huỷ", null).create()
+
+        val dlg = AlertDialog.Builder(this, theme()).setTitle("Hộp thư").setView(ScrollView(this).apply { addView(form) })
+            .setPositiveButton("Lưu", null).setNegativeButton("Huỷ", null).create()
         if (had) form.addView(tv("Gỡ hộp thư này", 15f, ui.red, true).apply {
-            setPadding(0, px(10), 0, px(10))
+            setPadding(0, px(14), 0, px(10))
             setOnClickListener {
-                AlertDialog.Builder(this@SettingsActivity, theme()).setMessage("Gỡ hộp thư và xoá các thư đã tải về VietHub? Thư trên máy chủ không bị ảnh hưởng.")
+                AlertDialog.Builder(this@SettingsActivity, theme()).setMessage("Gỡ hộp thư và xoá các thư đã tải về VietHub (kể cả tệp đính kèm)? Thư trên máy chủ không bị ảnh hưởng.")
                     .setPositiveButton("Gỡ") { _, _ -> Mail.remove(this@SettingsActivity); dlg.dismiss(); render(); toast("Đã gỡ hộp thư") }
                     .setNegativeButton("Huỷ", null).show()
             }
         })
-        dlg.show()
-        fun values(): List<String>? {
-            val h = host.text.toString().trim(); val u = user.text.toString().trim()
-            val p = port.text.toString().trim().toIntOrNull()
-            if (h.isEmpty() || u.isEmpty() || p == null || p !in 1..65535) { status.setTextColor(ui.red); status.text = "Nhập đủ máy chủ, cổng và email."; return null }
-            val pw = pass.text.toString()
-            val sameAcc = had && h == Mail.host(this) && u == Mail.user(this)
-            if (pw.isEmpty() && !sameAcc) { status.setTextColor(ui.red); status.text = "Nhập mật khẩu."; return null }
+
+        fun fail(m: String) { status.setTextColor(ui.red); status.text = m }
+        fun inValues(): List<String>? {
+            val h = host.edit.text.toString().trim(); val u = user.edit.text.toString().trim()
+            val p = port.edit.text.toString().trim().toIntOrNull()
+            if (h.isEmpty() || u.isEmpty() || p == null || p !in 1..65535) { fail("Phần nhận thư: nhập đủ máy chủ, cổng và email."); return null }
+            val pw = pass.edit.text.toString()
+            if (pw.isEmpty() && !(had && h == Mail.host(this) && u == Mail.user(this))) { fail("Phần nhận thư: nhập mật khẩu."); return null }
             return listOf(h, p.toString(), u, pw)
         }
-        dlg.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
-            val v = values() ?: return@setOnClickListener
-            val pw = if (v[3].isEmpty()) (Mail.cfg(this)?.pass ?: "") else v[3]
-            status.setTextColor(ui.gray); status.text = "Đang kết nối…"
-            val s = if (secIdx == 1) "starttls" else "ssl"
-            Thread {
-                val r = Mail.test(v[0], v[1].toInt(), s, v[2], pw)
-                runOnUiThread { status.setTextColor(if (r.startsWith("Kết nối thành công")) ui.green else ui.red); status.text = r }
-            }.start()
+        /** host, port, user, pass cho SMTP (đã tính cả trường hợp dùng chung tài khoản và giữ mật khẩu cũ). */
+        fun outValues(): List<String>? {
+            val h = sHost.edit.text.toString().trim()
+            val p = sPort.edit.text.toString().trim().toIntOrNull()
+            if (h.isEmpty() || p == null || p !in 1..65535) { fail("Phần gửi thư: nhập máy chủ SMTP và cổng."); return null }
+            val u: String; val pw: String
+            if (same.isChecked) {
+                val iv = inValues() ?: return null
+                u = iv[2]; pw = if (iv[3].isEmpty()) (Mail.cfg(this)?.pass ?: "") else iv[3]
+            } else {
+                u = sUser.edit.text.toString().trim(); pw = sPass.edit.text.toString().ifEmpty { if (hadOut && !Mail.smtpSame(this)) (Mail.smtpCfg(this)?.pass ?: "") else "" }
+            }
+            if (u.isEmpty() || pw.isEmpty()) { fail("Phần gửi thư: nhập tên đăng nhập và mật khẩu."); return null }
+            return listOf(h, p.toString(), u, pw)
         }
+        tests.addView(button("Thử nhận thư") {
+            val v = inValues() ?: return@button
+            val pw = if (v[3].isEmpty()) (Mail.cfg(this)?.pass ?: "") else v[3]
+            status.setTextColor(ui.gray); status.text = "Đang thử nhận thư…"
+            val sc = if (secIdx == 1) "starttls" else "ssl"
+            Thread { val r = Mail.test(v[0], v[1].toInt(), sc, v[2], pw); runOnUiThread { status.setTextColor(if (r.startsWith("Kết nối thành công")) ui.green else ui.red); status.text = r } }.start()
+        }, LinearLayout.LayoutParams(0, WRAP, 1f).apply { rightMargin = px(6) })
+        tests.addView(button("Thử gửi thư") {
+            val v = outValues() ?: return@button
+            status.setTextColor(ui.gray); status.text = "Đang thử gửi thư…"
+            val sc = if (sSecIdx == 1) "starttls" else "ssl"
+            Thread { val r = Mail.testSmtp(v[0], v[1].toInt(), sc, v[2], v[3]); runOnUiThread { status.setTextColor(if (r.startsWith("Kết nối gửi thư thành công")) ui.green else ui.red); status.text = r } }.start()
+        }, LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = px(6) })
+
+        dlg.show()
         dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-            val v = values() ?: return@setOnClickListener
+            val v = inValues() ?: return@setOnClickListener
             Mail.save(this, v[0], v[1].toInt(), if (secIdx == 1) "starttls" else "ssl", v[2], v[3], mins[minIdx])
+            if (sHost.edit.text.toString().trim().isEmpty()) {
+                Mail.saveOut(this, "", 465, "ssl", true, "", "", "")
+            } else {
+                val o = outValues() ?: return@setOnClickListener
+                Mail.saveOut(this, o[0], o[1].toInt(), if (sSecIdx == 1) "starttls" else "ssl", same.isChecked,
+                    if (same.isChecked) "" else o[2], if (same.isChecked) "" else sPass.edit.text.toString(), from.edit.text.toString().trim())
+            }
+            Mail.savePush(this, push.isChecked, pushSecs[pushIdx], notif.isChecked)
             Mail.syncAsync(this, 0L)
             dlg.dismiss(); render()
             toast("Đã lưu. VietHub đang tải thư, xem ở tab Mail.")

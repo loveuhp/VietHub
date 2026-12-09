@@ -1,4 +1,4 @@
-# VietHub by HuyArs 1.62 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
+# VietHub by HuyArs 1.63 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
 
 Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đẩy lên GitHub để Actions tự build APK.
 
@@ -18,6 +18,12 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 
 Lần đầu: mở VietHub -> chạm khung cam -> bật "VietHub" trong "Truy cập thông báo". Nếu Android 13+ chặn
 (cài ngoài CH Play): Cài đặt > Ứng dụng > VietHub > ⋮ > Cho phép cài đặt bị hạn chế.
+
+## Mới trong 1.63
+- Kéo xuống để làm mới ở mọi tab. Tab Mail kéo xuống là kiểm tra hộp thư ngay và báo lỗi nếu có; các tab khác đối chiếu lại với thanh thông báo thật, vẽ lại danh sách và kiểm tra thư ngầm.
+- Hộp thư: thêm cài đặt gửi thư (SMTP) cho phép trả lời thư ngay trong VietHub: máy chủ, cổng, SSL/TLS hoặc STARTTLS, dùng chung hoặc riêng tên đăng nhập và mật khẩu, địa chỉ người gửi, có nút “Thử gửi thư”. Thư đã nhận từ bản 1.62 chưa có địa chỉ người gửi để trả lời; chỉ thư tải về từ bản này trở đi mới trả lời được.
+- Push mail: dịch vụ nền hỏi máy chủ mỗi 1, 2 hoặc 5 phút và báo ngay khi có thư mới (có thể tắt phần báo). POP3 không có cơ chế máy chủ tự đẩy thư nên đây là cách gần nhất; tốn pin hơn chế độ thường.
+- Tải toàn bộ thư: chạm vào thư (hoặc “Mở thư đầy đủ”) để tải bản đầy đủ về máy và xem dạng HTML, ảnh nhúng hiện sẵn, ảnh từ web chỉ tải khi bạn bấm nút (chống theo dõi), tệp đính kèm có nút Mở và Lưu. Thư đã tải xem lại được khi không có mạng. Thư lớn hơn 25 MB không tải được.
 
 ## Mới trong 1.62
 - Hộp thư POP3 tích hợp (thay tab Ghim bằng tab Mail): nhập máy chủ, cổng, bảo mật, email, mật khẩu ở Cài đặt > Tin nhắn > Hộp thư (POP3), có nút “Thử kết nối”. VietHub tự tải thư mới (mỗi 15 / 30 / 60 phút hoặc khi mở app) và đưa vào tab Mail: mỗi người gửi một cuộc, avatar chữ cái đầu, chạm để đọc cả thư, nút tải về tên tệp đính kèm hiện ở cuối thư.

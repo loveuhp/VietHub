@@ -7,6 +7,9 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <!-- Android 11+: cần khai báo để lấy được tên và biểu tượng của các ứng dụng đã gửi thông báo -->
     <queries>
@@ -28,6 +31,25 @@
             </intent-filter>
         </activity>
         <activity android:name=".SettingsActivity" android:exported="false"/>
+        <activity android:name=".MailViewActivity" android:exported="false"/>
+        <provider
+            android:name=".MailFiles"
+            android:authorities="com.vikey.hub.mailfiles"
+            android:exported="false"
+            android:grantUriPermissions="true"/>
+        <!-- Push mail: dịch vụ nền kiểm tra hộp thư POP3 thường xuyên (người dùng tự bật trong Cài đặt > Hộp thư) -->
+        <service
+            android:name=".MailPush"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="mail_sync"/>
+        </service>
+        <receiver android:name=".MailBoot" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+            </intent-filter>
+        </receiver>
         <receiver android:name=".InstallReceiver" android:exported="false"/>
         <!-- Trợ năng: chỉ để điền và gửi tin trả lời cho ứng dụng không có nút trả lời trên thông báo (Facebook...). Người dùng tự bật. -->
         <service

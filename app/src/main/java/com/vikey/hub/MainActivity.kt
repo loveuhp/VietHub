@@ -86,6 +86,9 @@ class MainActivity : Activity() {
     private var dragY0 = 0f
     private var dragArmed = false
     private var dragging = false
+    private var pulling = false
+    private var refreshing = false
+    private lateinit var pullHint: TextView
     private var vt: VelocityTracker? = null
     private val touchSlop by lazy { ViewConfiguration.get(this).scaledTouchSlop }
     private val tabKeys = listOf("all", "unread", "mail", "apps")
@@ -372,6 +375,7 @@ class MainActivity : Activity() {
         super.onResume()
         if (Ui(this).dark != builtDark) { recreate(); return }
         Mail.schedule(this)
+        Mail.applyPush(this)
         Mail.syncAsync(this)
         if (Perm.enabled(this)) try {
             NotificationListenerService.requestRebind(ComponentName(this, HubListener::class.java))
@@ -379,6 +383,7 @@ class MainActivity : Activity() {
         // đối chiếu với thanh thông báo thật (bắt lần lỡ sự kiện xoá khi app bị hệ thống tắt nền)
         Thread { HubListener.instance?.reconcile() }.start()
         refresh()
+        intent?.getStringExtra("openTab")?.let { t -> intent.removeExtra("openTab"); if (t in tabKeys) selectTab(t) }
         showUpdateButton()
         if (prefs.getBoolean("doUpdateCheck", false)) {
             prefs.edit().remove("doUpdateCheck").apply()
@@ -519,6 +524,8 @@ class MainActivity : Activity() {
         }
         frame = FrameLayout(this)   // trong suốt: mỗi ứng dụng là một thẻ bo 24 nổi trên nền
         list.clipToPadding = false; list.setPadding(0, 0, 0, px(100))
+        pullHint = tv("", 13.5f, ui.gray, true).apply { gravity = Gravity.CENTER; alpha = 0f; setPadding(0, px(12), 0, px(10)) }
+        frame.addView(pullHint, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.TOP))
         frame.addView(list, FrameLayout.LayoutParams(MATCH, MATCH))
         frame.addView(empty, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.CENTER))
         root.addView(frame, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { setMargins(px(16), px(6), px(16), px(0)) })
@@ -568,7 +575,7 @@ class MainActivity : Activity() {
         if (!::frame.isInitialized) return super.dispatchTouchEvent(ev)
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                dragX0 = ev.rawX; dragY0 = ev.rawY; dragging = false
+                dragX0 = ev.rawX; dragY0 = ev.rawY; dragging = false; pulling = false
                 val r = android.graphics.Rect()
                 dragArmed = !pagerActive && frame.getGlobalVisibleRect(r) && r.contains(ev.rawX.toInt(), ev.rawY.toInt())
                 vt?.recycle(); vt = if (dragArmed) VelocityTracker.obtain() else null
@@ -577,6 +584,13 @@ class MainActivity : Activity() {
             MotionEvent.ACTION_MOVE -> if (dragArmed) {
                 vt?.addMovement(ev)
                 val dx = ev.rawX - dragX0; val dy = ev.rawY - dragY0
+                // kéo xuống khi danh sách đang ở đầu: làm mới
+                if (!dragging && !pulling && !refreshing && dy > touchSlop * 2 && dy > Math.abs(dx) * 1.6f && !list.canScrollVertically(-1)) {
+                    pulling = true
+                    val c = MotionEvent.obtain(ev); c.action = MotionEvent.ACTION_CANCEL
+                    super.dispatchTouchEvent(c); c.recycle()
+                }
+                if (pulling) { pullMove(dy); return true }
                 if (!dragging && Math.abs(dx) > touchSlop * 2 && Math.abs(dx) > Math.abs(dy) * 1.6f) {
                     dragging = true
                     val c = MotionEvent.obtain(ev); c.action = MotionEvent.ACTION_CANCEL
@@ -588,6 +602,11 @@ class MainActivity : Activity() {
                 if (dragging) { dragMove(dx); return true }
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (pulling) {
+                    pulling = false; dragArmed = false; vt?.recycle(); vt = null
+                    pullRelease(ev.actionMasked == MotionEvent.ACTION_CANCEL)
+                    return true
+                }
                 if (dragging) {
                     vt?.addMovement(ev); vt?.computeCurrentVelocity(1000)
                     dragEnd(ev.rawX - dragX0, vt?.xVelocity ?: 0f, ev.actionMasked == MotionEvent.ACTION_CANCEL)
@@ -598,6 +617,53 @@ class MainActivity : Activity() {
             }
         }
         return super.dispatchTouchEvent(ev)
+    }
+
+    // ---- kéo xuống để làm mới (mọi tab) ----
+
+    private fun pullMove(dy: Float) {
+        val t = ((dy - touchSlop * 2).coerceAtLeast(0f) * 0.5f).coerceAtMost(px(110).toFloat())
+        list.translationY = t; empty.translationY = t
+        pullHint.alpha = (t / px(40)).coerceAtMost(1f)
+        pullHint.text = if (t >= px(64)) "Thả để làm mới" else "Kéo xuống để làm mới"
+    }
+
+    private fun pullSnap() {
+        list.animate().translationY(0f).setDuration(200).start()
+        empty.animate().translationY(0f).setDuration(200).start()
+        pullHint.animate().alpha(0f).setDuration(200).start()
+    }
+
+    private fun pullRelease(cancelled: Boolean) {
+        if (cancelled || list.translationY < px(64)) { pullSnap(); return }
+        startRefresh()
+    }
+
+    /** Làm mới: đối chiếu với thanh thông báo thật, vẽ lại danh sách, kiểm tra thư mới (ở tab Mail thì chờ kết quả). */
+    private fun startRefresh() {
+        refreshing = true
+        pullHint.text = "Đang làm mới…"; pullHint.alpha = 1f
+        list.animate().translationY(px(48).toFloat()).setDuration(150).start()
+        empty.animate().translationY(px(48).toFloat()).setDuration(150).start()
+        if (Perm.enabled(this)) try {
+            NotificationListenerService.requestRebind(ComponentName(this, HubListener::class.java))
+        } catch (e: Exception) { }
+        Thread { HubListener.instance?.reconcile() }.start()
+        refresh()
+        if (filter == "mail") {
+            if (!Mail.configured(this)) { toast("Chưa thêm hộp thư. Vào Cài đặt > Hộp thư."); list.postDelayed({ endRefresh(null) }, 400) }
+            else Mail.syncNow(this) { err -> runOnUiThread { endRefresh(err) } }
+        } else {
+            Mail.syncAsync(this, 0L)
+            list.postDelayed({ endRefresh(null) }, 700)
+        }
+    }
+
+    private fun endRefresh(err: String?) {
+        refreshing = false
+        refresh()
+        pullSnap()
+        if (err != null) toast(err)
     }
 
     private fun tabIndex(): Int = idxOf(filter)
@@ -1163,8 +1229,12 @@ class MainActivity : Activity() {
                 // chỉ có một tin đến: hiện bản đầy đủ (cả lịch sử / văn bản dài) nếu có
                 val body = if ((incoming == 1 || c.pkg == Mail.PKG) && !m.out && m.full.isNotBlank()) m.full else m.text.ifBlank { m.full }
                 // tin lẻ có liên kết gốc (hay gặp ở nhật ký Zalo): chạm để mở đúng bài
-                val tap: (() -> Unit)? = if (!m.out && !m.call && (ReplyHub.hasItem(m.id) || ZaloDiary.isDiaryTitle(m.title) || (m.pkg.startsWith("com.zing.zalo") && Fmt.fold(m.title.trim()) == "zalo"))) ({ dlg.dismiss(); openItem(c, m) }) else null
+                val tap: (() -> Unit)? = if (m.pkg == Mail.PKG && !m.out) ({ dlg.dismiss(); startActivity(Intent(this, MailViewActivity::class.java).putExtra("id", m.id)) }) else if (!m.out && !m.call && (ReplyHub.hasItem(m.id) || ZaloDiary.isDiaryTitle(m.title) || (m.pkg.startsWith("com.zing.zalo") && Fmt.fold(m.title.trim()) == "zalo"))) ({ dlg.dismiss(); openItem(c, m) }) else null
                 chat.addView(bubble(body, m.out, m.time, m.img, m.call, m.recalled, tap), LinearLayout.LayoutParams(MATCH, WRAP))
+                if (m.pkg == Mail.PKG && !m.out) chat.addView(tv("📎 Mở thư đầy đủ (HTML, ảnh, tệp đính kèm)", 14f, ui.blue, true).apply {
+                    background = ui.round(ui.segBg, 14); setPadding(px(12), px(8), px(12), px(8))
+                    setOnClickListener { dlg.dismiss(); startActivity(Intent(this@MainActivity, MailViewActivity::class.java).putExtra("id", m.id)) }
+                }, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = px(2); bottomMargin = px(4); leftMargin = px(2) })
                 // bài nhật ký Zalo có ảnh nhưng thông báo không kèm ảnh: hiện thẻ số ảnh, chạm để mở bài trong Zalo
                 val card0 = if (!m.out && m.img.isEmpty() && ZaloDiary.personOf(m.title) != null) ZaloDiary.mediaCard(m.text.ifBlank { m.full }) else null
                 if (card0 != null) chat.addView(tv(card0, 14f, ui.blue, true).apply {
@@ -1214,10 +1284,30 @@ class MainActivity : Activity() {
             background = ui.round(ui.segBg, 18); setPadding(px(14), px(9), px(14), px(9)); maxLines = 4
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_MULTI_LINE
         }
-        val send = tv(if (quick) "Gửi" else if (auto) "Gửi tự động" else "Chép & mở", 15f, ui.blue, true).apply { setPadding(px(14), px(8), px(4), px(8)) }
+        val send = tv(if (quick || c.pkg == Mail.PKG) "Gửi" else if (auto) "Gửi tự động" else "Chép & mở", 15f, ui.blue, true).apply { setPadding(px(14), px(8), px(4), px(8)) }
         send.setOnClickListener {
             val t = et.text.toString().trim()
             if (t.isEmpty()) return@setOnClickListener
+            if (c.pkg == Mail.PKG) {
+                // trả lời thư qua SMTP (không dùng thông báo gốc)
+                val target = c.items.filter { !it.out }.maxByOrNull { it.time }
+                send.isEnabled = false; send.text = "Đang gửi…"
+                Thread {
+                    val err = Mail.reply(applicationContext, target?.meta.orEmpty(), t)
+                    runOnUiThread {
+                        send.isEnabled = true; send.text = "Gửi"
+                        if (err == null) {
+                            val now = System.currentTimeMillis()
+                            NotifStore.addOutgoing(this, "mail:out:$now", c.pkg, c.app, c.title, t, now)
+                            chat.addView(bubble(t, true, now), LinearLayout.LayoutParams(MATCH, WRAP))
+                            et.setText("")
+                            scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
+                            toast("Đã gửi thư trả lời")
+                        } else toast(err)
+                    }
+                }.start()
+                return@setOnClickListener
+            }
             // luôn thử trả lời trực tiếp trước (thông báo mới có thể vừa xuất hiện); không được thì chép & mở
             if (ReplyHub.reply(this, key, c.conv, c.pkg, t)) {
                 val now = System.currentTimeMillis()
@@ -1238,14 +1328,14 @@ class MainActivity : Activity() {
                 } catch (e: Exception) { toast("Không mở được trình chọn ảnh") }
             }
         }
-        row.addView(pic)
+        if (c.pkg != Mail.PKG) row.addView(pic)
         row.addView(send)
-        if (c.pkg != Mail.PKG) card.addView(row)   // thư POP3 chỉ để đọc, chưa có trả lời
+        if (c.pkg != Mail.PKG || Mail.smtpConfigured(this)) card.addView(row)   // trả lời thư cần cài đặt SMTP
         val note = run {
-            val v = tv(if (auto) "Ứng dụng này không có nút trả lời trên thông báo. VietHub sẽ mở đúng cuộc trò chuyện, điền tin của bạn và bấm gửi giúp (qua Trợ năng). Nếu không gửi được, tin vẫn được chép sẵn để bạn dán."
+            val v = tv(if (c.pkg == Mail.PKG) "Muốn trả lời thư ngay trong VietHub: vào Cài đặt > Hộp thư, nhập máy chủ gửi thư (SMTP)." else if (auto) "Ứng dụng này không có nút trả lời trên thông báo. VietHub sẽ mở đúng cuộc trò chuyện, điền tin của bạn và bấm gửi giúp (qua Trợ năng). Nếu không gửi được, tin vẫn được chép sẵn để bạn dán."
                 else "Ứng dụng này không cho trả lời trực tiếp từ thông báo. VietHub sẽ chép tin của bạn và mở đúng cuộc trò chuyện để bạn dán và gửi. Bật “Trả lời tự động” trong Cài đặt để VietHub gửi giúp.",
                 12f, ui.gray, false).apply { setPadding(0, 0, 0, px(4)) }
-            if (c.pkg != Mail.PKG) card.addView(v)
+            if (c.pkg != Mail.PKG || !Mail.smtpConfigured(this)) card.addView(v)
             v
         }
         fun applyQuick() {

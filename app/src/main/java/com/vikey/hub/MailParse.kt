@@ -11,7 +11,14 @@ import java.util.Locale
 
 /** Đọc thư MIME (RFC 5322 / 2045-2047): tiêu đề mã hoá, base64 / quoted-printable, thư nhiều phần, đính kèm. */
 object MailParse {
-    class Msg(val from: String, val addr: String, val subject: String, val date: Long, val body: String, val attach: List<String>)
+    class Msg(val from: String, val addr: String, val subject: String, val date: Long, val body: String, val attach: List<String>,
+              val msgId: String = "", val replyTo: String = "")
+
+    /** Một phần của thư: tệp đính kèm hoặc ảnh nhúng (cid). */
+    class Part(val name: String, val type: String, val cid: String, val inline: Boolean, val bytes: ByteArray)
+
+    /** Thư đầy đủ: bản HTML (nếu có), bản chữ, và các phần đính kèm / ảnh nhúng. */
+    class Full(val html: String, val text: String, val parts: List<Part>)
 
     private val latin1 = Charsets.ISO_8859_1
 
@@ -30,7 +37,9 @@ object MailParse {
         val chosen = if (plains.isNotEmpty()) plains else texts.map { it.first.trim() }.filter { it.isNotEmpty() }
         var text = chosen.joinToString("\n\n").replace(Regex("\n{3,}"), "\n\n").trim()
         if (text.length > 6000) text = text.take(6000) + "…"
-        return Msg(name.ifBlank { addr }, addr, decodeWords(hdr["subject"].orEmpty()).trim(), date(hdr["date"]), text, atts)
+        val rt = Regex("<([^>]+)>").find(hdr["reply-to"].orEmpty())?.groupValues?.get(1) ?: hdr["reply-to"].orEmpty().trim()
+        return Msg(name.ifBlank { addr }, addr, decodeWords(hdr["subject"].orEmpty()).trim(), date(hdr["date"]), text, atts,
+            hdr["message-id"].orEmpty().trim(), rt.ifBlank { addr })
     }
 
     /** Tách tiêu đề và thân; tiêu đề được gấp dòng lại, khoá viết thường. */
@@ -101,13 +110,51 @@ object MailParse {
 
     private fun charset(name: String?): Charset = try { if (name.isNullOrBlank()) Charsets.UTF_8 else Charset.forName(name.trim()) } catch (e: Exception) { Charsets.UTF_8 }
 
-    private fun decodeBody(body: String, cte: String?, cs: String?): String {
-        val bytes = when (cte?.trim()?.lowercase()) {
-            "base64" -> try { Base64.decode(body, Base64.DEFAULT) } catch (e: Exception) { body.toByteArray(latin1) }
-            "quoted-printable" -> qp(body)
-            else -> body.toByteArray(latin1)
+    private fun decodeBytes(body: String, cte: String?): ByteArray = when (cte?.trim()?.lowercase()) {
+        "base64" -> try { Base64.decode(body, Base64.DEFAULT) } catch (e: Exception) { body.toByteArray(latin1) }
+        "quoted-printable" -> qp(body)
+        else -> body.toByteArray(latin1)
+    }
+
+    private fun decodeBody(body: String, cte: String?, cs: String?): String = String(decodeBytes(body, cte), charset(cs))
+
+    /** Đọc toàn bộ thư: HTML, chữ, tệp đính kèm và ảnh nhúng (kể cả thư lồng nhau). */
+    fun full(raw: String): Full {
+        val s = raw.replace("\r\n", "\n").replace('\r', '\n')
+        val (hdr, body) = split(s)
+        val htmls = ArrayList<String>()
+        val plains = ArrayList<String>()
+        val parts = ArrayList<Part>()
+        walkFull(hdr, body, htmls, plains, parts, 0)
+        return Full(htmls.joinToString("<hr>"), plains.joinToString("\n\n").trim(), parts)
+    }
+
+    private fun extFor(t: String) = when (t) {
+        "image/jpeg" -> ".jpg"; "image/png" -> ".png"; "image/gif" -> ".gif"; "image/webp" -> ".webp"
+        "application/pdf" -> ".pdf"; "message/rfc822" -> ".eml"; else -> ""
+    }
+
+    private fun walkFull(h: Map<String, String>, body: String, htmls: MutableList<String>, plains: MutableList<String>, parts: MutableList<Part>, depth: Int) {
+        val c = ct(h["content-type"])
+        val disp = ct(h["content-disposition"])
+        val fname = (disp.params["filename"] ?: c.params["name"])?.let { decodeWords(it) }
+        if (c.type.startsWith("multipart/") && depth < 8) {
+            val b = c.params["boundary"]
+            if (b != null) {
+                for (part in parts(body, b)) { val (ph, pb) = split(part); walkFull(ph, pb, htmls, plains, parts, depth + 1) }
+                return
+            }
         }
-        return String(bytes, charset(cs))
+        val cte = h["content-transfer-encoding"]
+        if ((c.type == "text/plain" || c.type == "text/html") && fname == null && disp.type != "attachment") {
+            val t = decodeBody(body, cte, c.params["charset"])
+            if (c.type == "text/html") htmls.add(t) else plains.add(t)
+            return
+        }
+        val cid = h["content-id"].orEmpty().trim().trim('<', '>')
+        val name = fname ?: ((if (cid.isNotEmpty()) cid.substringBefore('@') else "tep-dinh-kem") + extFor(c.type))
+        val inline = disp.type != "attachment" && (disp.type == "inline" || cid.isNotEmpty()) && c.type.startsWith("image/")
+        parts.add(Part(name, c.type, cid, inline, decodeBytes(body, cte)))
     }
 
     private fun qp(s: String): ByteArray {
