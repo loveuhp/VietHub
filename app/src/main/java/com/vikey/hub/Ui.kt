@@ -36,6 +36,24 @@ class Ui(private val ctx: Context) {
     val segBg: Int get() = if (dark) 0xFF2C2C2E.toInt() else 0xFFE9E9EB.toInt()
     val segSel: Int get() = if (dark) 0xFF636366.toInt() else 0xFFFFFFFF.toInt()
 
+    /**
+     * Nút hành động dùng chung (Quay lại, Huỷ, Trả lời, Chuyển tiếp, Gửi): viên thuốc bo tròn, chữ trắng đậm,
+     * nền đổ gradient sáng trên → đậm dưới, viền sáng mảnh và đổ bóng nhẹ cho đồng bộ kiểu 3D bóng.
+     */
+    fun actionBtn(text: String, color: Int): android.widget.TextView = android.widget.TextView(ctx).apply {
+        this.text = text; textSize = 14.5f; setTextColor(0xFFFFFFFF.toInt()); setTypeface(null, android.graphics.Typeface.BOLD)
+        gravity = android.view.Gravity.CENTER; maxLines = 1
+        setPadding(px(13), px(8), px(13), px(8))
+        val top = android.graphics.Color.rgb(
+            (android.graphics.Color.red(color) + (255 - android.graphics.Color.red(color)) * 0.28f).toInt(),
+            (android.graphics.Color.green(color) + (255 - android.graphics.Color.green(color)) * 0.28f).toInt(),
+            (android.graphics.Color.blue(color) + (255 - android.graphics.Color.blue(color)) * 0.28f).toInt())
+        background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(top, color)).apply {
+            cornerRadius = px(16).toFloat(); setStroke(maxOf(1, px(1)), 0x59FFFFFF)
+        }
+        elevation = px(2).toFloat()
+    }
+
     fun round(color: Int, r: Int): GradientDrawable =
         GradientDrawable().apply { setColor(color); cornerRadius = px(r).toFloat() }
 

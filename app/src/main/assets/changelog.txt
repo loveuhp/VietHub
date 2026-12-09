@@ -1,3 +1,6 @@
+## Mới trong 1.72
+- Đồng bộ nút trên đầu màn hình đọc thư và màn hình soạn thư: Quay lại, Huỷ, Trả lời, Chuyển tiếp, Gửi cùng dạng viên thuốc bo tròn đổ gradient bóng, chữ trắng đậm, có bóng nổi (Gửi/Trả lời xanh dương, Chuyển tiếp xanh lá, Quay lại/Huỷ xám).
+
 ## Mới trong 1.71
 - Thêm nút “Chuyển tiếp” ở màn hình đọc thư: mở màn hình soạn với tiêu đề “Fwd: …”, khối “Thư được chuyển tiếp” (Từ, Ngày, Tiêu đề, Tới, Cc), tự đính kèm lại các tệp của thư gốc; ô Tới để trống để nhập người nhận.
 - Đổi biểu tượng Trả lời và Chuyển tiếp sang kiểu 3D bóng (xanh dương / xanh lá), hiện thành nút có nhãn ở đầu màn hình đọc thư.

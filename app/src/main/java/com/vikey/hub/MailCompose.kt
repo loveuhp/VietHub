@@ -108,10 +108,9 @@ class MailComposeActivity : Activity() {
 
         // thanh trên: Huỷ · Gửi
         val bar = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(px(18), px(10), px(14), px(6)) }
-        bar.addView(tv("✕  Huỷ", 16f, ui.blue, true).apply { setOnClickListener { onBackPressed() } }, LinearLayout.LayoutParams(0, WRAP, 1f))
-        sendBtn = tv("Gửi  ➤", 15.5f, 0xFFFFFFFF.toInt(), true).apply {
-            setPadding(px(16), px(7), px(16), px(7)); background = ui.round(ui.blue, 16); setOnClickListener { send(item) }
-        }
+        bar.addView(ui.actionBtn("✕ Huỷ", 0xFF6E6E73.toInt()).apply { setOnClickListener { onBackPressed() } }, LinearLayout.LayoutParams(WRAP, WRAP))
+        bar.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        sendBtn = ui.actionBtn("Gửi ➤", ui.blue).apply { setOnClickListener { send(item) } }
         bar.addView(sendBtn)
         root.addView(bar)
 

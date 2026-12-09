@@ -86,15 +86,14 @@ class MailViewActivity : Activity() {
 
         // thanh trên cùng: Quay lại · Trả lời · Chuyển tiếp
         val bar = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(px(18), px(10), px(12), px(6)) }
-        bar.addView(tv("‹  Quay lại", 16f, ui.blue, true).apply { setOnClickListener { finish() } }, LinearLayout.LayoutParams(0, WRAP, 1f))
-        fun act(res: Int, label: String, mode: String) = LinearLayout(this).apply {
-            gravity = Gravity.CENTER_VERTICAL; setPadding(px(8), px(4), px(10), px(4)); background = ui.round(ui.segBg, 16)
-            addView(ImageView(this@MailViewActivity).apply { setImageResource(res) }, LinearLayout.LayoutParams(px(30), px(30)).apply { rightMargin = px(6) })
-            addView(tv(label, 14.5f, ui.blue, true))
+        val navGray = 0xFF6E6E73.toInt()
+        bar.addView(ui.actionBtn("‹ Quay lại", navGray).apply { setOnClickListener { finish() } }, LinearLayout.LayoutParams(WRAP, WRAP))
+        bar.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        fun act(label: String, color: Int, mode: String) = ui.actionBtn(label, color).apply {
             setOnClickListener { startActivity(Intent(this@MailViewActivity, MailComposeActivity::class.java).putExtra("id", id).putExtra("mode", mode)) }
         }
-        bar.addView(act(R.drawable.ic_reply_3d, "Trả lời", "reply"), LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = px(8) })
-        bar.addView(act(R.drawable.ic_forward_3d, "Chuyển tiếp", "fwd"))
+        bar.addView(act("↩ Trả lời", ui.blue, "reply"), LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = px(8) })
+        bar.addView(act("↪ Chuyển tiếp", 0xFF1FA34A.toInt(), "fwd"), LinearLayout.LayoutParams(WRAP, WRAP))
         root.addView(bar)
 
         // đầu thư: tiêu đề, người gửi (ảnh chữ cái), ngày giờ, Tới / Cc
