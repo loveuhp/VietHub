@@ -1,5 +1,4 @@
-## Mới trong 1.63
-- Kéo xuống để làm mới ở mọi tab. Tab Mail kéo xuống là kiểm tra hộp thư ngay và báo lỗi nếu có; các tab khác đối chiếu lại với thanh thông báo thật, vẽ lại danh sách và kiểm tra thư ngầm.
-- Hộp thư: thêm cài đặt gửi thư (SMTP) cho phép trả lời thư ngay trong VietHub: máy chủ, cổng, SSL/TLS hoặc STARTTLS, dùng chung hoặc riêng tên đăng nhập và mật khẩu, địa chỉ người gửi, có nút “Thử gửi thư”. Thư đã nhận từ bản 1.62 chưa có địa chỉ người gửi để trả lời; chỉ thư tải về từ bản này trở đi mới trả lời được.
-- Push mail: dịch vụ nền hỏi máy chủ mỗi 1, 2 hoặc 5 phút và báo ngay khi có thư mới (có thể tắt phần báo). POP3 không có cơ chế máy chủ tự đẩy thư nên đây là cách gần nhất; tốn pin hơn chế độ thường.
-- Tải toàn bộ thư: chạm vào thư (hoặc “Mở thư đầy đủ”) để tải bản đầy đủ về máy và xem dạng HTML, ảnh nhúng hiện sẵn, ảnh từ web chỉ tải khi bạn bấm nút (chống theo dõi), tệp đính kèm có nút Mở và Lưu. Thư đã tải xem lại được khi không có mạng. Thư lớn hơn 25 MB không tải được.
+## Mới trong 1.64
+- Sửa lỗi tab Mail trống dù “Thử nhận thư” báo có thư trên máy chủ: thư POP3 bị bộ lọc ứng dụng ẩn đi. Nay thư luôn hiện ở tab Mail, tab Tất cả và được tính vào số chưa đọc.
+- Thư cũ hơn số ngày lưu (mặc định 30 ngày) không còn bị xoá ngay sau khi tải về.
+- Dòng chú thích khi chưa có thư hiện đúng chu kỳ kiểm tra (theo push mail) và nhắc kéo xuống để làm mới.

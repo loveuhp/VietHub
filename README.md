@@ -1,4 +1,4 @@
-# VietHub by HuyArs 1.63 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
+# VietHub by HuyArs 1.64 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
 
 Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đẩy lên GitHub để Actions tự build APK.
 
@@ -18,6 +18,11 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 
 Lần đầu: mở VietHub -> chạm khung cam -> bật "VietHub" trong "Truy cập thông báo". Nếu Android 13+ chặn
 (cài ngoài CH Play): Cài đặt > Ứng dụng > VietHub > ⋮ > Cho phép cài đặt bị hạn chế.
+
+## Mới trong 1.64
+- Sửa lỗi tab Mail trống dù “Thử nhận thư” báo có thư trên máy chủ: thư POP3 bị bộ lọc ứng dụng ẩn đi. Nay thư luôn hiện ở tab Mail, tab Tất cả và được tính vào số chưa đọc.
+- Thư cũ hơn số ngày lưu (mặc định 30 ngày) không còn bị xoá ngay sau khi tải về.
+- Dòng chú thích khi chưa có thư hiện đúng chu kỳ kiểm tra (theo push mail) và nhắc kéo xuống để làm mới.
 
 ## Mới trong 1.63
 - Kéo xuống để làm mới ở mọi tab. Tab Mail kéo xuống là kiểm tra hộp thư ngay và báo lỗi nếu có; các tab khác đối chiếu lại với thanh thông báo thật, vẽ lại danh sách và kiểm tra thư ngầm.

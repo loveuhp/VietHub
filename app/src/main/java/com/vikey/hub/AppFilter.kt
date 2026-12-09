@@ -133,5 +133,5 @@ object AppFilter {
     }
 
     /** Dùng khi hiện danh sách / đếm chưa đọc (thông báo cũ của ứng dụng đã bỏ không còn hiện). */
-    fun shows(ctx: Context, pkg: String) = pkg !in muted(ctx) && byPackage(pkg) || pkg == "com.vikey.hub" || pkg in learnedSet(ctx)
+    fun shows(ctx: Context, pkg: String) = pkg !in muted(ctx) && byPackage(pkg) || pkg == "com.vikey.hub" || pkg == Mail.PKG || pkg in learnedSet(ctx)
 }

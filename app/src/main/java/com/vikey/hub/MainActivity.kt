@@ -879,7 +879,7 @@ class MainActivity : Activity() {
             filter == "mail" -> when {
                 !Mail.configured(this) -> "Chưa thêm hộp thư.\nChạm đây để mở Cài đặt, mục Tin nhắn > Hộp thư (POP3)."
                 Mail.lastError(this).isNotEmpty() -> "Chưa tải được thư:\n" + Mail.lastError(this)
-                else -> "Chưa có thư nào.\nVietHub kiểm tra hộp thư mỗi " + Mail.minutes(this).coerceAtLeast(15) + " phút."
+                else -> "Chưa có thư nào.\nVietHub kiểm tra hộp thư mỗi " + (if (Mail.pushOn(this)) (Mail.pushSec(this) / 60).coerceAtLeast(1) else Mail.minutes(this).coerceAtLeast(15)) + " phút.\nKéo xuống để làm mới."
             }
             filter == "unread" -> "Không còn tin chưa đọc."
             filter == "apps" -> "Chưa có ứng dụng nào gửi thông báo."

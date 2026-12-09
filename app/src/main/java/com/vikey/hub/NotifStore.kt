@@ -110,7 +110,7 @@ object NotifStore {
         val days = ctx.getSharedPreferences("hub", Context.MODE_PRIVATE).getInt("keepDays", 30)
         if (days > 0) {
             val cut = System.currentTimeMillis() - days * 86_400_000L
-            items.removeAll { !it.pinned && it.time < cut }
+            items.removeAll { !it.pinned && it.pkg != Mail.PKG && it.time < cut }
         }
         var i = items.size - 1
         while (items.size > MAX && i >= 0) { if (!items[i].pinned) items.removeAt(i); i-- }
