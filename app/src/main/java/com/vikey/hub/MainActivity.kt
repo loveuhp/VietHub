@@ -320,6 +320,7 @@ class MainActivity : Activity() {
     }
     private var snap: List<NotifStore.Item> = emptyList()
     private var rows: List<Row> = emptyList()
+    private val MAIL_RECENT = 10
     private val expanded = HashSet<String>()   // nhóm đã bấm "Xem thêm"
     private val PREVIEW = 3                    // số thông báo mới nhất hiện sẵn trong mỗi nhóm
     private val prefs by lazy { getSharedPreferences("hub", MODE_PRIVATE) }
@@ -1003,7 +1004,15 @@ class MainActivity : Activity() {
                 .map { g -> Row.App(g[0].pkg, g[0].app, g.size, g.sumOf { it.unread }, g[0].pkg in pinnedA) }
             return
         }
-        if (!prefs.getBoolean("groupByApp", true)) { rows = convs.sortedWith(byPin).map { Row.Conv(it, false) }; return }
+        if (!prefs.getBoolean("groupByApp", true)) {
+            val list = convs.sortedWith(byPin)
+            if (filter == "mail" && query.isEmpty() && list.size > MAIL_RECENT) {
+                // tab Mail: mặc định 10 thư gần nhất, "Xem thêm" để hiện tất cả
+                val open = Mail.PKG in expanded
+                rows = (if (open) list else list.take(MAIL_RECENT)).map<Conversation, Row> { Row.Conv(it, false) } + Row.More(Mail.PKG, list.size - MAIL_RECENT, open)
+            } else rows = list.map { Row.Conv(it, false) }
+            return
+        }
 
         val collapsed = prefs.getStringSet("collapsed", null) ?: emptySet()
         val pinnedApps = prefs.getStringSet("pinnedApps", null) ?: emptySet()
@@ -1019,7 +1028,7 @@ class MainActivity : Activity() {
             out.add(Row.Head(pkg, g[0].app, g.size, g.sumOf { it.unread }, isCol, pkg in pinnedApps))
             if (isCol) continue
             val all = searching || oneApp || pkg in expanded
-            val pv = preview(g)
+            val pv = if (filter == "mail" && pkg == Mail.PKG) g.take(MAIL_RECENT) else preview(g)   // tab Mail: 10 thư gần nhất
             for (c in if (all) g else pv) out.add(Row.Conv(c, true))
             if (!searching && !oneApp && g.size > pv.size) out.add(Row.More(pkg, g.size - pv.size, pkg in expanded))
         }
