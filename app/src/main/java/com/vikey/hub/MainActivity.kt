@@ -894,7 +894,20 @@ class MainActivity : Activity() {
     }
 
     /** Tiền tố "tài khoản · " cho dòng phụ của nhóm Mail. */
-    private fun accPrefix(pkg: String): String = if (pkg == Mail.PKG) Mail.user(this).let { if (it.isBlank()) "" else "$it  ·  " } else ""
+    private fun accPrefix(pkg: String): String = if (pkg == Mail.PKG) accLabel().let { if (it.isBlank()) "" else "$it  ·  " } else ""
+
+    /** Tên tài khoản thư: tên lấy từ máy chủ (nếu có) kèm địa chỉ email; chưa có tên thì chỉ địa chỉ. */
+    private fun accLabel(): String {
+        val u = Mail.user(this)
+        if (u.isBlank()) return ""
+        val n = MailName.cached(this, u)
+        if (n == null) MailName.ensure(this, u) { if (!isFinishing) adapter.notifyDataSetChanged() }
+        return if (n != null) "$n  ·  $u" else u
+    }
+
+    /** Dòng phụ của ô Thư: tên tài khoản và số lượng thư tô đậm. */
+    private fun mailSub(pkg: String, t: String): CharSequence =
+        if (pkg == Mail.PKG) android.text.SpannableString(t).apply { setSpan(android.text.style.StyleSpan(Typeface.BOLD), 0, t.length, android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE) } else t
 
     private fun refresh() {
         val all = NotifStore.snapshot(this).filter { AppFilter.shows(this, it.pkg) }
@@ -1759,7 +1772,7 @@ class MainActivity : Activity() {
                     placeCard(i, h.gap, h.root, null)
                     h.icon.setImageDrawable(Icons.get(this@MainActivity, r.pkg))
                     h.name.text = if (r.pinned) "📌 ${r.app}" else r.app
-                    h.sub.text = accPrefix(r.pkg) + "${r.total} mục"
+                    h.sub.text = mailSub(r.pkg, accPrefix(r.pkg) + "${r.total} mục")
                     h.badge.text = r.unread.toString()
                     h.badge.visibility = if (r.unread > 0) View.VISIBLE else View.GONE
                     h.arrow.text = if (r.collapsed) "▸" else "▾"
@@ -1770,7 +1783,7 @@ class MainActivity : Activity() {
                     placeCard(i, h.gap, h.root, h.line)
                     h.icon.setImageDrawable(Icons.get(this@MainActivity, r.pkg))
                     h.name.text = if (r.pinned) "📌 ${r.app}" else r.app
-                    h.sub.text = accPrefix(r.pkg) + (if (r.unread > 0) "${r.total} mục  ·  ${r.unread} chưa đọc" else "${r.total} mục")
+                    h.sub.text = mailSub(r.pkg, accPrefix(r.pkg) + (if (r.unread > 0) "${r.total} mục  ·  ${r.unread} chưa đọc" else "${r.total} mục"))
                     h.badge.text = if (r.unread > 99) "99+" else r.unread.toString()
                     h.badge.visibility = if (r.unread > 0) View.VISIBLE else View.GONE
                     h.outer
@@ -1823,7 +1836,9 @@ class MainActivity : Activity() {
                     if (c.pkg == Mail.PKG) {
                         // thư: biểu tượng thư nhỏ + tên tài khoản (lưu kèm từng thư; thư cũ chưa có thì lấy tài khoản hiện tại)
                         val acc = p.meta.split("\n").getOrNull(3).orEmpty().ifBlank { Mail.user(this@MainActivity) }
-                        h.name.text = (if (c.pinned) "📌 " else "") + acc.ifBlank { c.app }
+                        val accName = if (acc.contains("@")) MailName.cached(this@MainActivity, acc) else null
+                        if (accName == null && acc.contains("@")) MailName.ensure(this@MainActivity, acc) { if (!isFinishing) adapter.notifyDataSetChanged() }
+                        h.name.text = (if (c.pinned) "📌 " else "") + (if (accName != null) "$accName  ·  $acc" else acc.ifBlank { c.app })
                         val d = this@MainActivity.getDrawable(R.drawable.ic_app_mail)!!.mutate()
                         d.setBounds(0, 0, px(15), px(15))
                         h.name.setCompoundDrawables(d, null, null, null)
@@ -1836,7 +1851,15 @@ class MainActivity : Activity() {
                     // biểu tượng trả lời 3D đứng trước giờ nếu trả lời trực tiếp được
                     h.time.setCompoundDrawablesWithIntrinsicBounds(if (ReplyHub.canReply(c.replyKey, c.conv)) R.drawable.ic_reply_3d else 0, 0, 0, 0)
                     h.time.compoundDrawablePadding = px(5)
-                    val ttl = c.title.ifBlank { c.app }
+                    var ttl = c.title.ifBlank { c.app }
+                    if (c.pkg == Mail.PKG) {
+                        val sa = MailAvatar.addrOf(c.items.firstOrNull { !it.out } ?: c.latest)
+                        if (sa.isNotEmpty()) {
+                            val sn = MailName.cached(this@MainActivity, sa)
+                            if (sn != null) { if (ttl.isBlank() || ttl.contains("@") || ttl.equals(sa, true)) ttl = sn }
+                            else if (ttl.contains("@")) MailName.ensure(this@MainActivity, sa) { if (!isFinishing) adapter.notifyDataSetChanged() }
+                        }
+                    }
                     h.title.text = if (r.grouped && c.pinned) "📌 $ttl" else ttl
                     h.title.setTypeface(null, if (c.unread > 0) Typeface.BOLD else Typeface.NORMAL)
                     h.cnt.text = c.unread.toString()

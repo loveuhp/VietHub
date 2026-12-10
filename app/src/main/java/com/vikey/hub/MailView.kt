@@ -112,7 +112,13 @@ class MailViewActivity : Activity() {
         MailAvatar.cached(this, senderAddr)?.let { avaView.setImageBitmap(it) }
         MailAvatar.ensure(this, senderAddr) { bmp -> if (!isFinishing) avaView.setImageBitmap(bmp) }
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        col.addView(tv(item.title, 15.5f, ui.tx, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+        val nameView = tv(item.title, 15.5f, ui.tx, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+        col.addView(nameView)
+        // tên người gửi trên máy chủ Exchange: thay cho địa chỉ email khi thư không kèm tên
+        if (senderAddr.isNotEmpty() && (item.title.contains("@") || item.title.isBlank())) {
+            MailName.cached(this, senderAddr)?.let { nameView.text = it }
+            MailName.ensure(this, senderAddr) { n -> if (!isFinishing) nameView.text = n }
+        }
         val addr = meta.getOrNull(0)?.takeIf { it.contains("@") }.orEmpty()
         if (addr.isNotEmpty()) col.addView(tv(addr, 12.5f, ui.gray, false).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END; linkify(this) })
         col.addView(tv(SimpleDateFormat("EEEE, dd/MM/yyyy HH:mm", Locale("vi")).format(Date(item.time)), 12.5f, ui.gray, false))

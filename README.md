@@ -1,4 +1,4 @@
-# VietHub by HuyArs 1.102 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
+# VietHub by HuyArs 1.103 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
 
 Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đẩy lên GitHub để Actions tự build APK.
 
@@ -18,6 +18,10 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 
 Lần đầu: mở VietHub -> chạm khung cam -> bật "VietHub" trong "Truy cập thông báo". Nếu Android 13+ chặn
 (cài ngoài CH Play): Cài đặt > Ứng dụng > VietHub > ⋮ > Cho phép cài đặt bị hạn chế.
+
+## Mới trong 1.103
+- Tên của Mail được đồng bộ từ máy chủ Exchange giống cách lấy avatar: tên tài khoản hiện kèm địa chỉ (ví dụ "Trần Quốc Huy · tranquochuy1@thaco.com.vn"), tên người gửi thay cho địa chỉ email trơ trụi ở danh sách thư và màn hình đọc thư. Tên lưu trên máy, làm mới sau 7 ngày; hộp thư POP3 giữ như cũ.
+- Dòng tên tài khoản và số lượng thư ở ô Thư được tô đậm.
 
 ## Mới trong 1.102
 - Ảnh bên phải dòng thông báo luôn là ảnh của bài viết / nhật ký / bài đăng (kể cả khi người khác bình luận, thả cảm xúc hay đăng bài), không còn lấy avatar sang. Avatar chỉ nằm bên trái. Ứng dụng nhắn tin / mạng xã hội (Zalo, Facebook, Messenger, Telegram, SMS) không bao giờ lấy biểu tượng lớn làm ảnh bài; ảnh nào trùng avatar hoặc biểu tượng ứng dụng đều bị bỏ.
