@@ -96,8 +96,19 @@ class MailViewActivity : Activity() {
         val head = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = ui.round(ui.cardBg, 18); setPadding(px(16), px(14), px(16), px(12)) }
         head.addView(tv(subject.ifBlank { "(Không có tiêu đề)" }, 19f, ui.tx, true))
         val who = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, px(12), 0, 0) }
-        who.addView(ImageView(this).apply { setImageDrawable(InitialDrawable(InitialDrawable.initials(item.title), item.title, ui.dark)) },
-            LinearLayout.LayoutParams(px(42), px(42)).apply { rightMargin = px(12) })
+        val avaView = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            outlineProvider = object : android.view.ViewOutlineProvider() {
+                override fun getOutline(v: View, o: android.graphics.Outline) { o.setOval(0, 0, v.width, v.height) }
+            }
+            clipToOutline = true
+            setImageDrawable(InitialDrawable(InitialDrawable.initials(item.title), item.title, ui.dark))
+        }
+        who.addView(avaView, LinearLayout.LayoutParams(px(42), px(42)).apply { rightMargin = px(12) })
+        // ảnh đại diện thật của người gửi trên máy chủ Exchange (nếu có)
+        val senderAddr = MailAvatar.addrOf(item)
+        MailAvatar.cached(this, senderAddr)?.let { avaView.setImageBitmap(it) }
+        MailAvatar.ensure(this, senderAddr) { bmp -> if (!isFinishing) avaView.setImageBitmap(bmp) }
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         col.addView(tv(item.title, 15.5f, ui.tx, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
         val addr = meta.getOrNull(0)?.takeIf { it.contains("@") }.orEmpty()
@@ -156,7 +167,16 @@ class MailViewActivity : Activity() {
                 }
             }
         }
-        root.addView(web, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { setMargins(px(12), px(2), px(12), px(72)) })
+        // khung nội dung bo tròn cho đồng bộ với đầu thư và các thẻ khác
+        val webFrame = android.widget.FrameLayout(this).apply {
+            background = ui.round(Color.WHITE, 18)
+            outlineProvider = object : android.view.ViewOutlineProvider() {
+                override fun getOutline(v: View, o: android.graphics.Outline) { o.setRoundRect(0, 0, v.width, v.height, px(18).toFloat()) }
+            }
+            clipToOutline = true
+            addView(web, android.widget.FrameLayout.LayoutParams(MATCH, MATCH))
+        }
+        root.addView(webFrame, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { setMargins(px(12), px(2), px(12), px(72)) })
         val outer = android.widget.FrameLayout(this).apply { setBackgroundColor(ui.bg); fitsSystemWindows = true }
         outer.addView(root, android.widget.FrameLayout.LayoutParams(MATCH, MATCH))
         outer.addView(bar, android.widget.FrameLayout.LayoutParams(MATCH, ui.floatBarH, Gravity.BOTTOM).apply { setMargins(px(22), 0, px(22), px(12)) })

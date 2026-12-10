@@ -426,14 +426,18 @@ public final class EwsClient implements Closeable {
             + "xmlns:t=\"http://schemas.microsoft.com/exchange/services/2006/types\" "
             + "xmlns:m=\"http://schemas.microsoft.com/exchange/services/2006/messages\"";
 
-    private static String envelope(String body) {
+    private static String envelope(String body) { return envelope(body, "Exchange2010_SP2"); }
+
+    private static String envelope(String body, String version) {
         return "<?xml version=\"1.0\" encoding=\"utf-8\"?><soap:Envelope " + NS + "><soap:Header>"
-                + "<t:RequestServerVersion Version=\"Exchange2010_SP2\"/></soap:Header><soap:Body>" + body + "</soap:Body></soap:Envelope>";
+                + "<t:RequestServerVersion Version=\"" + version + "\"/></soap:Header><soap:Body>" + body + "</soap:Body></soap:Envelope>";
     }
 
     /** Goi EWS, tu thu lai mot lan neu ket noi giu san da het han. Tra ve noi dung phan hoi (da kiem tra loi). */
-    private String call(String bodyXml, boolean retry) throws IOException {
-        byte[] data = envelope(bodyXml).getBytes(StandardCharsets.UTF_8);
+    private String call(String bodyXml, boolean retry) throws IOException { return call(bodyXml, retry, "Exchange2010_SP2"); }
+
+    private String call(String bodyXml, boolean retry, String version) throws IOException {
+        byte[] data = envelope(bodyXml, version).getBytes(StandardCharsets.UTF_8);
         Resp r;
         try {
             r = sendAuthed(data);
@@ -689,6 +693,14 @@ public final class EwsClient implements Closeable {
             }
         }
         return out;
+    }
+
+    /** Anh dai dien (JPEG/PNG) cua mot dia chi email tren may chu Exchange (2013 tro len); null neu khong co anh. */
+    public byte[] userPhoto(String email) throws IOException {
+        String x = call("<m:GetUserPhoto><m:Email>" + esc(email) + "</m:Email><m:SizeRequested>HR96x96</m:SizeRequested></m:GetUserPhoto>", true, "Exchange2013");
+        String b = firstTag(x, "PictureData").replaceAll("\\s", "");
+        if (b.isEmpty()) return null;
+        try { return Base64.getDecoder().decode(b); } catch (IllegalArgumentException e) { return null; }
     }
 
     public static final class Person {

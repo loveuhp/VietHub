@@ -1790,7 +1790,16 @@ class MainActivity : Activity() {
                         val av = Avatars.forConv(this@MainActivity, c.pkg, c.title, c.conv)
                         when {
                             av != null -> { h.ava.setPadding(0, 0, 0, 0); h.ava.background = null; h.ava.setImageBitmap(av) }
-                            c.pkg == Mail.PKG -> { h.ava.setPadding(0, 0, 0, 0); h.ava.background = null; h.ava.setImageDrawable(InitialDrawable(InitialDrawable.initials(c.title), c.title, ui.dark)) }
+                            c.pkg == Mail.PKG -> {
+                                h.ava.setPadding(0, 0, 0, 0); h.ava.background = null
+                                val addr = MailAvatar.addrOf(c.items.firstOrNull { !it.out } ?: c.latest)
+                                val mb = MailAvatar.cached(this@MainActivity, addr)
+                                if (mb != null) h.ava.setImageBitmap(mb)
+                                else {
+                                    h.ava.setImageDrawable(InitialDrawable(InitialDrawable.initials(c.title), c.title, ui.dark))
+                                    MailAvatar.ensure(this@MainActivity, addr) { if (!isFinishing) adapter.notifyDataSetChanged() }
+                                }
+                            }
                             Avatars.isPeople(c.pkg) -> { h.ava.setPadding(0, 0, 0, 0); h.ava.background = null; h.ava.setImageDrawable(PersonDrawable(ui.dark)) }
                             else -> {
                                 h.ava.setPadding(px(7), px(7), px(7), px(7))

@@ -133,7 +133,15 @@ class MailComposeActivity : Activity() {
         head.addView(subjRow.first)
         val from = Mail.smtpFrom(this)
         val who = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, px(6), 0, px(6)) }
-        who.addView(ImageView(this).apply { setImageDrawable(InitialDrawable(InitialDrawable.initials(item?.title ?: "Mail"), item?.title ?: "Mail", ui.dark)) },
+        who.addView(ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            outlineProvider = object : android.view.ViewOutlineProvider() {
+                override fun getOutline(v: View, o: android.graphics.Outline) { o.setOval(0, 0, v.width, v.height) }
+            }
+            clipToOutline = true
+            val cached = item?.let { MailAvatar.cached(this@MailComposeActivity, MailAvatar.addrOf(it)) }
+            if (cached != null) setImageBitmap(cached) else setImageDrawable(InitialDrawable(InitialDrawable.initials(item?.title ?: "Mail"), item?.title ?: "Mail", ui.dark))
+        },
             LinearLayout.LayoutParams(px(38), px(38)).apply { rightMargin = px(12) })
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         col.addView(tv(if (isNew) "Thư mới" else (if (fwd) "Chuyển tiếp thư của " else "Trả lời ") + itemTitle, 15f, ui.tx, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
