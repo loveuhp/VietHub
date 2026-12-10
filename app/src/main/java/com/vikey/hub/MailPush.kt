@@ -27,6 +27,7 @@ class MailPush : Service() {
 
     override fun onStartCommand(i: Intent?, flags: Int, startId: Int): Int {
         if (!Mail.pushOn(this) || !Mail.configured(this)) { stopSelf(); return START_NOT_STICKY }
+        alive = true
         val n = notif()
         if (Build.VERSION.SDK_INT >= 34) startForeground(NOTIF, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(NOTIF, n)
         if (!running) {
@@ -92,16 +93,25 @@ class MailPush : Service() {
 
     private fun notif(): Notification {
         val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CH, "Push mail", NotificationManager.IMPORTANCE_LOW))
+        // Kênh cũ (mức LOW) hay bật banner; đổi sang kênh mới mức MIN: im lặng, không banner, không biểu tượng trên thanh trạng thái.
+        try { nm.deleteNotificationChannel("mailpush") } catch (e: Exception) { }
+        nm.createNotificationChannel(NotificationChannel(CH, "Push mail (chạy nền)", NotificationManager.IMPORTANCE_MIN).also {
+            it.setShowBadge(false); it.lockscreenVisibility = Notification.VISIBILITY_SECRET; it.setSound(null, null); it.enableVibration(false)
+        })
         val pi = PendingIntent.getActivity(this, 1, Intent(this, MainActivity::class.java).putExtra("openTab", "mail"), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         return Notification.Builder(this, CH).setSmallIcon(R.drawable.ic_stat).setContentTitle("VietHub đang nhận thư")
             .setContentText(if (Mail.isEws(this)) "Exchange: nhận thư tức thì" else "Kiểm tra hộp thư mỗi " + (Mail.pushSec(this) / 60).coerceAtLeast(1) + " phút")
-            .setContentIntent(pi).setOngoing(true).build()
+            .setContentIntent(pi).setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false)
+            .setVisibility(Notification.VISIBILITY_SECRET).setCategory(Notification.CATEGORY_SERVICE).build()
     }
 
-    override fun onDestroy() { running = false; try { client?.abort() } catch (e: Exception) { }; worker?.interrupt(); super.onDestroy() }
+    override fun onDestroy() { alive = false; running = false; try { client?.abort() } catch (e: Exception) { }; worker?.interrupt(); super.onDestroy() }
 
-    companion object { private const val CH = "mailpush"; private const val NOTIF = 7302 }
+    companion object {
+        private const val CH = "mailpush2"; private const val NOTIF = 7302
+        /** true khi dịch vụ đang chạy: mở app không cần khởi động lại (tránh đăng lại thông báo mỗi lần vào app). */
+        @Volatile var alive = false
+    }
 }
 
 /** Sau khi khởi động lại máy hoặc cập nhật VietHub: hẹn lại việc kiểm tra thư và bật lại push mail. */

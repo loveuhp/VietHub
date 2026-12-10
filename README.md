@@ -1,4 +1,4 @@
-# VietHub by HuyArs 1.82 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
+# VietHub by HuyArs 1.83 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
 
 Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đẩy lên GitHub để Actions tự build APK.
 
@@ -18,6 +18,9 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 
 Lần đầu: mở VietHub -> chạm khung cam -> bật "VietHub" trong "Truy cập thông báo". Nếu Android 13+ chặn
 (cài ngoài CH Play): Cài đặt > Ứng dụng > VietHub > ⋮ > Cho phép cài đặt bị hạn chế.
+
+## Mới trong 1.83
+- Bật Push mail: thông báo “VietHub đang nhận thư” không còn bật lên (banner) mỗi lần mở app; thông báo chạy nền nay ở mức im lặng nhất (thu gọn, không hiện trên màn hình khóa, không biểu tượng thanh trạng thái).
 
 ## Mới trong 1.82
 - Cài đặt thư và đồng bộ: chia thành các mục có tên rõ ràng “Chung (POP3 và Exchange)”, “Riêng POP3” và “Riêng Exchange” (kèm nhãn đang dùng hoặc không áp dụng cho hộp thư hiện tại); chu kỳ hỏi máy chủ chuyển sang mục riêng POP3, mục riêng Exchange giải thích cách nhận thư tức thì.

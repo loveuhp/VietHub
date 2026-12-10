@@ -530,7 +530,7 @@ object Mail {
         val app = ctx.applicationContext
         try {
             val i = Intent(app, MailPush::class.java)
-            if (pushOn(app) && configured(app)) app.startForegroundService(i) else app.stopService(i)
+            if (pushOn(app) && configured(app)) { if (!MailPush.alive) app.startForegroundService(i) } else app.stopService(i)
         } catch (e: Exception) { }
     }
 
