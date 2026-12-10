@@ -864,7 +864,7 @@ class MainActivity : Activity() {
                 filter == "unread" -> !n.read
                 filter == "mail" -> n.pkg == Mail.PKG
                 filter.startsWith("pkg:") -> n.pkg == filter.substring(4)
-                else -> true
+                else -> n.pkg != Mail.PKG      // Tất cả và Ứng dụng: thư đã có tab Mail riêng nên không đẩy sang đây
             }
             okFilter && (q.isEmpty() || Fmt.fold(n.title + " " + n.text + " " + n.app).contains(q))
         }.sortedByDescending { it.pinned }

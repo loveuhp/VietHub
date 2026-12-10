@@ -657,14 +657,18 @@ class SettingsActivity : Activity() {
         }
 
 
-        section("Kiểm tra thư mới")
+        val ewsOn = had && Mail.isEws(this)
+        val popOn = had && !Mail.isEws(this)
+        fun inUse(on: Boolean) = if (on) "  ·  đang dùng" else if (had) "  ·  không áp dụng cho hộp thư hiện tại" else ""
+
+        section("Chung (POP3 và Exchange) · Kiểm tra thư mới")
         val mins = listOf(0, 15, 30, 60)
         var minIdx = mins.indexOf(Mail.minutes(this)).let { if (it < 0) 1 else it }
-        label("Chế độ thường")
+        label("Chế độ thường (khi không bật Push mail)")
         form.addView(segment(listOf("Khi mở app", "15 phút", "30 phút", "1 giờ"), minIdx) { minIdx = it })
         note("Chế độ thường: Android chỉ cho kiểm tra nền tối thiểu 15 phút một lần.")
 
-        section("Đồng bộ thư")
+        section("Chung (POP3 và Exchange) · Đồng bộ và xem thư")
         var histIdx = if (Mail.histAll(this)) 1 else 0
         label("Thư cũ khi đồng bộ")
         form.addView(segment(listOf("30 ngày gần đây", "Tất cả"), histIdx) { histIdx = it })
@@ -691,14 +695,20 @@ class SettingsActivity : Activity() {
             info.postDelayed({ stats() }, 6000); info.postDelayed({ stats() }, 15000)
         }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = px(8) })
 
-        section("Push mail")
-        val push = toggle("Nhận thư gần như tức thì (dịch vụ nền)", Mail.pushOn(this))
+        section("Chung (POP3 và Exchange) · Thông báo và Push mail")
+        val push = toggle("Push mail: giữ dịch vụ nền để nhận thư nhanh", Mail.pushOn(this))
+        val notif = toggle("Báo khi có thư mới", Mail.notifyNewOn(this))
+        note("Push mail chạy một dịch vụ nền có thông báo thường trực nên tốn pin hơn chế độ thường. Nên tắt tối ưu pin cho VietHub. Cách nhận thư nhanh khác nhau theo loại hộp thư, xem hai mục riêng bên dưới.")
+
+        section("Riêng POP3" + inUse(popOn))
         val pushSecs = listOf(60, 120, 300)
         var pushIdx = pushSecs.indexOf(Mail.pushSec(this)).let { if (it < 0) 1 else it }
-        label("Hỏi máy chủ mỗi")
+        label("POP3: khi bật Push mail, hỏi máy chủ mỗi")
         form.addView(segment(listOf("1 phút", "2 phút", "5 phút"), pushIdx) { pushIdx = it })
-        val notif = toggle("Báo khi có thư mới", Mail.notifyNewOn(this))
-        note("Exchange: VietHub giữ kết nối với máy chủ và được báo ngay khi có thư mới (thường trong vài giây); nếu kết nối hỏng thì hỏi theo chu kỳ bên trên rồi tự nối lại. POP3 không có tính năng đó nên VietHub hỏi máy chủ theo chu kỳ. Cả hai đều chạy dịch vụ nền có thông báo thường trực và tốn pin hơn chế độ thường. Nên tắt tối ưu pin cho VietHub.")
+        note("POP3 không có cách để máy chủ báo thư mới, nên VietHub phải hỏi máy chủ theo chu kỳ này. Hỏi càng dày thì thư đến càng nhanh nhưng càng tốn pin.")
+
+        section("Riêng Exchange" + inUse(ewsOn))
+        note("Exchange: khi bật Push mail, VietHub giữ một kết nối với máy chủ và được báo ngay khi có thư mới (thường trong vài giây), không cần chọn chu kỳ. Nếu kết nối hỏng, VietHub tự nối lại và cứ 5 phút kiểm tra bù một lần. Chu kỳ ở mục POP3 chỉ dùng làm dự phòng khi mạng chập chờn.")
 
         val dlg = AlertDialog.Builder(this, theme()).setTitle("Cài đặt thư và đồng bộ").setView(ScrollView(this).apply { addView(form) })
             .setPositiveButton("Lưu", null).setNegativeButton("Huỷ", null).create()

@@ -1,2 +1,3 @@
-## Mới trong 1.81
-- Giữ nguyên tên tệp đính kèm khi chuyển tiếp hoặc trả lời thư: đọc đúng tên tệp có dấu do Gmail, Apple Mail, Thunderbird mã hoá (RFC 2231) thay vì rơi về tên mặc định; khi gửi đi, tên có dấu được mã hoá để Outlook/Exchange, Gmail... đều hiển thị đúng thay vì bị đổi dấu thành “_”; ảnh nhúng trong thư gốc cũng giữ tên gốc.
+## Mới trong 1.82
+- Cài đặt thư và đồng bộ: chia thành các mục có tên rõ ràng “Chung (POP3 và Exchange)”, “Riêng POP3” và “Riêng Exchange” (kèm nhãn đang dùng hoặc không áp dụng cho hộp thư hiện tại); chu kỳ hỏi máy chủ chuyển sang mục riêng POP3, mục riêng Exchange giải thích cách nhận thư tức thì.
+- Thư không còn hiện ở tab Tất cả và tab Ứng dụng nữa vì đã có tab Mail riêng (tab Chưa đọc vẫn tính cả thư chưa đọc).
