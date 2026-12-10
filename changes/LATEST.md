@@ -1,3 +1,3 @@
-## Mới trong 1.91
-- Tab Mail có huy hiệu số thư chưa đọc.
-- Nút nổi "Mail chưa đọc" ở tab Mail để lọc thư chưa đọc (bấm lại để xem tất cả).
+## Mới trong 1.92
+- Tab Mail hiện toàn bộ thư, không còn giới hạn 10 thư và nút "Xem thêm".
+- Thư cuối danh sách không còn bị hai nút nổi che.

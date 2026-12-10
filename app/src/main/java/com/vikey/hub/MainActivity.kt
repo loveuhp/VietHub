@@ -325,7 +325,6 @@ class MainActivity : Activity() {
     }
     private var snap: List<NotifStore.Item> = emptyList()
     private var rows: List<Row> = emptyList()
-    private val MAIL_RECENT = 10
     private val expanded = HashSet<String>()   // nhóm đã bấm "Xem thêm"
     private val PREVIEW = 3                    // số thông báo mới nhất hiện sẵn trong mỗi nhóm
     private val prefs by lazy { getSharedPreferences("hub", MODE_PRIVATE) }
@@ -902,6 +901,7 @@ class MainActivity : Activity() {
         newMailBtn.visibility = if (filter == "mail") View.VISIBLE else View.GONE
         mailUnread = all.count { it.pkg == Mail.PKG && !it.read && !it.out }
         unreadMailBtn.visibility = newMailBtn.visibility
+        list.setPadding(0, 0, 0, px(if (filter == "mail") 164 else 100))   // chừa chỗ để hai nút nổi không che thư cuối
         val fg = if (mailUnreadOnly) Color.WHITE else 0xFF0A58CA.toInt()
         unreadMailBtn.background = ui.round(if (mailUnreadOnly) 0xFF0A58CA.toInt() else 0xFFD6EBFF.toInt(), 23)
         (unreadMailBtn.getChildAt(0) as ImageView).setColorFilter(fg)
@@ -1058,11 +1058,7 @@ class MainActivity : Activity() {
         }
         if (!prefs.getBoolean("groupByApp", true)) {
             val list = convs.sortedWith(byPin)
-            if (filter == "mail" && !mailUnreadOnly && query.isEmpty() && list.size > MAIL_RECENT) {
-                // tab Mail: mặc định 10 thư gần nhất, "Xem thêm" để hiện tất cả
-                val open = Mail.PKG in expanded
-                rows = (if (open) list else list.take(MAIL_RECENT)).map<Conversation, Row> { Row.Conv(it, false) } + Row.More(Mail.PKG, list.size - MAIL_RECENT, open)
-            } else rows = list.map { Row.Conv(it, false) }
+            rows = list.map { Row.Conv(it, false) }   // tab Mail: hiện toàn bộ thư
             return
         }
 
@@ -1080,7 +1076,7 @@ class MainActivity : Activity() {
             out.add(Row.Head(pkg, g[0].app, g.size, g.sumOf { it.unread }, isCol, pkg in pinnedApps))
             if (isCol) continue
             val all = searching || oneApp || pkg in expanded
-            val pv = if (filter == "mail" && !mailUnreadOnly && pkg == Mail.PKG) g.take(MAIL_RECENT) else preview(g)   // tab Mail: 10 thư gần nhất
+            val pv = if (filter == "mail") g else preview(g)   // tab Mail: không giới hạn
             for (c in if (all) g else pv) out.add(Row.Conv(c, true))
             if (!searching && !oneApp && g.size > pv.size) out.add(Row.More(pkg, g.size - pv.size, pkg in expanded))
         }
