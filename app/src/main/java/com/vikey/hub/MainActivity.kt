@@ -360,9 +360,9 @@ class MainActivity : Activity() {
             getSharedPreferences("hub", MODE_PRIVATE).edit().putInt("imgFix", 1).apply()
         }.start()
         // 1.104: cuộc gọi Zalo đã gom chung chuyển về đúng cuộc hội thoại từng người (chạy một lần, ở luồng nền)
-        if (getSharedPreferences("hub", MODE_PRIVATE).getInt("zaloCallFix", 0) < 1) Thread {
+        if (getSharedPreferences("hub", MODE_PRIVATE).getInt("zaloCallFix", 0) < 2) Thread {
             try { NotifStore.regroupZaloCalls(applicationContext) } catch (e: Exception) { }
-            getSharedPreferences("hub", MODE_PRIVATE).edit().putInt("zaloCallFix", 1).apply()
+            getSharedPreferences("hub", MODE_PRIVATE).edit().putInt("zaloCallFix", 2).apply()
         }.start()
         // OTA: tự kiểm tra bản mới trên GitHub (nền, tối đa 6 giờ một lần)
         Updater.autoCheck(this) { i ->

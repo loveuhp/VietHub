@@ -261,6 +261,11 @@ object NotifStore {
         var n = 0
         for (it in items) {
             if (!it.call || it.out || !it.pkg.startsWith("com.zing.zalo")) continue
+            // 1.104 từng đổi nhầm tiêu đề thành "[Cuộc": dọn lại (tên gốc không còn thì về "Zalo")
+            if (it.title.trim().startsWith("[") || it.title.trim().startsWith("(")) {
+                val fix = ZaloCall.normalize(it.pkg, null, "Zalo", it.full.ifBlank { it.text })
+                it.title = fix?.first ?: "Zalo"; if (fix != null) it.text = fix.second; n++; continue
+            }
             val r = ZaloCall.normalize(it.pkg, null, it.title, it.text) ?: continue
             if (r.first != it.title || r.second != it.text) { it.title = r.first; it.text = r.second; n++ }
         }

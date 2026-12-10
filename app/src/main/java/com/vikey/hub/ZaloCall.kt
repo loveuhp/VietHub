@@ -11,6 +11,17 @@ object ZaloCall {
     private val from = Regex("""(?iu)(?:cuộc gọi|gọi|nhỡ|missed|call)[^:\n]*?\s(?:từ|của|from)\s+(.{1,60})$""")
     private val who = Regex("""(?iu)^(.{1,60}?)\s+(?:đã\s+|vừa\s+|đang\s+)?(?:gọi|bỏ lỡ|missed|called|calling)\b""")
 
+    // "Tên: [Cuộc gọi video nhỡ]" / "Tên - Cuộc gọi nhỡ"
+    private val colon = Regex("""(?iu)^(.{1,60}?)\s*[:\-–]\s*[\[(]?\s*(?:cuộc gọi|gọi nhỡ|nhỡ cuộc gọi|missed)""")
+
+    /** Chuỗi có vẻ là tên người thật: không chứa ngoặc, không phải cụm từ cuộc gọi. */
+    private fun plausible(n: String): Boolean {
+        if (n.isEmpty() || n.length > 60 || n.any { it == '[' || it == ']' || it == '(' || it == ')' }) return false
+        val f = Fmt.fold(n)
+        if (f == "ban" || f.startsWith("ban ") || f == "cuoc" || f.startsWith("cuoc ") || f.startsWith("goi ")) return false
+        return !generic(n)
+    }
+
     private fun clean(s: String) = s.trim().trim('"', '“', '”', '\'', '‘', '’', '.', ',', ':', '!').trim()
 
     private fun generic(line: String): Boolean {
@@ -24,14 +35,15 @@ object ZaloCall {
         if (!Calls.isCall(category, title, text)) return null
         val lines = (title.lines() + text.lines()).map { Normalizer.normalize(it, Normalizer.Form.NFC).trim() }.filter { it.isNotEmpty() }
         var name: String? = null
-        for (l in lines) { from.find(l)?.let { name = clean(it.groupValues[1]) }; if (name != null) break }
+        for (l in lines) { from.find(l)?.let { m -> clean(m.groupValues[1]).takeIf { plausible(it) }?.let { name = it } }; if (name != null) break }
         if (name == null) for (l in lines) {
             if (!Calls.isCallText(l) && !Calls.missed(l)) continue
-            who.find(l)?.let { m -> clean(m.groupValues[1]).takeIf { !generic(it) && !Fmt.fold(it).let { f -> f == "ban" || f.startsWith("ban ") } }?.let { name = it } }
+            colon.find(l)?.let { m -> clean(m.groupValues[1]).takeIf { plausible(it) }?.let { name = it } }
+            if (name == null) who.find(l)?.let { m -> clean(m.groupValues[1]).takeIf { plausible(it) }?.let { name = it } }
             if (name != null) break
         }
-        if (name == null) name = lines.firstOrNull { !generic(it) }?.let { clean(it) }
-        val n = name?.takeIf { it.isNotEmpty() && it.length <= 60 } ?: return null
+        if (name == null) name = lines.firstOrNull { plausible(clean(it)) }?.let { clean(it) }
+        val n = name?.takeIf { plausible(it) } ?: return null
         val all = Fmt.fold(lines.joinToString(" "))
         val missed = lines.any { Calls.missed(it) }
         val newText = if (missed) when {

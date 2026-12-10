@@ -1,3 +1,2 @@
-## Mới trong 1.104
-- Tên tài khoản Mail và số lượng thư ở ô Thư trở về chữ thường như cũ (bỏ tô đậm của 1.103).
-- Cuộc gọi thoại và video của Zalo không còn gom chung một chỗ: nằm đúng trong cuộc hội thoại của từng người gọi (cùng chỗ với tin nhắn của họ). Cuộc gọi nhỡ hiện dòng "Cuộc gọi thoại nhỡ" / "Cuộc gọi video nhỡ" màu đỏ, tên người gọi ở danh sách cũng đỏ. Các cuộc gọi Zalo đã gom từ trước được tự chuyển về đúng người một lần khi mở bản này.
+## Mới trong 1.105
+- Sửa lỗi cuộc gọi Zalo bị tách sai tên (hiện thành "[Cuộc"): bộ tách tên giờ chỉ nhận tên người thật, không nhận cụm "[Cuộc gọi ...]". Các mục đã bị đổi sai ở bản 1.104 được tự dọn lại một lần khi mở bản này.
