@@ -407,7 +407,10 @@ class SettingsActivity : Activity() {
                 if (exOn && (ExchangeSync.contactsOn(this) || ExchangeSync.calendarOn(this))) ui.green else ui.gray, exOn && (ExchangeSync.contactsOn(this) || ExchangeSync.calendarOn(this)))) {
             if (exOn) showExchangeSync() else toast("Thêm hộp thư Exchange trước.")
         }
-        addCard(popRow, exRow, optRow, syncRow)
+        val sigRow = row("Chữ ký", "Chữ ký HTML hoặc Plain, chèn được ảnh. Dùng cho thư mới, trả lời và chuyển tiếp.", tv("›", 22f, ui.gray, false)) {
+            startActivity(android.content.Intent(this, MailComposeActivity::class.java).putExtra("mode", "sign"))
+        }
+        addCard(popRow, exRow, optRow, syncRow, sigRow)
         content.addView(header("Tin nhắn"))
         addCard(
             sw("Gạt thông báo gốc = đã đọc", "Khi bạn gạt thông báo khỏi thanh trạng thái, bản trong VietHub cũng thành đã đọc.", "swipeRead", true),

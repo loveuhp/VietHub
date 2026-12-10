@@ -70,6 +70,11 @@ class MailComposeActivity : Activity() {
     private var itemTitle = ""
     private var inReplyTo = ""
     private var fwd = false
+    private var isNew = false
+    private var sign = false
+    private var plainMode = false
+    private lateinit var plainEt: EditText
+    private var plain0 = ""
     private var nonce = ""
     private val MAX_TOTAL = 18_000_000L
 
@@ -97,12 +102,14 @@ class MailComposeActivity : Activity() {
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         val id = intent.getLongExtra("id", -1L)
         val item = NotifStore.snapshot(this).firstOrNull { it.id == id }
-        if (item == null || !item.key.startsWith("mail:")) { finish(); return }
-        uid = item.key.removePrefix("mail:")
-        itemTitle = item.title
-        val meta = item.meta.split("\n")
+        sign = intent.getStringExtra("mode") == "sign"
+        isNew = intent.getStringExtra("mode") == "new"
+        if (!sign && !isNew && (item == null || !item.key.startsWith("mail:"))) { finish(); return }
+        uid = item?.key?.removePrefix("mail:") ?: "new"
+        itemTitle = item?.title.orEmpty()
+        val meta = item?.meta.orEmpty().split("\n")
         val addr = meta.getOrNull(0)?.trim().orEmpty().takeIf { it.contains("@") }.orEmpty()
-        val sub = meta.getOrNull(1).orEmpty().trim().ifBlank { item.text.substringBefore(" — ") }.ifBlank { "(Không có tiêu đề)" }
+        val sub = meta.getOrNull(1).orEmpty().trim().ifBlank { item?.text.orEmpty().substringBefore(" — ") }.ifBlank { "(Không có tiêu đề)" }
         fwd = intent.getStringExtra("mode") == "fwd"
         inReplyTo = if (fwd) "" else meta.getOrNull(2).orEmpty().trim()
         nonce = UUID.randomUUID().toString().replace("-", "")
@@ -112,7 +119,7 @@ class MailComposeActivity : Activity() {
         // thanh nút nổi ở đáy như thanh Tab: Huỷ · Gửi (Gửi đặc màu như tab đang chọn)
         val bar = ui.floatBar()
         val cancel = ui.floatCell(R.drawable.ic_btn_cancel, "Huỷ", ui.tabGray) { onBackPressed() }
-        sendBtn = ui.floatCell(R.drawable.ic_btn_send, "Gửi", ui.blue, true) { send(item) }
+        sendBtn = ui.floatCell(R.drawable.ic_btn_send, if (sign) "Lưu" else "Gửi", ui.blue, true) { if (sign) saveSign() else send() }
         bar.addView(cancel, LinearLayout.LayoutParams(0, MATCH, 1f))
         bar.addView(sendBtn, LinearLayout.LayoutParams(0, MATCH, 1f))
 
@@ -122,24 +129,25 @@ class MailComposeActivity : Activity() {
         subjEt = subjRow.second
         subjEt.textSize = 18f; subjEt.setTypeface(null, Typeface.BOLD)
         subjEt.setText(if (fwd) (if (Regex("(?i)^(fwd?|chuyển tiếp):").containsMatchIn(sub)) sub else "Fwd: $sub") else (if (sub.startsWith("Re:", true)) sub else "Re: $sub"))
+        if (isNew) subjEt.setText("")
         head.addView(subjRow.first)
         val from = Mail.smtpFrom(this)
         val who = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, px(6), 0, px(6)) }
-        who.addView(ImageView(this).apply { setImageDrawable(InitialDrawable(InitialDrawable.initials(item.title), item.title, ui.dark)) },
+        who.addView(ImageView(this).apply { setImageDrawable(InitialDrawable(InitialDrawable.initials(item?.title ?: "Mail"), item?.title ?: "Mail", ui.dark)) },
             LinearLayout.LayoutParams(px(38), px(38)).apply { rightMargin = px(12) })
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        col.addView(tv((if (fwd) "Chuyển tiếp thư của " else "Trả lời ") + item.title, 15f, ui.tx, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+        col.addView(tv(if (isNew) "Thư mới" else (if (fwd) "Chuyển tiếp thư của " else "Trả lời ") + itemTitle, 15f, ui.tx, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
         if (from.isNotBlank()) col.addView(tv("Từ: $from", 12.5f, ui.gray, false).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
         who.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
         who.addView(tv("Cc", 13.5f, ui.blue, true).apply { setPadding(px(10), px(6), px(2), px(6)); setOnClickListener { ccRow.visibility = View.VISIBLE; ccEt.requestFocus() } })
         head.addView(who)
         val toRow = field("Tới:", "người nhận", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS or InputType.TYPE_TEXT_FLAG_MULTI_LINE, true)
-        toEt = toRow.second; if (!fwd) toEt.setText(addr) else toEt.requestFocus()
+        toEt = toRow.second; if (!fwd && !isNew) toEt.setText(addr) else toEt.requestFocus()
         head.addView(toRow.first)
         val cr = field("Cc:", "cách nhau bằng dấu phẩy", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS or InputType.TYPE_TEXT_FLAG_MULTI_LINE, true)
         ccRow = cr.first; ccEt = cr.second; ccRow.visibility = View.GONE
         head.addView(ccRow)
-        root.addView(head, LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(px(12), px(2), px(12), px(6)) })
+        if (!sign) root.addView(head, LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(px(12), px(2), px(12), px(6)) })
 
         // thanh công cụ: định dạng, chèn ảnh, đính kèm, bật/tắt trích thư gốc
         val tools = LinearLayout(this).apply { setPadding(px(12), 0, px(12), px(6)) }
@@ -155,10 +163,36 @@ class MailComposeActivity : Activity() {
         tools.addView(tool("•≡", Typeface.NORMAL) { cmd("insertUnorderedList") }, lp())
         tools.addView(tool("🔗", Typeface.NORMAL) { linkDialog() }, lp())
         tools.addView(tool("🖼", Typeface.NORMAL) { pick("image/*", 51) }, lp())
-        tools.addView(tool("📎", Typeface.NORMAL) { pick("*/*", 52) }, lp())
+        if (!sign) tools.addView(tool("📎", Typeface.NORMAL) { pick("*/*", 52) }, lp())
+        else tools.addView(tool("</>", Typeface.NORMAL) { sourceDialog() }, lp())
         quoteBtn = pill((if (fwd) "Thư chuyển tiếp" else "Trích thư gốc") + ": Bật").apply { setOnClickListener { toggleQuote() } }
-        tools.addView(quoteBtn)
-        root.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(tools) })
+        if (!sign && !isNew) tools.addView(quoteBtn)
+        val toolScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(tools) }
+        if (sign) {
+            val sp = getSharedPreferences("hub", MODE_PRIVATE)
+            plainMode = sp.getBoolean("sigPlain", false)
+            plain0 = sp.getString("sigText", "").orEmpty()
+            val opts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(12), 0, px(12), px(8)) }
+            fun show() { toolScroll.visibility = if (plainMode) View.GONE else View.VISIBLE; web.visibility = toolScroll.visibility; plainEt.visibility = if (plainMode) View.VISIBLE else View.GONE }
+            fun option(label: () -> String, act: () -> Unit) {
+                val v = pill(label()); v.setOnClickListener { act(); v.text = label() }
+                opts.addView(v, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = px(6) })
+            }
+            fun onOff(key: String, name: String) = option({ name + ": " + (if (sp.getBoolean(key, true)) "Bật" else "Tắt") }) { sp.edit().putBoolean(key, !sp.getBoolean(key, true)).apply() }
+            opts.addView(tv("Chữ ký", 20f, ui.tx, true).apply { setPadding(0, px(4), 0, px(8)) })
+            option({ "Dạng chữ ký: " + if (plainMode) "Plain (chữ thuần)" else "HTML (định dạng, ảnh)" }) { plainMode = !plainMode; show() }
+            onOff("sigNew", "Dùng cho thư mới")
+            onOff("sigReply", "Dùng khi trả lời / chuyển tiếp")
+            root.addView(opts)
+            plainEt = EditText(this).apply {
+                setText(plain0); hint = "Nhập chữ ký"; gravity = Gravity.TOP; textSize = 16f; setTextColor(ui.tx); setHintTextColor(ui.gray)
+                background = ui.round(ui.cardBg, 14); setPadding(px(12), px(12), px(12), px(12))
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            }
+            root.addView(toolScroll)
+            root.addView(plainEt, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { setMargins(px(12), 0, px(12), px(72)) })
+            root.post { show() }
+        } else root.addView(toolScroll)
 
         // thanh tệp đính kèm
         attRow = LinearLayout(this).apply { setPadding(px(12), px(2), px(12), px(6)) }
@@ -176,6 +210,7 @@ class MailComposeActivity : Activity() {
                 override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) = true
                 override fun onPageFinished(v: WebView, url: String) {
                     pageReady = true
+                    applySign()
                     pendingQuote?.let { q -> js("setQuote(" + JSONObject.quote(q) + ");"); pendingQuote = null }
                 }
             }
@@ -199,13 +234,14 @@ class MailComposeActivity : Activity() {
             }
         }
 
-        loadContacts()
+        if (!sign) loadContacts()
         val hp = getSharedPreferences("hub", MODE_PRIVATE)
-        if (!MailContacts.hasPhonePermission(this) && !hp.getBoolean("askedContacts", false)) {
+        if (!sign && !MailContacts.hasPhonePermission(this) && !hp.getBoolean("askedContacts", false)) {
             hp.edit().putBoolean("askedContacts", true).apply()
             try { requestPermissions(arrayOf(android.Manifest.permission.READ_CONTACTS), 61) } catch (e: Exception) { }
         }
         web.loadDataWithBaseURL("about:blank", editorPage(), "text/html", "utf-8", null)
+        if (item == null || sign || isNew) return
 
         // nạp thư gốc (đã lưu trên máy nên nhanh) để trích dẫn
         val whenStr = SimpleDateFormat("EEEE, dd/MM/yyyy HH:mm", Locale("vi")).format(Date(item.time))
@@ -278,6 +314,44 @@ class MailComposeActivity : Activity() {
 
     private fun js(code: String) { try { web.evaluateJavascript(code, null) } catch (e: Exception) { } }
 
+    private fun applySign() {
+        val sp = getSharedPreferences("hub", MODE_PRIVATE)
+        val html = sp.getString("sigHtml", "").orEmpty()
+        if (sign) { js("setHtml(" + JSONObject.quote(html) + ");"); return }
+        if (!sp.getBoolean(if (isNew) "sigNew" else "sigReply", true)) return
+        val s = if (sp.getBoolean("sigPlain", false)) TextUtils.htmlEncode(sp.getString("sigText", "").orEmpty().trim()).replace("\n", "<br>") else html
+        if (s.isNotBlank()) js("setSig(" + JSONObject.quote(s) + ");")
+    }
+
+    private fun saveSign() {
+        if (!pageReady) return
+        web.evaluateJavascript("getContent()") { r ->
+            val o = try { JSONObject(JSONObject("{\"v\":$r}").getString("v")) } catch (e: Exception) { null }
+            if (o == null) { Toast.makeText(this, "Không đọc được chữ ký", Toast.LENGTH_SHORT).show(); return@evaluateJavascript }
+            val html = if (o.optBoolean("empty")) "" else o.optString("html")
+            getSharedPreferences("hub", MODE_PRIVATE).edit().putString("sigHtml", html)
+                .putString("sigText", plainEt.text.toString()).putBoolean("sigPlain", plainMode).apply()
+            Toast.makeText(this, "Đã lưu chữ ký", Toast.LENGTH_SHORT).show()
+            cleanup(); finish()
+        }
+    }
+
+    /** Sửa / dán mã HTML của chữ ký; ảnh được thay bằng [[ANH1]]... cho gọn. */
+    private fun sourceDialog() {
+        web.evaluateJavascript("document.getElementById('ed').innerHTML") { r ->
+            var src = try { JSONObject("{\"v\":$r}").getString("v") } catch (e: Exception) { return@evaluateJavascript }
+            val imgs = ArrayList<String>()
+            src = Regex("data:image/[a-zA-Z+]+;base64,[A-Za-z0-9+/=]+").replace(src) { imgs.add(it.value); "[[ANH${imgs.size}]]" }
+            val et = EditText(this).apply { setText(src); textSize = 13f; minLines = 8; gravity = Gravity.TOP }
+            AlertDialog.Builder(this, theme()).setTitle("Mã HTML").setView(et)
+                .setPositiveButton("Áp dụng") { _, _ ->
+                    var out = et.text.toString()
+                    imgs.forEachIndexed { i, d -> out = out.replace("[[ANH${i + 1}]]", d) }
+                    js("setHtml(" + JSONObject.quote(out) + ");mark();")
+                }.setNegativeButton("Huỷ", null).show()
+        }
+    }
+
     private fun toggleQuote() {
         quoteOn = !quoteOn
         quoteBtn.text = (if (fwd) "Thư chuyển tiếp: " else "Trích thư gốc: ") + (if (quoteOn) "Bật" else "Tắt")
@@ -349,7 +423,7 @@ class MailComposeActivity : Activity() {
         val name = nameOf(u)
         val raw = contentResolver.openInputStream(u)?.use { it.readBytes() } ?: throw java.io.IOException()
         val type = mimeOf(u, name)
-        val keep = raw.size <= 250_000 && (type == "image/png" || type == "image/gif" || type == "image/jpeg")
+        val keep = raw.size <= (if (sign) 80_000 else 250_000) && (type == "image/png" || type == "image/gif" || type == "image/jpeg")
         val bytes: ByteArray; val outType: String
         if (keep) { bytes = raw; outType = type } else {
             val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -357,14 +431,20 @@ class MailComposeActivity : Activity() {
             var ss = 1
             while (maxOf(o.outWidth, o.outHeight) / ss > 2560) ss *= 2
             val bm = BitmapFactory.decodeByteArray(raw, 0, raw.size, BitmapFactory.Options().apply { inSampleSize = ss }) ?: throw java.io.IOException()
-            val k = 1280f / maxOf(bm.width, bm.height)
+            val k = (if (sign) 480f else 1280f) / maxOf(bm.width, bm.height)
             val sc = if (k < 1f) Bitmap.createScaledBitmap(bm, (bm.width * k).toInt(), (bm.height * k).toInt(), true) else bm
             val bo = ByteArrayOutputStream()
-            sc.compress(Bitmap.CompressFormat.JPEG, 82, bo)
-            bytes = bo.toByteArray(); outType = "image/jpeg"
+            val png = sign && type == "image/png"   // giữ nền trong suốt của logo
+            sc.compress(if (png) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG, 82, bo)
+            bytes = bo.toByteArray(); outType = if (png) "image/png" else "image/jpeg"
         }
         val uri = "data:" + outType + ";base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)
-        runOnUiThread { js("insertImg(" + JSONObject.quote(uri) + ");") }
+        runOnUiThread {
+            if (!sign) js("insertImg(" + JSONObject.quote(uri) + ");")
+            else AlertDialog.Builder(this, theme()).setTitle("Cỡ ảnh").setItems(arrayOf("Nhỏ", "Vừa", "Lớn")) { _, i ->
+                js("insertImg(" + JSONObject.quote(uri) + "," + intArrayOf(100, 200, 360)[i] + ");")
+            }.show()
+        }
     }
 
     private fun refreshAtts() {
@@ -393,7 +473,7 @@ class MailComposeActivity : Activity() {
     private fun emails(s: String): List<String> =
         s.split(',', ';', '\n', ' ').map { it.trim().trim('<', '>') }.filter { it.isNotEmpty() }
 
-    private fun send(item: NotifStore.Item) {
+    private fun send() {
         if (sending) return
         if (!Mail.smtpConfigured(this)) { Toast.makeText(this, "Chưa cài đặt gửi thư (SMTP). Vào Cài đặt > Hộp thư.", Toast.LENGTH_LONG).show(); return }
         val to = emails(toEt.text.toString()); val cc = emails(ccEt.text.toString())
@@ -406,7 +486,7 @@ class MailComposeActivity : Activity() {
             val o = try { JSONObject(JSONObject("{\"v\":$r}").getString("v")) } catch (e: Exception) { null }
             if (o == null) { sending = false; sendBtn.alpha = 1f; Toast.makeText(this, "Không đọc được nội dung thư", Toast.LENGTH_SHORT).show(); return@evaluateJavascript }
             val html0 = o.optString("html"); val text0 = o.optString("text").trim()
-            if (text0.isEmpty() && !html0.contains("<img") && atts.isEmpty()) {
+            if ((text0.isEmpty() || o.optBoolean("empty")) && !(html0.contains("<img") && !o.optBoolean("empty")) && atts.isEmpty()) {
                 sending = false; sendBtn.alpha = 1f; Toast.makeText(this, "Thư chưa có nội dung", Toast.LENGTH_SHORT).show(); return@evaluateJavascript
             }
             Toast.makeText(this, "Đang gửi…", Toast.LENGTH_SHORT).show()
@@ -433,8 +513,8 @@ class MailComposeActivity : Activity() {
                     if (err == null) {
                         MailContacts.remember(app, to + cc)
                         val now = System.currentTimeMillis()
-                        NotifStore.addOutgoing(this, "mail:out:$now|$uid", Mail.PKG, Mail.APP, itemTitle, text0.take(400), now)
-                        Toast.makeText(this, if (fwd) "Đã chuyển tiếp thư" else "Đã gửi thư trả lời", Toast.LENGTH_SHORT).show()
+                        NotifStore.addOutgoing(this, "mail:out:$now|$uid", Mail.PKG, Mail.APP, itemTitle.ifBlank { to.first() }, text0.take(400), now)
+                        Toast.makeText(this, if (isNew) "Đã gửi thư" else if (fwd) "Đã chuyển tiếp thư" else "Đã gửi thư trả lời", Toast.LENGTH_SHORT).show()
                         cleanup(); finish()
                     } else Toast.makeText(this, err, Toast.LENGTH_LONG).show()
                 }
@@ -448,8 +528,8 @@ class MailComposeActivity : Activity() {
         if (sending) return
         web.evaluateJavascript("document.getElementById('ed').dataset.dirty||''") { r ->
             val dirty = r != null && r.trim('"').isNotEmpty() && r != "null"
-            if (!dirty && atts.isEmpty()) { cleanup(); finish(); return@evaluateJavascript }
-            AlertDialog.Builder(this, theme()).setMessage("Bỏ thư đang soạn?")
+            if (!dirty && atts.isEmpty() && !(sign && plainEt.text.toString() != plain0)) { cleanup(); finish(); return@evaluateJavascript }
+            AlertDialog.Builder(this, theme()).setMessage(if (sign) "Bỏ thay đổi chữ ký?" else "Bỏ thư đang soạn?")
                 .setPositiveButton("Bỏ") { _, _ -> cleanup(); finish() }.setNegativeButton("Tiếp tục soạn", null).show()
         }
     }
@@ -479,7 +559,7 @@ function clean(node,into){
   if(DROP[t])continue;
   if(!KEEP[t]){clean(c,into);continue;}
   if(t==='IMG'){var s=c.getAttribute('src')||'';if(!/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+\/=]+$/i.test(s))continue;
-   var im=document.createElement('img');im.setAttribute('src',s);into.appendChild(im);continue;}
+   var im=document.createElement('img');im.setAttribute('src',s);var w=c.getAttribute('width');if(w&&/^[0-9]{1,4}${'$'}/.test(w))im.setAttribute('width',w);into.appendChild(im);continue;}
   var e=document.createElement(t.toLowerCase());
   if(t==='A'){var h=(c.getAttribute('href')||'').trim();if(/^(https?:|mailto:|tel:)/i.test(h)){e.setAttribute('href',h);e.setAttribute('rel','noopener');}}
   ['colspan','rowspan','align','valign'].forEach(function(a){var v=c.getAttribute(a);if(v&&/^[a-z0-9]{1,10}${'$'}/i.test(v))e.setAttribute(a,v);});
@@ -506,7 +586,13 @@ function setQuote(s){
  var f=ed.firstChild;try{var r=document.createRange();r.setStart(f,0);r.collapse(true);var sel=getSelection();sel.removeAllRanges();sel.addRange(r);}catch(x){}
 }
 function showQuote(on){if(!qEl)return;if(on){if(!qEl.parentNode)ed.appendChild(qEl);}else if(qEl.parentNode){qEl.parentNode.removeChild(qEl);}}
-function insertImg(u){ed.focus();document.execCommand('insertHTML',false,'<img src="'+u+'"><br>');mark();}
+function insertImg(u,w){ed.focus();document.execCommand('insertHTML',false,'<img src="'+u+'"'+(w?' width="'+w+'"':'')+'><br>');mark();}
+function safeInto(h,el){clean(new DOMParser().parseFromString(h,'text/html').body,el);}
+function setHtml(h){ed.innerHTML='';safeInto(h,ed);}
+function blank(){var p=document.createElement('div');p.appendChild(document.createElement('br'));return p;}
+function setSig(h){var s=document.createElement('div');s.id='sig';safeInto(h,s);
+ if(!ed.firstChild)ed.appendChild(blank());
+ var at=(qEl&&qEl.parentNode)?qEl:null;ed.insertBefore(blank(),at);ed.insertBefore(s,at);}
 function insertLink(u){ed.focus();var s=getSelection();if(s&&!s.isCollapsed){document.execCommand('createLink',false,u);}else{document.execCommand('insertHTML',false,'<a href="'+u.replace(/"/g,'')+'">'+u.replace(/[<>&"]/g,'')+'</a>&nbsp;');}mark();}
 // dán: chỉ lấy chữ thuần, không đưa HTML lạ vào thư
 ed.addEventListener('paste',function(e){e.preventDefault();var t=(e.clipboardData||window.clipboardData).getData('text/plain');document.execCommand('insertText',false,t);});
@@ -515,7 +601,8 @@ function getContent(){
  var q=ed.querySelector('#quote');
  if(q){var qt=q.innerText||'';var main=tx.replace(qt,'').trim();tx=main+'\n\n'+qt.split('\n').map(function(l){return '> '+l;}).join('\n');}
  var c=ed.cloneNode(true);
- return JSON.stringify({html:c.innerHTML,text:tx});}
+ var e=ed.cloneNode(true);var s=e.querySelector('#sig');if(s)s.remove();
+ return JSON.stringify({html:c.innerHTML,text:tx,empty:!e.textContent.trim()&&!e.querySelector('img')});}
 """
         return "<!DOCTYPE html><html><head><meta charset=\"utf-8\">" +
             "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">" +

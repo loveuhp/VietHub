@@ -1,2 +1,3 @@
-## Mới trong 1.87
-- Sửa lỗi biên dịch của tính năng đồng bộ lịch Exchange (bản 1.85 và 1.86 không build được).
+## Mới trong 1.88
+- Nút nổi "New Mail" (nền xanh nhạt) ở tab Mail để soạn thư mới.
+- Chữ ký (Cài đặt > Hộp thư > Chữ ký): dạng HTML hoặc Plain, chèn được ảnh, bật/tắt riêng cho thư mới và trả lời / chuyển tiếp.

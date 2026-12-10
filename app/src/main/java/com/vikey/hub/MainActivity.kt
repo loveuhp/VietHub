@@ -65,6 +65,7 @@ class MainActivity : Activity() {
     private lateinit var backBar: TextView
     private lateinit var tabBar: LinearLayout
     private lateinit var tabBox: FrameLayout
+    private lateinit var newMailBtn: View
     private var actionBar: LinearLayout? = null
     private lateinit var indicator: View
     private val tabCol = IntArray(4)
@@ -565,6 +566,26 @@ class MainActivity : Activity() {
         }
         outer.addView(tabBox, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM).apply { setMargins(px(22), 0, px(22), px(14)) })
 
+        // Nút nổi "New Mail" (chỉ ở tab Mail), nằm ngay trên thanh Tab
+        val fabColor = 0xFF0A58CA.toInt()
+        newMailBtn = LinearLayout(this).apply {
+            gravity = Gravity.CENTER; setPadding(px(16), 0, px(18), 0); elevation = px(10).toFloat()
+            background = ui.round(0xFFD6EBFF.toInt(), 23); visibility = View.GONE; contentDescription = "New Mail"
+            addView(android.widget.ImageView(context).apply { setImageResource(R.drawable.ic_btn_new_mail); setColorFilter(fabColor) }, LinearLayout.LayoutParams(px(22), px(22)))
+            addView(android.widget.TextView(context).apply { text = "New Mail"; textSize = 14f; setTextColor(fabColor); setTypeface(null, android.graphics.Typeface.BOLD) },
+                LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = px(7) })
+            setOnClickListener {
+                if (Mail.smtpConfigured(context)) startActivity(Intent(context, MailComposeActivity::class.java).putExtra("mode", "new"))
+                else android.widget.Toast.makeText(context, "Chưa cài đặt gửi thư. Vào Cài đặt > Hộp thư.", android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+        val fabLp = FrameLayout.LayoutParams(WRAP, px(46), Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, px(22), px(86)) }
+        outer.addView(newMailBtn, fabLp)
+        tabBox.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
+            val m = bottom - top + px(24)
+            if (fabLp.bottomMargin != m) { fabLp.bottomMargin = m; newMailBtn.post { newMailBtn.layoutParams = fabLp } }
+        }
+
         return outer
     }
 
@@ -855,6 +876,7 @@ class MainActivity : Activity() {
         sub.text = (if (unread > 0) "$unread chưa đọc" else "Đã đọc hết") + "  ·  Tác giả HuyArs"
 
         val byApp = all.groupBy { it.pkg }
+        newMailBtn.visibility = if (filter == "mail") View.VISIBLE else View.GONE
         if (filter.startsWith("pkg:") && !byApp.containsKey(filter.substring(4))) filter = "apps"
 
         val q = Fmt.fold(query)
