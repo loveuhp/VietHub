@@ -1,2 +1,3 @@
-## Mới trong 1.83
-- Bật Push mail: thông báo “VietHub đang nhận thư” không còn bật lên (banner) mỗi lần mở app; thông báo chạy nền nay ở mức im lặng nhất (thu gọn, không hiện trên màn hình khóa, không biểu tượng thanh trạng thái).
+## Mới trong 1.84
+- Thư mới: sửa lỗi hiện 2 thông báo (thêm dòng “Mail” của huy hiệu); nay chỉ còn thông báo thư mới (người gửi + tiêu đề). Số chưa đọc trên biểu tượng vẫn tính cả thư.
+- Thông báo thư mới dùng biểu tượng phong bì (nhỏ và lớn) để dễ nhận ra là Mail.

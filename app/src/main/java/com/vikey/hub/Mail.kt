@@ -545,7 +545,12 @@ object Mail {
             val pi = PendingIntent.getActivity(ctx, 0,
                 Intent(ctx, MainActivity::class.java).putExtra("openTab", "mail").addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-            nm.notify(7301, Notification.Builder(ctx, "mailnew").setSmallIcon(R.drawable.ic_stat).setContentTitle(title)
+            val big = try {
+                val d = ctx.getDrawable(R.drawable.ic_app_mail)!!
+                val b = android.graphics.Bitmap.createBitmap(128, 128, android.graphics.Bitmap.Config.ARGB_8888)
+                d.setBounds(0, 0, 128, 128); d.draw(android.graphics.Canvas(b)); b
+            } catch (e: Exception) { null }
+            nm.notify(7301, Notification.Builder(ctx, "mailnew").setSmallIcon(R.drawable.ic_stat_mail).setLargeIcon(big).setContentTitle(title)
                 .setContentText(text).setStyle(Notification.BigTextStyle().bigText(text)).setContentIntent(pi).setAutoCancel(true).build())
         } catch (e: Exception) { }
     }

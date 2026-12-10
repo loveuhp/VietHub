@@ -27,12 +27,15 @@ object Badge {
             val app = ctx.applicationContext
             val prefs = app.getSharedPreferences("hub", Context.MODE_PRIVATE)
             val nm = app.getSystemService(NotificationManager::class.java) ?: return
-            val unread = NotifStore.snapshot(app).filter { !it.read && !it.out && AppFilter.shows(app, it.pkg) }
-            val n = unread.size
+            val allUnread = NotifStore.snapshot(app).filter { !it.read && !it.out && AppFilter.shows(app, it.pkg) }
+            // Thư mới đã có thông báo riêng (Mail.notifyNew) nên không đăng thêm dòng “Mail” ở đây (tránh hiện 2 thông báo); số trên biểu tượng vẫn tính cả thư.
+            val unread = allUnread.filter { it.pkg != Mail.PKG }
+            val n = allUnread.size
             val old = prefs.getInt("badgePosted", 0)
             fun clear() { for (i in 0 until maxOf(old, MAXN)) nm.cancel(BASE + i); nm.cancel(ID) }
             if (!prefs.getBoolean("badge", true) || n == 0) { clear(); prefs.edit().putInt("badgePosted", 0).apply(); legacy(app, 0); return }
             legacy(app, n)
+            if (unread.isEmpty()) { clear(); prefs.edit().putInt("badgePosted", 0).apply(); return }
             if (Build.VERSION.SDK_INT >= 33 &&
                 app.checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) return
 
@@ -48,7 +51,7 @@ object Badge {
             )
             // Nhiều launcher (Samsung, Honor...) bỏ qua setNumber và chỉ đếm số thông báo đang hiện của ứng dụng:
             // nên đăng đúng một thông báo yên lặng cho mỗi tin chưa đọc (tối đa MAXN).
-            val k = minOf(n, MAXN)
+            val k = minOf(unread.size, MAXN)
             // Thông báo tổng "VietHub": gom mọi dòng bên dưới thành một cụm gọn, mức thấp nhất (không biểu tượng trên thanh trạng thái, không kêu)
             val inbox = Notification.InboxStyle().setSummaryText("$n tin chưa đọc")
             unread.take(5).forEach { inbox.addLine("${it.app} · ${it.title.ifBlank { "tin mới" }}") }
