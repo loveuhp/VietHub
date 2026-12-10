@@ -12,7 +12,7 @@ import java.util.Locale
 /** Đọc thư MIME (RFC 5322 / 2045-2047): tiêu đề mã hoá, base64 / quoted-printable, thư nhiều phần, đính kèm. */
 object MailParse {
     class Msg(val from: String, val addr: String, val subject: String, val date: Long, val body: String, val attach: List<String>,
-              val msgId: String = "", val replyTo: String = "")
+              val msgId: String = "", val replyTo: String = "", val hasFile: Boolean = false, val mixed: Boolean = false)
 
     /** Người nhận (To) và đồng gửi (Cc) đã giải mã, để hiện ở đầu thư như Outlook. */
     class Head(val to: String, val cc: String)
@@ -40,14 +40,16 @@ object MailParse {
         if (m != null) { name = m.groupValues[1].trim(); addr = m.groupValues[2].trim() }
         val texts = ArrayList<Pair<String, Boolean>>()
         val atts = ArrayList<String>()
-        walk(hdr, body, texts, atts, 0)
+        val files = ArrayList<String>()
+        walk(hdr, body, texts, atts, files, 0)
         val plains = texts.filter { !it.second }.map { it.first.trim() }.filter { it.isNotEmpty() }
         val chosen = if (plains.isNotEmpty()) plains else texts.map { it.first.trim() }.filter { it.isNotEmpty() }
         var text = chosen.joinToString("\n\n").replace(Regex("\n{3,}"), "\n\n").trim()
         if (text.length > 6000) text = text.take(6000) + "…"
         val rt = Regex("<([^>]+)>").find(hdr["reply-to"].orEmpty())?.groupValues?.get(1) ?: hdr["reply-to"].orEmpty().trim()
         return Msg(name.ifBlank { addr }, addr, decodeWords(hdr["subject"].orEmpty()).trim(), date(hdr["date"]), text, atts,
-            hdr["message-id"].orEmpty().trim(), rt.ifBlank { addr })
+            hdr["message-id"].orEmpty().trim(), rt.ifBlank { addr },
+            files.isNotEmpty(), ct(hdr["content-type"]).type == "multipart/mixed")
     }
 
     /** Tách tiêu đề và thân; tiêu đề được gấp dòng lại, khoá viết thường. */
@@ -125,7 +127,7 @@ object MailParse {
         return ps[key]
     }
 
-    private fun walk(h: Map<String, String>, body: String, texts: MutableList<Pair<String, Boolean>>, atts: MutableList<String>, depth: Int) {
+    private fun walk(h: Map<String, String>, body: String, texts: MutableList<Pair<String, Boolean>>, atts: MutableList<String>, files: MutableList<String>, depth: Int) {
         val c = ct(h["content-type"])
         val dispRaw = h["content-disposition"].orEmpty()
         val disp = ct(dispRaw)
@@ -135,13 +137,18 @@ object MailParse {
             if (b != null) {
                 for (part in parts(body, b)) {
                     val (ph, pb) = split(part)
-                    walk(ph, pb, texts, atts, depth + 1)
+                    walk(ph, pb, texts, atts, files, depth + 1)
                 }
                 return
             }
         }
         val isAtt = disp.type == "attachment" || (fname != null && !c.type.startsWith("text/"))
-        if (isAtt || (fname != null)) { atts.add(fname ?: "tệp đính kèm"); return }
+        if (isAtt || (fname != null)) {
+            atts.add(fname ?: "tệp đính kèm")
+            val inline = c.type.startsWith("image/") && disp.type != "attachment" && (disp.type == "inline" || h["content-id"] != null)
+            if (!inline) files.add(fname ?: "tệp đính kèm")
+            return
+        }
         when (c.type) {
             "text/plain" -> texts.add(decodeBody(body, h["content-transfer-encoding"], c.params["charset"]) to false)
             "text/html" -> texts.add(htmlToText(decodeBody(body, h["content-transfer-encoding"], c.params["charset"])) to true)

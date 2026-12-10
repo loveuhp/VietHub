@@ -274,7 +274,8 @@ object Mail {
         }
         val now = System.currentTimeMillis()
         val t = if (m.date in 1..now) m.date else now
-        val meta = (m.replyTo.ifBlank { m.addr }) + "\n" + m.subject.replace('\n', ' ') + "\n" + m.msgId.replace('\n', ' ') + "\n" + user(ctx)
+        val meta = (m.replyTo.ifBlank { m.addr }) + "\n" + m.subject.replace('\n', ' ') + "\n" + m.msgId.replace('\n', ' ') + "\n" + user(ctx) +
+            "\n" + (if (m.hasFile || (big > 0 && m.mixed)) "1" else "0")
         val id = NotifStore.addMail(ctx, key, PKG, APP, title, text, t, full, read, meta)
         return if (id > 0) title + "\n" + subject else null
     }

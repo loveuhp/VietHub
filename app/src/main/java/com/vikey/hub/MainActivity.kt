@@ -559,11 +559,11 @@ class MainActivity : Activity() {
         tabBar.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> placeIndicator(false) }
         tabBgs.clear(); tabIcons.clear(); tabLabels.clear()
         val names = listOf("Tất cả", "Chưa đọc", "Mail", "Ứng dụng")
-        val icons = listOf(R.drawable.ic_tab_all, R.drawable.ic_tab_unread, R.drawable.ic_tab_mail, R.drawable.ic_tab_apps)
         for (i in tabKeys.indices) {
             val cell = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(px(4), px(9), px(4), px(7)) }
-            val ic = ImageView(this).apply { setImageResource(icons[i]) }
-            val iconBox = FrameLayout(this)
+            val ic = ImageView(this).apply { setImageDrawable(TabIcon(i, px(24))) }
+            val iconBox = FrameLayout(this).apply { clipChildren = false }
+            cell.clipChildren = false; cell.clipToPadding = false; tabBar.clipChildren = false
             iconBox.addView(ic, FrameLayout.LayoutParams(px(26), px(26), Gravity.CENTER))
             if (i == 1) {
                 unreadBadge = tv("", 10f, Color.WHITE, true).apply {
@@ -896,7 +896,16 @@ class MainActivity : Activity() {
                 }
             }
             tabLabels[i].setTypeface(null, if (sel) Typeface.BOLD else Typeface.NORMAL)
-            tabIcons[i].animate().scaleX(if (sel) 1.12f else 1f).scaleY(if (sel) 1.12f else 1f).setDuration(220).start()
+            // chỉ chuyển động khi tab vừa đổi (bấm hoặc vuốt tới), làm mới danh sách không chạy lại
+            val ic = tabIcons[i]
+            if ((ic.drawable as TabIcon).select(sel)) {
+                val end = if (sel) 1.12f else 1f
+                ic.animate().cancel()
+                if (sel && lastTab >= 0) ic.animate().scaleX(1.38f).scaleY(1.38f).setDuration(160).withEndAction {
+                    ic.animate().scaleX(end).scaleY(end).setStartDelay(420).setDuration(200).withEndAction(null).start()
+                }.setStartDelay(0).start()
+                else { ic.scaleX = end; ic.scaleY = end }
+            }
         }
         if (lastTab != cur) { placeIndicator(lastTab >= 0); lastTab = cur }
     }
@@ -1630,6 +1639,8 @@ class MainActivity : Activity() {
         val title = tv("", 15f, ui.tx, true)
         val cnt = tv("", 11f, Color.WHITE, true)
         val body = tv("", 14f, ui.gray, false)
+        val subject = tv("", 14f, ui.tx, false)   // chỉ dùng cho dòng thư
+        val row = LinearLayout(this@MainActivity)
         val ava = ImageView(this@MainActivity).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP; visibility = View.GONE
             outlineProvider = object : android.view.ViewOutlineProvider() {
@@ -1647,7 +1658,7 @@ class MainActivity : Activity() {
 
         init {
             // nội dung sát lề trái: chấm chưa đọc nằm trong cột hẹp, chữ bắt đầu ngay sau đó
-            val row = LinearLayout(this@MainActivity).apply { setPadding(px(8), px(9), px(14), px(9)) }
+            row.setPadding(px(8), px(9), px(14), px(9))
             dot.background = ui.circle(ui.blue)
             if (grouped) {
                 val gutter = FrameLayout(this@MainActivity)
@@ -1665,16 +1676,17 @@ class MainActivity : Activity() {
             title.maxLines = 1; title.ellipsize = TextUtils.TruncateAt.END
             // chỉ 1 dòng nội dung; muốn đọc đầy đủ thì chạm để mở cuộc trò chuyện
             body.maxLines = 1; body.ellipsize = TextUtils.TruncateAt.END; body.setSingleLine(true)
+            subject.maxLines = 1; subject.ellipsize = TextUtils.TruncateAt.END; subject.visibility = View.GONE
             cnt.background = ui.round(ui.blue, 9); cnt.setPadding(px(6), px(1), px(6), px(1)); cnt.visibility = View.GONE
             val titleRow = LinearLayout(this@MainActivity).apply { gravity = Gravity.CENTER_VERTICAL }
             titleRow.addView(title, LinearLayout.LayoutParams(0, WRAP, 1f))
             titleRow.addView(cnt, LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = px(6); rightMargin = px(6) })
             if (grouped) {
                 l1.addView(titleRow, LinearLayout.LayoutParams(0, WRAP, 1f)); l1.addView(time)
-                col.addView(l1); col.addView(body)
+                col.addView(l1); col.addView(subject); col.addView(body)
             } else {
                 l1.addView(name, LinearLayout.LayoutParams(0, WRAP, 1f)); l1.addView(time)
-                col.addView(l1); col.addView(titleRow); col.addView(body)
+                col.addView(l1); col.addView(titleRow); col.addView(subject); col.addView(body)
             }
             row.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
             row.addView(thumb, LinearLayout.LayoutParams(px(52), px(52)).apply { leftMargin = px(10); gravity = Gravity.CENTER_VERTICAL })
@@ -1683,6 +1695,46 @@ class MainActivity : Activity() {
             outer.addView(gap, LinearLayout.LayoutParams(MATCH, 0))
             outer.addView(root, LinearLayout.LayoutParams(MATCH, WRAP))
             outer.tag = this
+        }
+    }
+
+    /** Dòng thư: người gửi / tiêu đề (đậm khi chưa đọc) / một dòng nội dung; kẹp giấy nếu có tệp đính kèm. */
+    private fun bindMail(h: Holder, c: Conversation) {
+        val isMail = c.pkg == Mail.PKG
+        val padV = px(if (isMail) 13 else 9)
+        h.row.setPadding(px(8), padV, px(14), padV)
+        for (v in listOf(h.subject, h.body)) (v.layoutParams as LinearLayout.LayoutParams).let {
+            val top = if (isMail) px(3) else 0
+            if (it.topMargin != top) { it.topMargin = top; v.layoutParams = it }
+        }
+        // thư đang hiển thị = thư sẽ mở khi chạm (ưu tiên chưa đọc, rồi mới nhất)
+        val m = if (isMail) c.items.filter { !it.out && it.key.startsWith("mail:") }
+            .maxWithOrNull(compareBy<NotifStore.Item>({ !it.read }, { it.time })) else null
+        if (m == null) { h.subject.visibility = View.GONE; return }
+        val meta = m.meta.split("\n")
+        val sub = meta.getOrNull(1).orEmpty().ifBlank { if (meta.size > 1) "(Không có tiêu đề)" else m.text.substringBefore(" — ") }
+        h.subject.text = sub
+        h.subject.setTypeface(null, if (c.unread > 0) Typeface.BOLD else Typeface.NORMAL)
+        h.subject.visibility = View.VISIBLE
+        val clip = if (hasFile(m)) getDrawable(R.drawable.ic_fmt_attach)!!.mutate().apply { setTint(ui.gray); setBounds(0, 0, px(16), px(16)) } else null
+        h.subject.setCompoundDrawablesRelative(null, null, clip, null)
+        h.subject.compoundDrawablePadding = px(6)
+        h.subject.contentDescription = if (clip != null) "$sub, có tệp đính kèm" else sub
+        val full = m.text
+        val snippet = if (full.startsWith("$sub — ")) full.removePrefix("$sub — ")
+            else if (full.contains(" — ")) full.substringAfter(" — ") else ""
+        h.body.text = snippet.ifBlank { "(Thư không có nội dung chữ)" }
+        h.body.setTextColor(ui.gray)
+        h.body.visibility = View.VISIBLE
+    }
+
+    /** Thư mới lưu sẵn cờ ở dòng 5 của meta; thư cũ thì dò danh sách tệp ghi cuối nội dung (bỏ ảnh chữ ký image001...). */
+    private fun hasFile(m: NotifStore.Item): Boolean {
+        m.meta.split("\n").getOrNull(4)?.let { return it == "1" }
+        return m.full.lineSequence().any { l ->
+            val name = l.substringAfter(' ', "")
+            name.contains('.') && l.substringBefore(' ') == FileIcons.emoji(name) &&
+                !Regex("(?i)^image\\d+\\.(png|jpe?g|gif)$").matches(name)
         }
     }
 
@@ -1907,6 +1959,7 @@ class MainActivity : Activity() {
                     h.body.text = (if (p.out) "Bạn: " else "") + (if (p.call) "📞 " else "") + prev
                     h.body.setTextColor(if (p.call && (Calls.missed(p.text) || Calls.missed(p.title))) ui.red else ui.gray)
                     h.body.visibility = if (prev.isBlank()) View.GONE else View.VISIBLE
+                    bindMail(h, c)
                     val pic = c.items.firstOrNull { it.img.isNotEmpty() }
                     val pb = if (pic != null) Images.load(this@MainActivity, pic.img, 160) else null
                     if (pb != null) { h.thumb.setImageBitmap(pb); h.thumb.visibility = View.VISIBLE } else { h.thumb.setImageDrawable(null); h.thumb.visibility = View.GONE }

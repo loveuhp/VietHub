@@ -162,23 +162,36 @@ class MailComposeActivity : Activity() {
         if (!sign) root.addView(head, LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(px(12), px(2), px(12), px(6)) })
 
         // thanh công cụ: định dạng, chèn ảnh, đính kèm, bật/tắt trích thư gốc
-        val tools = LinearLayout(this).apply { setPadding(px(12), 0, px(12), px(6)) }
-        fun tool(t: String, st: Int = Typeface.BOLD, act: () -> Unit) = tv(t, 15f, ui.blue, false).apply {
-            setTypeface(null, st); gravity = Gravity.CENTER; setPadding(px(11), px(6), px(11), px(6)); background = ui.round(ui.segBg, 12)
+        // 2 hàng để thấy đủ nút: hàng 1 = chữ (font, B I U, màu, highlight), hàng 2 = đoạn văn và chèn
+        val tools = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(12), 0, px(12), px(2)) }
+        val row1 = LinearLayout(this)
+        val row2 = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        tools.addView(row1); tools.addView(row2)
+        fun tool(icon: Int, label: String, act: () -> Unit) = ImageView(this).apply {
+            setImageResource(icon); setColorFilter(ui.blue); contentDescription = label
+            setPadding(px(10), px(8), px(10), px(8)); background = ui.round(ui.segBg, 12)
             setOnClickListener { act() }
         }
         fun cmd(c: String) = js("document.execCommand('$c',false,null);focusEd();")
-        val lp = { LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = px(6) } }
-        tools.addView(tool("B") { cmd("bold") }, lp())
-        tools.addView(tool("I", Typeface.BOLD_ITALIC) { cmd("italic") }, lp())
-        tools.addView(tool("U") { cmd("underline") }, lp())
-        tools.addView(tool("•≡", Typeface.NORMAL) { cmd("insertUnorderedList") }, lp())
-        tools.addView(tool("🔗", Typeface.NORMAL) { linkDialog() }, lp())
-        tools.addView(tool("🖼", Typeface.NORMAL) { pick("image/*", 51) }, lp())
-        if (!sign) tools.addView(tool("📎", Typeface.NORMAL) { pick("*/*", 52) }, lp())
-        else tools.addView(tool("</>", Typeface.NORMAL) { sourceDialog() }, lp())
+        val lp = { LinearLayout.LayoutParams(px(40), px(36)).apply { rightMargin = px(6); bottomMargin = px(6) } }
+        row1.addView(tool(R.drawable.ic_fmt_font, "Font chữ") { fontDialog() }, lp())
+        row1.addView(tool(R.drawable.ic_fmt_bold, "In đậm") { cmd("bold") }, lp())
+        row1.addView(tool(R.drawable.ic_fmt_italic, "In nghiêng") { cmd("italic") }, lp())
+        row1.addView(tool(R.drawable.ic_fmt_underline, "Gạch chân") { cmd("underline") }, lp())
+        row1.addView(tool(R.drawable.ic_fmt_color, "Màu chữ") { colorDialog(false) }, lp())
+        row1.addView(tool(R.drawable.ic_fmt_highlight, "Highlight") { colorDialog(true) }, lp())
+        row2.addView(tool(R.drawable.ic_fmt_left, "Căn trái") { cmd("justifyLeft") }, lp())
+        row2.addView(tool(R.drawable.ic_fmt_center, "Căn giữa") { cmd("justifyCenter") }, lp())
+        row2.addView(tool(R.drawable.ic_fmt_right, "Căn phải") { cmd("justifyRight") }, lp())
+        row2.addView(tool(R.drawable.ic_fmt_bullet, "Danh sách dấu đầu dòng") { cmd("insertUnorderedList") }, lp())
+        row2.addView(tool(R.drawable.ic_fmt_link, "Chèn liên kết") { linkDialog() }, lp())
+        row2.addView(tool(R.drawable.ic_fmt_image, "Chèn ảnh") { pick("image/*", 51) }, lp())
+        if (!sign) row2.addView(tool(R.drawable.ic_fmt_attach, "Đính kèm tệp") { pick("*/*", 52) }, lp())
+        else row2.addView(tv("</>", 14f, ui.blue, true).apply {
+            gravity = Gravity.CENTER; background = ui.round(ui.segBg, 12); contentDescription = "Mã HTML"; setOnClickListener { sourceDialog() }
+        }, lp())
         quoteBtn = pill((if (fwd) "Thư chuyển tiếp" else "Trích thư gốc") + ": Bật").apply { setOnClickListener { toggleQuote() } }
-        if (!sign && !isNew) tools.addView(quoteBtn)
+        if (!sign && !isNew) row2.addView(quoteBtn, LinearLayout.LayoutParams(WRAP, WRAP).apply { bottomMargin = px(6) })
         val toolScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(tools) }
         if (sign) {
             val sp = getSharedPreferences("hub", MODE_PRIVATE)
@@ -368,6 +381,34 @@ class MailComposeActivity : Activity() {
         quoteOn = !quoteOn
         quoteBtn.text = (if (fwd) "Thư chuyển tiếp: " else "Trích thư gốc: ") + (if (quoteOn) "Bật" else "Tắt")
         js("showQuote($quoteOn);")
+    }
+
+    /** Chọn font: các font phổ biến của Outlook; máy người nhận không có thì dùng font dự phòng cùng kiểu. */
+    private fun fontDialog() {
+        val names = arrayOf("Arial", "Calibri", "Segoe UI", "Tahoma", "Verdana", "Times New Roman", "Georgia", "Courier New")
+        val css = arrayOf("Arial, sans-serif", "Calibri, sans-serif", "'Segoe UI', sans-serif", "Tahoma, sans-serif",
+            "Verdana, sans-serif", "'Times New Roman', serif", "Georgia, serif", "'Courier New', monospace")
+        AlertDialog.Builder(this, theme()).setTitle("Font chữ")
+            .setItems(names) { _, i -> js("styleCmd('fontName'," + JSONObject.quote(css[i]) + ");") }.show()
+    }
+
+    /** Bảng màu cho chữ hoặc highlight. */
+    private fun colorDialog(highlight: Boolean) {
+        val colors = if (highlight) listOf("#FFFF00", "#00FF00", "#00FFFF", "#FF99CC", "#FFC000", "#BDD7EE", "#D9D9D9", "transparent")
+        else listOf("#1B1B1B", "#7F7F7F", "#C00000", "#FF0000", "#ED7D31", "#00B050", "#0070C0", "#7030A0")
+        val grid = android.widget.GridLayout(this).apply { columnCount = 4; setPadding(px(16), px(12), px(16), px(12)) }
+        val dlg = AlertDialog.Builder(this, theme()).setTitle(if (highlight) "Highlight chữ" else "Màu chữ")
+            .setView(LinearLayout(this).apply { gravity = Gravity.CENTER; addView(grid, WRAP, WRAP) }).create()
+        for (c in colors) {
+            val none = c == "transparent"
+            val v = tv(if (none) "✕" else "", 18f, ui.gray, true).apply {
+                gravity = Gravity.CENTER; contentDescription = if (none) "Bỏ highlight" else c
+                background = ui.circle(if (none) Color.TRANSPARENT else Color.parseColor(c)).apply { setStroke(px(1), ui.gray) }
+                setOnClickListener { js("styleCmd('" + (if (highlight) "hiliteColor" else "foreColor") + "','" + c + "');"); dlg.dismiss() }
+            }
+            grid.addView(v, android.widget.GridLayout.LayoutParams().apply { width = px(44); height = px(44); setMargins(px(8), px(8), px(8), px(8)) })
+        }
+        dlg.show()
     }
 
     private fun linkDialog() {
@@ -581,6 +622,11 @@ function clean(node,into){
 function mark(){ed.dataset.dirty='1';}
 ed.addEventListener('input',mark);
 function focusEd(){ed.focus();mark();}
+// nhớ vùng đang bôi đen để áp font / màu sau khi hộp thoại đóng
+var lastSel=null;
+document.addEventListener('selectionchange',function(){var s=getSelection();if(s.rangeCount&&ed.contains(s.anchorNode))lastSel=s.getRangeAt(0).cloneRange();});
+function styleCmd(c,v){ed.focus();if(lastSel){var s=getSelection();s.removeAllRanges();s.addRange(lastSel);}
+ document.execCommand('styleWithCSS',false,true);document.execCommand(c,false,v);document.execCommand('styleWithCSS',false,false);mark();}
 var qEl=null;
 function setQuote(s){
  var i=s.indexOf('\u0001');var headHtml=s.slice(0,i),body=s.slice(i+1);

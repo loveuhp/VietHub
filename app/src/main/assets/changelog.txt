@@ -1,3 +1,10 @@
+## Mới trong 1.108
+- Thanh Tab: biểu tượng chuyển động khi bấm hoặc vuốt tới (danh sách chạy dòng, chuông lắc, phong thư mở, ô ứng dụng xoay bung).
+
+## Mới trong 1.107
+- Thanh công cụ soạn thư và chữ ký: biểu tượng B / I / U vẽ lại đúng chuẩn; thêm căn trái / giữa / phải, chọn font, màu chữ, highlight.
+- Danh sách thư: thư chưa đọc tô đậm người gửi và tiêu đề; thêm một dòng nội dung, giãn dòng thoáng hơn; có kẹp giấy khi thư có tệp đính kèm.
+
 ## Mới trong 1.106
 - Nhóm Mail tách 2 dòng: "Tên người · Tên Mail" và "Giao thức (POP3 / Exchange) · số mục".
 - Ô tìm kiếm ở tab Mail đổi thành "Tìm kiếm Mail"; nút nổi "Mail chưa đọc" đổi thành "Chưa đọc".
