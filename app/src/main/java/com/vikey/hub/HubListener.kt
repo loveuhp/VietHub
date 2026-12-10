@@ -105,6 +105,7 @@ class HubListener : NotificationListenerService() {
             val byUser = reason == 1 || reason == 2 || reason == 3
             val remote = reason == 8 || reason == 9 || reason == 10 || reason == 11
             if (!byUser && !remote) return
+            if (AutoPhoto.busy(sbn.packageName)) return
             if (byUser && !prefs().getBoolean("swipeRead", true)) return
             if (remote && !prefs().getBoolean("syncRead", true)) return
             NotifStore.readKey(this, sbn.key)
@@ -309,8 +310,11 @@ class HubListener : NotificationListenerService() {
             val key = sbn.key
             Images.io.execute {
                 try {
-                    val img = Images.extract(appCtx, ex)
-                    if (img.isNotEmpty()) NotifStore.setImage(appCtx, key, img)
+                    var img = Images.extract(appCtx, ex)
+                    if (img.isEmpty() && (sbn.packageName == "com.facebook.katana" || ZaloDiary.personOf(title) != null))
+                        img = Images.fromLargeIcon(appCtx, n)
+                    if (img.isNotEmpty()) NotifStore.setImageById(appCtx, itemId, img)
+                    else AutoPhoto.offer(appCtx, itemId, sbn.packageName, key, title.trim(), text, n.contentIntent)
                     if (Diag.wanted(sbn.packageName) && prefs().getBoolean("diag", false))
                         Diag.note(appCtx, "${sbn.packageName} ảnh bài đăng: ${img.ifEmpty { "không có" }}, lỗi gần nhất: ${Images.lastErr.ifEmpty { "không" }}")
                 } catch (e: Exception) { }

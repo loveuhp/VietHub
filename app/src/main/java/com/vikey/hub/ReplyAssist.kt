@@ -57,6 +57,8 @@ class ReplyAssist : AccessibilityService() {
     private val attempt = Runnable { step() }
     private val openAttempt = Runnable { stepOpen() }
 
+    override fun onServiceConnected() { super.onServiceConnected(); AutoPhoto.service = this }
+
     private fun stepOpen() {
         val o = openJob ?: return
         if (System.currentTimeMillis() > o.until) { openJob = null; return }
@@ -88,6 +90,7 @@ class ReplyAssist : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(e: AccessibilityEvent?) {
+        AutoPhoto.service = this
         val o = openJob
         if (o != null && e != null && e.packageName?.toString() == o.pkg) {
             if (System.currentTimeMillis() > o.until) openJob = null

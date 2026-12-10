@@ -1,3 +1,3 @@
-## Mới trong 1.89
-- Sửa lỗi thư chưa mở bị tự chuyển thành đã đọc và mất thông báo. Thư chỉ thành đã đọc khi bạn mở thư (hoặc tự bấm đánh dấu đã đọc).
-- Thông báo thư được giữ lại cho tới khi đọc hết thư chưa đọc.
+## Mới trong 1.90
+- Ảnh bài đăng Zalo / Facebook: gắn đúng bài, lấy thêm ảnh thu nhỏ của thông báo.
+- Tự mở bài và chụp lấy ảnh khi thông báo không kèm ảnh (cần bật Trợ năng, Android 11+). Tắt được trong Cài đặt.

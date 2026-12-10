@@ -58,6 +58,14 @@ object Images {
         return name
     }
 
+    fun saveBitmap(ctx: Context, b: Bitmap): String = save(ctx, b)
+
+    /** Ảnh thu nhỏ bên phải thông báo: chỉ lấy khi không vuông (ảnh vuông thường là avatar). */
+    fun fromLargeIcon(ctx: Context, n: Notification): String = try {
+        val b = n.getLargeIcon()?.loadDrawable(ctx)?.let { toBitmap(it) }
+        if (b != null && b.width >= 96 && Math.abs(b.width - b.height) > b.height / 8) save(ctx, b) else ""
+    } catch (e: Exception) { "" }
+
     private fun toBitmap(d: android.graphics.drawable.Drawable): Bitmap? {
         if (d is BitmapDrawable && d.bitmap != null) return d.bitmap
         val w = d.intrinsicWidth

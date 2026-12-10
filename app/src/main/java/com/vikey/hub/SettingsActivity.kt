@@ -416,6 +416,7 @@ class SettingsActivity : Activity() {
             sw("Gạt thông báo gốc = đã đọc", "Khi bạn gạt thông báo khỏi thanh trạng thái, bản trong VietHub cũng thành đã đọc.", "swipeRead", true),
             sw("Đồng bộ đã đọc theo thời gian thực", "Tin đã đọc ở laptop, ứng dụng chính chủ hay đồng hồ (thông báo gốc tự biến mất) cũng thành đã đọc trong VietHub, với mọi ứng dụng.", "syncRead", true),
             sw("Giữ tin bị thu hồi", "Khi người gửi thu hồi một tin (Zalo, Messenger...), VietHub vẫn giữ nội dung đã nhận và ghi chú “đã thu hồi”. Tắt thì tin đó bị xoá khỏi VietHub.", "recallKeep", true),
+            sw("Tự lấy ảnh bài đăng Zalo / Facebook", "Bài không kèm ảnh: khi máy đang mở khoá, ở màn hình chính hoặc VietHub, app tự mở bài, chụp ảnh rồi quay lại. Cần bật Trợ năng, Android 11 trở lên.", "autoPhoto", true),
             sw("Gửi tự động qua Trợ năng", "Khi ứng dụng không có nút trả lời (Facebook...), bấm Gửi trong VietHub sẽ điền và gửi giúp. Cần bật Trợ năng ở tab Quyền.", "autoSend", true)
         )
     }

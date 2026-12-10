@@ -222,6 +222,12 @@ object NotifStore {
     }
 
     /** Gắn ảnh (lấy ở luồng nền) vào tin đến mới nhất của thông báo có khoá này. */
+    @Synchronized fun setImageById(ctx: Context, id: Long, img: String) {
+        load(ctx)
+        val n = items.firstOrNull { it.id == id } ?: return
+        if (img.isNotEmpty() && n.img != img) { n.img = img; changed(ctx) }
+    }
+
     @Synchronized fun setImage(ctx: Context, key: String, img: String) {
         load(ctx)
         val n = items.firstOrNull { it.key == key && !it.out } ?: return
@@ -258,7 +264,9 @@ object NotifStore {
     @Synchronized fun reconcile(ctx: Context, activeKeys: Set<String>, activeConvs: Set<String>) {
         load(ctx)
         var ch = false
+        val keep = ctx.getSharedPreferences("hub", Context.MODE_PRIVATE).getStringSet("keepUnread", emptySet()).orEmpty()
         for (n in items) {
+            if (n.key in keep) continue
             if (n.read || n.out || n.pkg == Mail.PKG) continue   // thư chỉ đã đọc khi bạn mở
             if (n.key in activeKeys || n.conv in activeConvs) continue
             n.read = true; ch = true
