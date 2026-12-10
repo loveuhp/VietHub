@@ -1,2 +1,2 @@
-## Mới trong 1.97
-- Nhận dạng địa chỉ email trong thư: chạm vào email (người gửi, Tới, Cc, hoặc trong nội dung thư) hiện menu "Sao chép email" và "Gửi thư mới" (mở soạn thư với người nhận điền sẵn).
+## Mới trong 1.99
+- Chạm vào email: menu "Sao chép email / Gửi thư mới" giờ là hộp nhỏ gọn hiện ngay tại chỗ chạm, không còn hộp thoại lớn che màn hình.

@@ -238,17 +238,48 @@ class MailViewActivity : Activity() {
         return sb.toString()
     }
 
-    /** Chạm một địa chỉ email: chọn Sao chép hoặc Gửi thư mới cho địa chỉ đó. */
+    // vị trí chạm gần nhất (để mở menu nhỏ đúng chỗ vừa chạm)
+    private var touchX = 0f
+    private var touchY = 0f
+
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN || ev.actionMasked == android.view.MotionEvent.ACTION_UP) { touchX = ev.rawX; touchY = ev.rawY }
+        return super.dispatchTouchEvent(ev)
+    }
+
+    /** Chạm một địa chỉ email: menu nhỏ ngay tại chỗ chạm với Sao chép / Gửi thư mới. */
     private fun emailMenu(addr: String) {
         if (addr.isBlank()) return
-        AlertDialog.Builder(this, theme()).setTitle(addr)
-            .setItems(arrayOf("Sao chép email", "Gửi thư mới")) { _, which ->
-                if (which == 0) {
-                    (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager)
-                        .setPrimaryClip(android.content.ClipData.newPlainText("email", addr))
-                    Toast.makeText(this, "Đã sao chép $addr", Toast.LENGTH_SHORT).show()
-                } else startActivity(Intent(this, MailComposeActivity::class.java).putExtra("mode", "new").putExtra("to", addr))
-            }.show()
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; background = ui.round(ui.cardBg, 14); setPadding(0, px(6), 0, px(6))
+        }
+        var pop: android.widget.PopupWindow? = null
+        fun row(label: String, f: () -> Unit) = tv(label, 15f, ui.tx, false).apply {
+            setPadding(px(18), px(11), px(24), px(11)); minWidth = px(170)
+            setOnClickListener { pop?.dismiss(); f() }
+        }
+        card.addView(row("Sao chép email") {
+            (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager)
+                .setPrimaryClip(android.content.ClipData.newPlainText("email", addr))
+            Toast.makeText(this, "Đã sao chép", Toast.LENGTH_SHORT).show()
+        })
+        card.addView(row("Gửi thư mới") {
+            startActivity(Intent(this, MailComposeActivity::class.java).putExtra("mode", "new").putExtra("to", addr))
+        })
+        val p = android.widget.PopupWindow(card, WRAP, WRAP, true)
+        pop = p
+        p.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+        p.isOutsideTouchable = true
+        p.elevation = px(10).toFloat()
+        card.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+        val dm = resources.displayMetrics
+        val w = card.measuredWidth
+        val h = card.measuredHeight
+        val m = px(8)
+        val x = (touchX - w / 2f).toInt().coerceIn(m, maxOf(m, dm.widthPixels - w - m))
+        var y = touchY.toInt() + px(14)
+        if (y + h > dm.heightPixels - m) y = (touchY - h - px(14)).toInt().coerceAtLeast(m)
+        p.showAtLocation(window.decorView, Gravity.TOP or Gravity.START, x, y)
     }
 
     /** Khi chưa tải được bản đầy đủ thì vẫn cho đọc bản chữ đã lưu. */

@@ -313,6 +313,9 @@ class HubListener : NotificationListenerService() {
                     var img = Images.extract(appCtx, ex)
                     if (img.isEmpty() && (sbn.packageName == "com.facebook.katana" || ZaloDiary.personOf(title) != null))
                         img = Images.fromLargeIcon(appCtx, n)
+                    // TikTok vẽ ảnh bài đăng bằng giao diện tuỳ biến của thông báo: thử lấy ảnh từ đó
+                    if (img.isEmpty() && (sbn.packageName.contains("musically") || sbn.packageName.contains("ugc.trill") || sbn.packageName.startsWith("com.ss.android.ugc")))
+                        img = Images.fromRemoteViews(appCtx, n)
                     if (img.isNotEmpty()) NotifStore.setImageById(appCtx, itemId, img)
                     else AutoPhoto.offer(appCtx, itemId, sbn.packageName, key, title.trim(), text, n.contentIntent)
                     if (Diag.wanted(sbn.packageName) && prefs().getBoolean("diag", false))

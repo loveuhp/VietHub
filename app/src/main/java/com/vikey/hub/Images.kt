@@ -132,6 +132,39 @@ object Images {
         return ""
     }
 
+    /**
+     * Ảnh nằm trong giao diện tuỳ biến của thông báo (RemoteViews, kiểu TikTok): không có trong extras nên dựng thử
+     * khung thông báo mở rộng rồi lấy ảnh lớn nhất trong đó (bỏ qua avatar / biểu tượng nhỏ). Gọi ở luồng nền.
+     */
+    @Suppress("DEPRECATION")
+    fun fromRemoteViews(ctx: Context, n: Notification): String {
+        val rvs = listOfNotNull(n.bigContentView, n.contentView)
+        if (rvs.isEmpty()) return ""
+        val latch = java.util.concurrent.CountDownLatch(1)
+        var best: Bitmap? = null
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            try {
+                for (rv in rvs) {
+                    val v = try { rv.apply(ctx, android.widget.FrameLayout(ctx)) } catch (e: Exception) { lastErr = "RemoteViews: ${e.javaClass.simpleName} ${e.message}"; null } ?: continue
+                    fun walk(x: android.view.View) {
+                        if (x is android.widget.ImageView) {
+                            val b = x.drawable?.let { toBitmap(it) }
+                            if (b != null && minOf(b.width, b.height) >= 200 && maxOf(b.width, b.height) >= 300 &&
+                                (best == null || b.width.toLong() * b.height > best!!.width.toLong() * best!!.height)) best = b
+                        }
+                        if (x is android.view.ViewGroup) for (i in 0 until x.childCount) walk(x.getChildAt(i))
+                    }
+                    walk(v)
+                    if (best != null) break
+                }
+            } catch (e: Exception) { lastErr = "RemoteViews: ${e.javaClass.simpleName} ${e.message}" }
+            finally { latch.countDown() }
+        }
+        try { latch.await(4, java.util.concurrent.TimeUnit.SECONDS) } catch (e: InterruptedException) { }
+        val b = best ?: return ""
+        return try { save(ctx, b) } catch (e: Exception) { "" }
+    }
+
     /** Giải mã ảnh đã lưu, thu nhỏ theo cạnh dài tối đa maxSide. Có bộ nhớ đệm. */
     fun load(ctx: Context, name: String, maxSide: Int): Bitmap? {
         if (name.isBlank()) return null
