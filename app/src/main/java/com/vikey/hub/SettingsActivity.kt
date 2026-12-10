@@ -398,7 +398,10 @@ class SettingsActivity : Activity() {
             if (exOn) "Exchange ${Mail.host(this)} · kiểm tra $every. Chạm để sửa hoặc gỡ."
             else "Exchange riêng của công ty (kiểu Edison Mail): đọc và gửi thư qua EWS." + (if (popOn) " Sẽ thay hộp thư POP3 hiện tại." else ""),
             tv(if (exOn) "Đã thêm" else "Chưa có", 15f, if (exOn) ui.green else ui.gray, true)) { showExchangeSetup() }
-        addCard(popRow, exRow)
+        val optRow = row("Cài đặt thư và đồng bộ",
+            "Kiểm tra thư mới, đồng bộ, dạng thư, bố cục, push mail. Dùng chung cho POP3 và Exchange." + (if (mailOn) "" else " Thêm hộp thư trước."),
+            tv("›", 22f, ui.gray, false)) { if (mailOn) showMailOptions() else toast("Thêm hộp thư POP3 hoặc Exchange trước.") }
+        addCard(popRow, exRow, optRow)
         content.addView(header("Tin nhắn"))
         addCard(
             sw("Gạt thông báo gốc = đã đọc", "Khi bạn gạt thông báo khỏi thanh trạng thái, bản trong VietHub cũng thành đã đọc.", "swipeRead", true),
@@ -525,41 +528,7 @@ class SettingsActivity : Activity() {
             if (it == 1 && port.edit.text.toString() == "995") port.edit.setText("110") })
         val user = field("Email / tên đăng nhập", if (had) Mail.user(this) else "", "ten@congty.vn", android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
         val pass = field("Mật khẩu", "", if (had) "Để trống = giữ mật khẩu cũ" else "", android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD)
-        val mins = listOf(0, 15, 30, 60)
-        var minIdx = mins.indexOf(Mail.minutes(this)).let { if (it < 0) 1 else it }
-        label("Kiểm tra thư mới (chế độ thường)")
-        form.addView(segment(listOf("Khi mở app", "15 phút", "30 phút", "1 giờ"), minIdx) { minIdx = it })
-        note("VietHub chỉ đọc thư, không bao giờ xoá thư trên máy chủ. Mật khẩu được mã hoá trên máy. Chế độ thường: Android chỉ cho kiểm tra nền tối thiểu 15 phút một lần.")
-
-        // ---- đồng bộ thư ----
-        section("Đồng bộ thư")
-        var histIdx = if (Mail.histAll(this)) 1 else 0
-        label("Thư cũ khi đồng bộ")
-        form.addView(segment(listOf("30 ngày gần đây", "Tất cả"), histIdx) { histIdx = it })
-        val mbs = listOf(2, 5, 10, 25)
-        var mbIdx = mbs.indexOf(Mail.maxMb(this)).let { if (it < 0) 1 else it }
-        label("Dung lượng mỗi thư tối đa")
-        form.addView(segment(listOf("2 MB", "5 MB", "10 MB", "Tối đa"), mbIdx) { mbIdx = it })
-        val autoFull = toggle("Tự động tải toàn bộ thư và tệp đính kèm", Mail.autoFull(this))
-        var fmtIdx = if (Mail.viewPlain(this)) 1 else 0
-        label("Dạng thư (xem và tự tải)")
-        form.addView(segment(listOf("HTML (đầy đủ)", "Plain (chữ thuần)"), fmtIdx) { fmtIdx = it })
-        var layIdx = if (Mail.viewPc(this)) 0 else 1
-        label("Bố cục khi xem thư")
-        form.addView(segment(listOf("Như Outlook PC", "Vừa màn hình"), layIdx) { layIdx = it })
-        note("30 ngày: chỉ lấy thư gửi trong 30 ngày gần đây khi đồng bộ lần đầu; chọn Tất cả để lấy cả thư cũ hơn. Thư lớn hơn mức đã chọn chỉ tải phần đầu, chạm vào thư để tải đầy đủ. “Tối đa” là 25 MB mỗi thư. Tự động tải lưu thư và tệp đính kèm xuống máy ngay khi đồng bộ nên mở thư không cần mạng. HTML giữ định dạng và ảnh nhúng; Plain chỉ chữ, bỏ ảnh nhúng cho nhẹ. Khi xem thư vẫn chuyển qua lại được giữa hai dạng. Tốn dung lượng máy và dữ liệu.")
-        if (had) {
-            val info = tv("", 13f, ui.gray, false).apply { setPadding(0, px(8), 0, px(2)) }
-            fun stats() { val t = Mail.total(this); info.text = "Trên máy chủ: " + (if (t < 0) "?" else t.toString()) + " thư  ·  Đã đồng bộ về máy: " + Mail.stored(this) + " thư" }
-            stats()
-            form.addView(info)
-            form.addView(button("Đồng bộ lại toàn bộ thư") {
-                Mail.saveSync(this, histIdx == 1, mbs[mbIdx], autoFull.isChecked, fmtIdx == 1)
-                Mail.resync(this)
-                info.text = "Đang đồng bộ…"
-                info.postDelayed({ stats() }, 6000); info.postDelayed({ stats() }, 15000)
-            }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = px(8) })
-        }
+        note("VietHub chỉ đọc thư, không bao giờ xoá thư trên máy chủ. Mật khẩu được mã hoá trên máy.")
 
         // ---- gửi thư ----
         section("Gửi thư (SMTP)")
@@ -578,16 +547,6 @@ class SettingsActivity : Activity() {
         fun syncSame() { val v = if (same.isChecked) View.GONE else View.VISIBLE; sUser.box.visibility = v; sPass.box.visibility = v }
         same.setOnCheckedChangeListener { _, _ -> syncSame() }
         syncSame()
-
-        // ---- push ----
-        section("Push mail")
-        val push = toggle("Nhận thư gần như tức thì (dịch vụ nền)", Mail.pushOn(this))
-        val pushSecs = listOf(60, 120, 300)
-        var pushIdx = pushSecs.indexOf(Mail.pushSec(this)).let { if (it < 0) 1 else it }
-        label("Hỏi máy chủ mỗi")
-        form.addView(segment(listOf("1 phút", "2 phút", "5 phút"), pushIdx) { pushIdx = it })
-        val notif = toggle("Báo khi có thư mới", Mail.notifyNewOn(this))
-        note("POP3 không có chức năng máy chủ tự đẩy thư, nên push mail ở đây là VietHub giữ một dịch vụ nền (có thông báo thường trực) và hỏi máy chủ thường xuyên. Tốn pin hơn chế độ thường. Nên tắt tối ưu pin cho VietHub (tab Quyền) để hệ thống không tắt dịch vụ.")
 
         // ---- thử ----
         val status = tv("", 13.5f, ui.gray, false).apply { setPadding(0, px(12), 0, px(2)) }
@@ -647,7 +606,7 @@ class SettingsActivity : Activity() {
         dlg.show()
         dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val v = inValues() ?: return@setOnClickListener
-            Mail.save(this, v[0], v[1].toInt(), if (secIdx == 1) "starttls" else "ssl", v[2], v[3], mins[minIdx])
+            Mail.save(this, v[0], v[1].toInt(), if (secIdx == 1) "starttls" else "ssl", v[2], v[3], Mail.minutes(this))
             if (sHost.edit.text.toString().trim().isEmpty()) {
                 Mail.saveOut(this, "", 465, "ssl", true, "", "", "")
             } else {
@@ -655,12 +614,103 @@ class SettingsActivity : Activity() {
                 Mail.saveOut(this, o[0], o[1].toInt(), if (sSecIdx == 1) "starttls" else "ssl", same.isChecked,
                     if (same.isChecked) "" else o[2], if (same.isChecked) "" else sPass.edit.text.toString(), from.edit.text.toString().trim())
             }
+            Mail.syncAsync(this, 0L)
+            dlg.dismiss(); render()
+            toast("Đã lưu. VietHub đang tải thư, xem ở tab Mail.")
+        }
+    }
+
+    /** Cài đặt chung cho hộp thư (POP3 hoặc Exchange): kiểm tra thư mới, đồng bộ, dạng thư và push mail. */
+    private fun showMailOptions() {
+        val had = Mail.configured(this)
+        val pad = px(20)
+        val form = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(pad, px(8), pad, px(8)) }
+        class F(val box: LinearLayout, val edit: android.widget.EditText)
+        fun section(t: String) = form.addView(tv(t.uppercase(), 12.5f, ui.blue, true).apply { setPadding(0, px(18), 0, px(2)) })
+        fun field(label: String, value: String, hint: String = "", type: Int = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI): F {
+            val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            box.addView(tv(label, 12.5f, ui.gray, false).apply { setPadding(0, px(10), 0, px(3)) })
+            val e = android.widget.EditText(this).apply {
+                setText(value); this.hint = hint; textSize = 15f; setTextColor(ui.tx); setHintTextColor(ui.gray)
+                background = ui.round(ui.segBg, 12); setPadding(px(12), px(9), px(12), px(9)); inputType = type; setSingleLine()
+            }
+            box.addView(e, LinearLayout.LayoutParams(MATCH, WRAP))
+            form.addView(box, LinearLayout.LayoutParams(MATCH, WRAP))
+            return F(box, e)
+        }
+        fun segment(opts: List<String>, start: Int, pick: (Int) -> Unit): LinearLayout {
+            val box = LinearLayout(this).apply { background = ui.round(ui.segBg, 14); setPadding(px(3), px(3), px(3), px(3)) }
+            val cells = ArrayList<TextView>()
+            fun paint(cur: Int) { cells.forEachIndexed { i, t -> t.background = if (i == cur) ui.round(ui.segSel, 12) else null; t.setTypeface(null, if (i == cur) Typeface.BOLD else Typeface.NORMAL) } }
+            opts.forEachIndexed { i, t ->
+                val c = tv(t, 13f, ui.tx, false).apply { gravity = Gravity.CENTER; setPadding(0, px(8), 0, px(8)); setOnClickListener { pick(i); paint(i) } }
+                cells.add(c); box.addView(c, LinearLayout.LayoutParams(0, WRAP, 1f))
+            }
+            paint(start)
+            return box
+        }
+        fun label(t: String) = form.addView(tv(t, 12.5f, ui.gray, false).apply { setPadding(0, px(10), 0, px(3)) })
+        fun note(t: String) = form.addView(tv(t, 12f, ui.gray, false).apply { setPadding(0, px(8), 0, px(2)) })
+        fun toggle(t: String, on: Boolean) = android.widget.Switch(this).apply { text = t; isChecked = on; setTextColor(ui.tx); textSize = 15f; setPadding(0, px(10), 0, px(6)) }.also { form.addView(it) }
+        fun button(t: String, c: () -> Unit) = tv(t, 15f, ui.blue, true).apply {
+            setPadding(px(14), px(11), px(14), px(11)); background = ui.round(ui.segBg, 12); gravity = Gravity.CENTER; setOnClickListener { c() }
+        }
+
+
+        section("Kiểm tra thư mới")
+        val mins = listOf(0, 15, 30, 60)
+        var minIdx = mins.indexOf(Mail.minutes(this)).let { if (it < 0) 1 else it }
+        label("Chế độ thường")
+        form.addView(segment(listOf("Khi mở app", "15 phút", "30 phút", "1 giờ"), minIdx) { minIdx = it })
+        note("Chế độ thường: Android chỉ cho kiểm tra nền tối thiểu 15 phút một lần.")
+
+        section("Đồng bộ thư")
+        var histIdx = if (Mail.histAll(this)) 1 else 0
+        label("Thư cũ khi đồng bộ")
+        form.addView(segment(listOf("30 ngày gần đây", "Tất cả"), histIdx) { histIdx = it })
+        val mbs = listOf(2, 5, 10, 25)
+        var mbIdx = mbs.indexOf(Mail.maxMb(this)).let { if (it < 0) 1 else it }
+        label("Dung lượng mỗi thư tối đa")
+        form.addView(segment(listOf("2 MB", "5 MB", "10 MB", "Tối đa"), mbIdx) { mbIdx = it })
+        val autoFull = toggle("Tự động tải toàn bộ thư và tệp đính kèm", Mail.autoFull(this))
+        var fmtIdx = if (Mail.viewPlain(this)) 1 else 0
+        label("Dạng thư (xem và tự tải)")
+        form.addView(segment(listOf("HTML (đầy đủ)", "Plain (chữ thuần)"), fmtIdx) { fmtIdx = it })
+        var layIdx = if (Mail.viewPc(this)) 0 else 1
+        label("Bố cục khi xem thư")
+        form.addView(segment(listOf("Như Outlook PC", "Vừa màn hình"), layIdx) { layIdx = it })
+        note("30 ngày: chỉ lấy thư gửi trong 30 ngày gần đây khi đồng bộ lần đầu; chọn Tất cả để lấy cả thư cũ hơn. Thư lớn hơn mức đã chọn chỉ tải phần đầu, chạm vào thư để tải đầy đủ. “Tối đa” là 25 MB mỗi thư. Tự động tải lưu thư và tệp đính kèm xuống máy ngay khi đồng bộ nên mở thư không cần mạng. HTML giữ định dạng và ảnh nhúng; Plain chỉ chữ, bỏ ảnh nhúng cho nhẹ. Khi xem thư vẫn chuyển qua lại được giữa hai dạng. Tốn dung lượng máy và dữ liệu.")
+        val info = tv("", 13f, ui.gray, false).apply { setPadding(0, px(8), 0, px(2)) }
+        fun stats() { val t = Mail.total(this); info.text = "Trên máy chủ: " + (if (t < 0) "?" else t.toString()) + " thư  ·  Đã đồng bộ về máy: " + Mail.stored(this) + " thư" }
+        stats()
+        form.addView(info)
+        form.addView(button("Đồng bộ lại toàn bộ thư") {
+            Mail.saveSync(this, histIdx == 1, mbs[mbIdx], autoFull.isChecked, fmtIdx == 1)
+            Mail.resync(this)
+            info.text = "Đang đồng bộ…"
+            info.postDelayed({ stats() }, 6000); info.postDelayed({ stats() }, 15000)
+        }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = px(8) })
+
+        section("Push mail")
+        val push = toggle("Nhận thư gần như tức thì (dịch vụ nền)", Mail.pushOn(this))
+        val pushSecs = listOf(60, 120, 300)
+        var pushIdx = pushSecs.indexOf(Mail.pushSec(this)).let { if (it < 0) 1 else it }
+        label("Hỏi máy chủ mỗi")
+        form.addView(segment(listOf("1 phút", "2 phút", "5 phút"), pushIdx) { pushIdx = it })
+        val notif = toggle("Báo khi có thư mới", Mail.notifyNewOn(this))
+        note("Exchange: VietHub giữ kết nối với máy chủ và được báo ngay khi có thư mới (thường trong vài giây); nếu kết nối hỏng thì hỏi theo chu kỳ bên trên rồi tự nối lại. POP3 không có tính năng đó nên VietHub hỏi máy chủ theo chu kỳ. Cả hai đều chạy dịch vụ nền có thông báo thường trực và tốn pin hơn chế độ thường. Nên tắt tối ưu pin cho VietHub.")
+
+        val dlg = AlertDialog.Builder(this, theme()).setTitle("Cài đặt thư và đồng bộ").setView(ScrollView(this).apply { addView(form) })
+            .setPositiveButton("Lưu", null).setNegativeButton("Huỷ", null).create()
+        dlg.show()
+        dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            Mail.saveMinutes(this, mins[minIdx])
             Mail.savePush(this, push.isChecked, pushSecs[pushIdx], notif.isChecked)
             Mail.saveSync(this, histIdx == 1, mbs[mbIdx], autoFull.isChecked, fmtIdx == 1)
             Mail.saveLayout(this, layIdx == 0)
             Mail.syncAsync(this, 0L)
             dlg.dismiss(); render()
-            toast("Đã lưu. VietHub đang tải thư, xem ở tab Mail.")
+            toast("Đã lưu cài đặt thư.")
         }
     }
 
@@ -712,36 +762,6 @@ class SettingsActivity : Activity() {
         val domain = field("Domain (không bắt buộc)", if (had) Mail.ewsDomain(this) else "", "Chỉ điền nếu đăng nhập webmail dạng DOMAIN\\tên")
         val username = field("Tên đăng nhập (nếu khác email)", if (had) Mail.ewsUser(this) else "", "Để trống = dùng email", android.text.InputType.TYPE_CLASS_TEXT)
         note("Máy chủ lấy từ địa chỉ webmail của công ty: nếu là https://mail.congty.vn/owa thì nhập mail.congty.vn. Nếu đăng nhập webmail phải gõ dạng DOMAIN\\tên thì điền Domain (và tên ở ô Tên đăng nhập nếu khác email).")
-
-        section("Đồng bộ")
-        val mins = listOf(0, 15, 30, 60)
-        var minIdx = mins.indexOf(Mail.minutes(this)).let { if (it < 0) 1 else it }
-        label("Kiểm tra thư mới (chế độ thường)")
-        form.addView(segment(listOf("Khi mở app", "15 phút", "30 phút", "1 giờ"), minIdx) { minIdx = it })
-        var histIdx = if (had && Mail.histAll(this)) 1 else 0
-        label("Thư cũ khi đồng bộ")
-        form.addView(segment(listOf("30 ngày gần đây", "Tất cả"), histIdx) { histIdx = it })
-        if (had) {
-            val info = tv("", 13f, ui.gray, false).apply { setPadding(0, px(8), 0, px(2)) }
-            fun stats() { val t = Mail.total(this); info.text = "Trên máy chủ: " + (if (t < 0) "?" else t.toString()) + " thư  ·  Đã đồng bộ về máy: " + Mail.stored(this) + " thư" }
-            stats()
-            form.addView(info)
-            form.addView(button("Đồng bộ lại toàn bộ thư") {
-                Mail.saveSync(this, histIdx == 1, Mail.maxMb(this), Mail.autoFull(this), Mail.viewPlain(this))
-                Mail.resync(this)
-                info.text = "Đang đồng bộ…"
-                info.postDelayed({ stats() }, 6000); info.postDelayed({ stats() }, 15000)
-            }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = px(8) })
-        }
-
-        section("Push mail")
-        val push = toggle("Nhận thư gần như tức thì (dịch vụ nền)", Mail.pushOn(this))
-        val pushSecs = listOf(60, 120, 300)
-        var pushIdx = pushSecs.indexOf(Mail.pushSec(this)).let { if (it < 0) 1 else it }
-        label("Hỏi máy chủ mỗi")
-        form.addView(segment(listOf("1 phút", "2 phút", "5 phút"), pushIdx) { pushIdx = it })
-        val notif = toggle("Báo khi có thư mới", Mail.notifyNewOn(this))
-        note("Push ở đây là VietHub giữ một dịch vụ nền (có thông báo thường trực) và hỏi máy chủ thường xuyên, tốn pin hơn chế độ thường.")
 
         val status = tv("", 13.5f, ui.gray, false).apply { setPadding(0, px(12), 0, px(2)) }
         fun fail(m: String) { status.setTextColor(ui.red); status.text = m }
@@ -814,9 +834,7 @@ class SettingsActivity : Activity() {
         dlg.show()
         dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val v = values() ?: return@setOnClickListener
-            Mail.saveEws(this, v[0], v[1], v[2], v[3], v[4], pin, mins[minIdx])
-            Mail.savePush(this, push.isChecked, pushSecs[pushIdx], notif.isChecked)
-            Mail.saveSync(this, histIdx == 1, Mail.maxMb(this), Mail.autoFull(this), Mail.viewPlain(this))
+            Mail.saveEws(this, v[0], v[1], v[2], v[3], v[4], pin, Mail.minutes(this))
             Mail.syncAsync(this, 0L)
             dlg.dismiss(); render()
             toast("Đã lưu. VietHub đang tải thư, xem ở tab Mail.")

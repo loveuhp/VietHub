@@ -14,11 +14,13 @@ import android.os.IBinder
 import android.os.PowerManager
 
 /**
- * “Push mail” cho POP3. POP3 không có cơ chế máy chủ báo thư mới, nên VietHub giữ một dịch vụ nền (có thông báo thường trực)
+ * “Push mail”. POP3 không có cơ chế máy chủ báo thư mới, nên VietHub giữ một dịch vụ nền (có thông báo thường trực)
  * và hỏi máy chủ thường xuyên (1, 2 hoặc 5 phút một lần) thay vì 15 phút của chế độ thường. Thư mới đến thì báo ngay.
+ * Với Exchange: giữ kết nối EWS streaming, máy chủ báo thư mới thì tải ngay (vài giây); nếu kết nối hỏng thì hỏi theo chu kỳ rồi nối lại.
  */
 class MailPush : Service() {
     @Volatile private var running = false
+    @Volatile private var client: EwsClient? = null
     private var worker: Thread? = null
 
     override fun onBind(i: Intent?): IBinder? = null
@@ -34,13 +36,58 @@ class MailPush : Service() {
         return START_STICKY
     }
 
+    private fun syncLocked(pm: PowerManager) {
+        val wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "viethub:mail")
+        try { wl.acquire(90_000L); Mail.sync(applicationContext) } catch (e: Exception) { } finally { if (wl.isHeld) wl.release() }
+    }
+
+    private fun sleepSec(sec: Int) { try { Thread.sleep(sec * 1000L) } catch (e: InterruptedException) { } }
+
     private fun loop() {
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
         while (running) {
-            val wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "viethub:mail")
-            try { wl.acquire(90_000L); Mail.sync(applicationContext) } catch (e: Exception) { } finally { if (wl.isHeld) wl.release() }
-            try { Thread.sleep(maxOf(30, Mail.pushSec(this)) * 1000L) } catch (e: InterruptedException) { }
+            val ec = if (Mail.isEws(this)) Mail.ewsCfg(this) else null
+            if (ec == null) {
+                syncLocked(pm)
+                sleepSec(maxOf(30, Mail.pushSec(this)))
+                continue
+            }
+            // Exchange: đồng bộ bù một lượt rồi giữ kết nối streaming
+            syncLocked(pm)
+            if (!running) break
+            if (Mail.authFailed(this)) { sleepSec(600); continue }
+            val longRun = streamOnce(ec, pm)
+            sleepSec(if (longRun) 3 else maxOf(30, Mail.pushSec(this)))
         }
+    }
+
+    /** Chạy một phiên streaming cho tới khi máy chủ đóng kết nối hoặc lỗi. true nếu phiên kéo dài trên 1 phút (kết nối ổn). */
+    private fun streamOnce(ec: EwsClient.Cfg, pm: PowerManager): Boolean {
+        val cl = EwsClient(ec)
+        client = cl
+        val started = System.currentTimeMillis()
+        var lastSync = started
+        try {
+            cl.stream(30, object : EwsClient.StreamListener {
+                override fun onNewMail() {
+                    var tries = 0
+                    while (Mail.busy() && tries < 5 && running) { sleepSec(2); tries++ }
+                    syncLocked(pm)
+                    lastSync = System.currentTimeMillis()
+                }
+                override fun tick() {
+                    // phòng khi lỡ một thông báo: cứ 5 phút kiểm tra bù một lần
+                    if (System.currentTimeMillis() - lastSync > 300_000L) { syncLocked(pm); lastSync = System.currentTimeMillis() }
+                }
+                override fun stopped(): Boolean = !running
+            })
+        } catch (e: Exception) {
+            return System.currentTimeMillis() - started > 60_000L
+        } finally {
+            client = null
+            try { cl.close() } catch (e: Exception) { }
+        }
+        return System.currentTimeMillis() - started > 60_000L
     }
 
     private fun notif(): Notification {
@@ -48,10 +95,11 @@ class MailPush : Service() {
         nm.createNotificationChannel(NotificationChannel(CH, "Push mail", NotificationManager.IMPORTANCE_LOW))
         val pi = PendingIntent.getActivity(this, 1, Intent(this, MainActivity::class.java).putExtra("openTab", "mail"), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         return Notification.Builder(this, CH).setSmallIcon(R.drawable.ic_stat).setContentTitle("VietHub đang nhận thư")
-            .setContentText("Kiểm tra hộp thư mỗi " + (Mail.pushSec(this) / 60).coerceAtLeast(1) + " phút").setContentIntent(pi).setOngoing(true).build()
+            .setContentText(if (Mail.isEws(this)) "Exchange: nhận thư tức thì" else "Kiểm tra hộp thư mỗi " + (Mail.pushSec(this) / 60).coerceAtLeast(1) + " phút")
+            .setContentIntent(pi).setOngoing(true).build()
     }
 
-    override fun onDestroy() { running = false; worker?.interrupt(); super.onDestroy() }
+    override fun onDestroy() { running = false; try { client?.abort() } catch (e: Exception) { }; worker?.interrupt(); super.onDestroy() }
 
     companion object { private const val CH = "mailpush"; private const val NOTIF = 7302 }
 }

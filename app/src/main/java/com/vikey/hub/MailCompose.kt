@@ -60,6 +60,8 @@ class MailComposeActivity : Activity() {
 
     private class Att(val name: String, val type: String, val file: File)
     private val atts = ArrayList<Att>()
+    /** base64 của ảnh nhúng trong thư gốc → tên tệp gốc, để trả lời / chuyển tiếp vẫn giữ tên. */
+    private val inlineNames = java.util.concurrent.ConcurrentHashMap<String, String>()
     private var pageReady = false
     private var pendingQuote: String? = null
     private var quoteOn = true
@@ -218,7 +220,11 @@ class MailComposeActivity : Activity() {
                 if (m != null) {
                     body = if (m.html.isNotBlank()) m.html else "<pre>" + TextUtils.htmlEncode(m.text) + "</pre>"
                     if (m.html.isNotBlank()) for (f in m.files) if (f.cid.isNotEmpty() && f.type.startsWith("image/") && f.size <= 600_000L) {
-                        try { body = body.replace("cid:" + f.cid, "data:" + f.type + ";base64," + Base64.encodeToString(f.file.readBytes(), Base64.NO_WRAP), ignoreCase = true) } catch (e: Exception) { }
+                        try {
+                            val b64 = Base64.encodeToString(f.file.readBytes(), Base64.NO_WRAP)
+                            inlineNames[b64] = f.name       // nhớ tên gốc để khi gửi ảnh nhúng vẫn giữ tên
+                            body = body.replace("cid:" + f.cid, "data:" + f.type + ";base64," + b64, ignoreCase = true)
+                        } catch (e: Exception) { }
                     }
                     if (fwd) {
                         headHtml = "<div class=\"qh\">---------- Thư được chuyển tiếp ----------<br>Từ: <b>" + who2 + "</b><br>Ngày: " + whenStr +
@@ -412,7 +418,7 @@ class MailComposeActivity : Activity() {
                     val cid = seen.getOrPut(key) {
                         val c = "img" + (inl.size + 1) + "." + UUID.randomUUID().toString().take(8) + "@viethub"
                         val ext = when (m.groupValues[1]) { "image/png" -> "png"; "image/gif" -> "gif"; "image/webp" -> "webp"; else -> "jpg" }
-                        inl.add(MailSend.Part("anh" + (inl.size + 1) + "." + ext, m.groupValues[1], Base64.decode(key, Base64.DEFAULT), c)); c
+                        inl.add(MailSend.Part(inlineNames[key] ?: ("anh" + (inl.size + 1) + "." + ext), m.groupValues[1], Base64.decode(key, Base64.DEFAULT), c)); c
                     }
                     "src=\"cid:$cid\""
                 }

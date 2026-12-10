@@ -1,4 +1,4 @@
-# VietHub by HuyArs 1.78 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
+# VietHub by HuyArs 1.81 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
 
 Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đẩy lên GitHub để Actions tự build APK.
 
@@ -18,6 +18,15 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 
 Lần đầu: mở VietHub -> chạm khung cam -> bật "VietHub" trong "Truy cập thông báo". Nếu Android 13+ chặn
 (cài ngoài CH Play): Cài đặt > Ứng dụng > VietHub > ⋮ > Cho phép cài đặt bị hạn chế.
+
+## Mới trong 1.81
+- Giữ nguyên tên tệp đính kèm khi chuyển tiếp hoặc trả lời thư: đọc đúng tên tệp có dấu do Gmail, Apple Mail, Thunderbird mã hoá (RFC 2231) thay vì rơi về tên mặc định; khi gửi đi, tên có dấu được mã hoá để Outlook/Exchange, Gmail... đều hiển thị đúng thay vì bị đổi dấu thành “_”; ảnh nhúng trong thư gốc cũng giữ tên gốc.
+
+## Mới trong 1.80
+- Exchange nhận thư tức thì: khi bật Push mail, VietHub giữ kết nối EWS streaming với máy chủ và được báo ngay khi có thư mới, tải về trong vài giây (không còn phải hỏi theo chu kỳ). Mất kết nối thì tự nối lại, cứ 5 phút kiểm tra bù một lần phòng lỡ thông báo; sai mật khẩu thì dừng để không khoá tài khoản.
+
+## Mới trong 1.79
+- Cài đặt thư: tách phần kiểm tra thư mới, đồng bộ, dạng thư, bố cục và push mail ra mục riêng “Cài đặt thư và đồng bộ” nằm ngay dưới Exchange, dùng chung cho POP3 và Exchange. Bên trong POP3 và Exchange giờ chỉ còn thông tin tài khoản và máy chủ.
 
 ## Mới trong 1.78
 - Thêm hộp thư Exchange riêng của công ty (kiểu Edison Mail): Cài đặt > Tin nhắn > “Thêm hộp thư Exchange” với Email, Mật khẩu, Máy chủ, Domain, Tên đăng nhập; đồng bộ Hộp thư đến, đọc thư, trả lời và soạn thư mới qua EWS (HTTPS, đăng nhập Basic hoặc NTLMv2 có hỗ trợ Extended Protection).

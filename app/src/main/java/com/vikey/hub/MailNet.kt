@@ -228,9 +228,34 @@ object MailSend {
         return sb.toString()
     }
 
-    private fun fname(n: String): String {
-        val ascii = n.map { if (it.code in 32..126 && it != '"' && it != '\\') it else '_' }.joinToString("").ifBlank { "tep" }
-        return "filename=\"" + ascii + "\"" + (if (ascii != n) "; filename*=UTF-8''" + pct(n) else "")
+    private fun word(t: String) = "=?UTF-8?B?" + b64(t) + "?="
+
+    /** Mã hoá RFC 2047 thành các từ ≤ 75 ký tự (tối đa 45 byte UTF-8 mỗi từ), nối bằng xuống dòng + khoảng trắng. */
+    private fun encodeWords(s: String): String {
+        val words = ArrayList<String>()
+        val cur = StringBuilder()
+        var bytes = 0
+        var i = 0
+        while (i < s.length) {
+            val cp = s.codePointAt(i)
+            val ch = String(Character.toChars(cp))
+            val n = ch.toByteArray(Charsets.UTF_8).size
+            if (bytes + n > 45) { words.add(word(cur.toString())); cur.setLength(0); bytes = 0 }
+            cur.append(ch); bytes += n
+            i += Character.charCount(cp)
+        }
+        if (cur.isNotEmpty()) words.add(word(cur.toString()))
+        return words.joinToString("\r\n ")
+    }
+
+    /**
+     * Tham số tên tệp (key = "filename" hoặc "name") giữ nguyên tên gốc. Tên ASCII để nguyên; tên có dấu mã hoá RFC 2047
+     * (Outlook, Exchange đọc được) kèm RFC 2231 (Gmail, Apple Mail, Thunderbird đọc được), không thay chữ có dấu bằng "_".
+     */
+    private fun nameParam(key: String, name: String): String {
+        val n = name.replace("\r", "").replace("\n", " ").ifBlank { "tep" }
+        if (n.all { it.code in 32..126 && it != '"' && it != '\\' }) return key + "=\"" + n + "\""
+        return key + "=\"" + encodeWords(n) + "\"; " + key + "*=UTF-8''" + pct(n)
     }
 
     private fun b64Lines(b: ByteArray) = Base64.encodeToString(b, Base64.CRLF)
@@ -278,9 +303,9 @@ object MailSend {
         if (wrapRel) {
             for (p in inlines) {
                 sb.append("--").append(bRel).append("\r\n")
-                sb.append("Content-Type: ").append(p.type).append("; name=\"").append(p.name).append("\"\r\n")
+                sb.append("Content-Type: ").append(p.type).append("; ").append(nameParam("name", p.name)).append("\r\n")
                 sb.append("Content-Transfer-Encoding: base64\r\nContent-ID: <").append(p.cid).append(">\r\n")
-                sb.append("Content-Disposition: inline; ").append(fname(p.name)).append("\r\n\r\n")
+                sb.append("Content-Disposition: inline; ").append(nameParam("filename", p.name)).append("\r\n\r\n")
                 sb.append(b64Lines(p.bytes))
             }
             sb.append("--").append(bRel).append("--\r\n")
@@ -288,9 +313,9 @@ object MailSend {
         if (wrapMixed) {
             for (p in atts) {
                 sb.append("--").append(bMixed).append("\r\n")
-                sb.append("Content-Type: ").append(p.type.ifBlank { "application/octet-stream" }).append("\r\n")
+                sb.append("Content-Type: ").append(p.type.ifBlank { "application/octet-stream" }).append("; ").append(nameParam("name", p.name)).append("\r\n")
                 sb.append("Content-Transfer-Encoding: base64\r\n")
-                sb.append("Content-Disposition: attachment; ").append(fname(p.name)).append("\r\n\r\n")
+                sb.append("Content-Disposition: attachment; ").append(nameParam("filename", p.name)).append("\r\n\r\n")
                 sb.append(b64Lines(p.bytes))
             }
             sb.append("--").append(bMixed).append("--\r\n")

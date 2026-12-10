@@ -81,11 +81,55 @@ object MailParse {
         return CT(type, ps)
     }
 
+    private fun cs2231(name: String): java.nio.charset.Charset =
+        try { if (name.isBlank()) Charsets.UTF_8 else charset(name.substringBefore('*')) } catch (e: Exception) { Charsets.UTF_8 }
+
+    private fun pctBytes(s: String, out: java.io.ByteArrayOutputStream) {
+        var i = 0
+        while (i < s.length) {
+            val ch = s[i]
+            val v = if (ch == '%' && i + 2 < s.length) s.substring(i + 1, i + 3).toIntOrNull(16) else null
+            if (v != null) { out.write(v); i += 3 }
+            else { out.write(ch.toString().toByteArray(Charsets.UTF_8)); i++ }
+        }
+    }
+
+    /**
+     * Giá trị tham số của tiêu đề, kể cả dạng RFC 2231 (filename*=UTF-8''B%C3%A1o.pdf hoặc filename*0*=..., filename*1*=...)
+     * mà Gmail, Apple Mail, Thunderbird... dùng để mã hoá tên tệp có dấu. Dạng RFC 2231 được ưu tiên vì tham số thường chỉ là bản thay chữ có dấu bằng "_".
+     */
+    private fun param(ps: Map<String, String>, key: String): String? {
+        ps["$key*"]?.let { v ->
+            val m = Regex("^([^']*)'[^']*'(.*)$").find(v)
+            val out = java.io.ByteArrayOutputStream()
+            pctBytes(if (m != null) m.groupValues[2] else v, out)
+            return String(out.toByteArray(), cs2231(if (m != null) m.groupValues[1] else ""))
+        }
+        val re = Regex("^" + Regex.escape(key) + "\\*(\\d+)(\\*?)$")
+        val segs = ps.entries.mapNotNull { e -> re.find(e.key)?.let { Triple(it.groupValues[1].toInt(), it.groupValues[2] == "*", e.value) } }.sortedBy { it.first }
+        if (segs.isNotEmpty()) {
+            val out = java.io.ByteArrayOutputStream()
+            var cs: java.nio.charset.Charset = Charsets.UTF_8
+            for ((idx, enc, v) in segs) {
+                if (enc) {
+                    var t = v
+                    if (idx == 0) {
+                        val m = Regex("^([^']*)'[^']*'(.*)$").find(v)
+                        if (m != null) { cs = cs2231(m.groupValues[1]); t = m.groupValues[2] }
+                    }
+                    pctBytes(t, out)
+                } else out.write(v.toByteArray(Charsets.UTF_8))
+            }
+            return String(out.toByteArray(), cs)
+        }
+        return ps[key]
+    }
+
     private fun walk(h: Map<String, String>, body: String, texts: MutableList<Pair<String, Boolean>>, atts: MutableList<String>, depth: Int) {
         val c = ct(h["content-type"])
         val dispRaw = h["content-disposition"].orEmpty()
         val disp = ct(dispRaw)
-        val fname = (disp.params["filename"] ?: c.params["name"])?.let { decodeWords(it) }
+        val fname = (param(disp.params, "filename") ?: param(c.params, "name"))?.let { decodeWords(it) }
         if (c.type.startsWith("multipart/") && depth < 6) {
             val b = c.params["boundary"]
             if (b != null) {
@@ -145,7 +189,7 @@ object MailParse {
     private fun walkFull(h: Map<String, String>, body: String, htmls: MutableList<String>, plains: MutableList<String>, parts: MutableList<Part>, depth: Int) {
         val c = ct(h["content-type"])
         val disp = ct(h["content-disposition"])
-        val fname = (disp.params["filename"] ?: c.params["name"])?.let { decodeWords(it) }
+        val fname = (param(disp.params, "filename") ?: param(c.params, "name"))?.let { decodeWords(it) }
         if (c.type.startsWith("multipart/") && depth < 8) {
             val b = c.params["boundary"]
             if (b != null) {

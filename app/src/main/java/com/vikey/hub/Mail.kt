@@ -287,6 +287,18 @@ object Mail {
             }
         } catch (e: Exception) { explain(e) }
 
+    /** Đổi chu kỳ kiểm tra thư mới (chế độ thường), dùng chung cho POP3 và Exchange. */
+    fun saveMinutes(ctx: Context, minutes: Int) {
+        sp(ctx).edit().putInt("minutes", minutes).apply()
+        schedule(ctx, true)
+    }
+
+    /** Đang có một lượt đồng bộ chạy. */
+    fun busy() = running
+
+    /** Exchange đã báo sai mật khẩu: không tự thử lại cho tới khi người dùng nhập lại. */
+    fun authFailed(ctx: Context) = sp(ctx).getBoolean("authFail", false)
+
     // ---------- Exchange (EWS) ----------
     // Một hộp thư duy nhất, loại "pop" (mặc định) hoặc "ews". Với Exchange: host = máy chủ, user = email, euser = tên đăng nhập
     // riêng (nếu khác email), edomain = domain Windows, pin = vân tay chứng chỉ đã tin cậy thủ công. VietHub chỉ đọc và gửi thư.

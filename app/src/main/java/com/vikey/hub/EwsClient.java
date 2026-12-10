@@ -234,7 +234,7 @@ public final class EwsClient implements Closeable {
         }
     }
 
-    private Resp readResp() throws IOException {
+    private Resp readHead() throws IOException {
         Resp r = new Resp();
         while (true) {
             String st = line();
@@ -255,6 +255,16 @@ public final class EwsClient implements Closeable {
             }
             if (r.status != 100) break;
         }
+        return r;
+    }
+
+    private Resp readResp() throws IOException {
+        Resp r = readHead();
+        readBody(r);
+        return r;
+    }
+
+    private void readBody(Resp r) throws IOException {
         String conn = r.first("connection").toLowerCase(Locale.ROOT);
         r.close = conn.contains("close");
         String te = r.first("transfer-encoding").toLowerCase(Locale.ROOT);
@@ -288,10 +298,9 @@ public final class EwsClient implements Closeable {
             r.close = true;
         }
         r.body = body.toByteArray();
-        return r;
     }
 
-    private Resp post(byte[] body, String authorization) throws IOException {
+    private void writeReq(byte[] body, String authorization) throws IOException {
         StringBuilder h = new StringBuilder();
         h.append("POST ").append(cfg.path).append(" HTTP/1.1\r\n");
         h.append("Host: ").append(cfg.host);
@@ -304,9 +313,11 @@ public final class EwsClient implements Closeable {
         out.write(h.toString().getBytes(StandardCharsets.ISO_8859_1));
         if (body.length > 0) out.write(body);
         out.flush();
-        Resp r = readResp();
-        if (r.close) { /* may chu se dong: lan sau mo lai */ }
-        return r;
+    }
+
+    private Resp post(byte[] body, String authorization) throws IOException {
+        writeReq(body, authorization);
+        return readResp();
     }
 
     // ------------------------------------------------------------------ xac thuc
@@ -588,5 +599,79 @@ public final class EwsClient implements Closeable {
         String b64 = Base64.getEncoder().encodeToString(mime);
         call("<m:CreateItem MessageDisposition=\"SendAndSaveCopy\"><m:SavedItemFolderId><t:DistinguishedFolderId Id=\"sentitems\"/></m:SavedItemFolderId>"
                 + "<m:Items><t:Message><t:MimeContent CharacterSet=\"UTF-8\">" + b64 + "</t:MimeContent></t:Message></m:Items></m:CreateItem>", false);
+    }
+
+    // ------------------------------------------------------------------ nhan bao thu moi (streaming)
+    public interface StreamListener {
+        /** Co thu moi trong Hop thu den. */
+        void onNewMail();
+        /** Goi moi khi nhan duoc du lieu tu may chu (ke ca nhip tim), de lam viec dinh ky. */
+        void tick();
+        /** true = dung lai. */
+        boolean stopped();
+    }
+
+    private static final Pattern NEW_MAIL = Pattern.compile("<(?:[A-Za-z0-9_]+:)?NewMailEvent[\\s>/]");
+
+    /** Ngat ket noi dang cho (goi tu luong khac de dung stream). */
+    public void abort() { closeSocket(); }
+
+    /**
+     * Dang ky nhan bao thu moi cua Hop thu den (EWS streaming) va giu ket noi: moi thu moi se goi onNewMail().
+     * Ket noi het han thi tu noi lai voi cung dang ky. Nem loi khi mat ket noi hoac dang ky khong con hieu luc.
+     */
+    public void stream(int minutes, StreamListener l) throws IOException {
+        String res = call("<m:Subscribe><m:StreamingSubscriptionRequest SubscribeToAllFolders=\"false\"><t:FolderIds>"
+                + "<t:DistinguishedFolderId Id=\"inbox\"/></t:FolderIds><t:EventTypes><t:EventType>NewMailEvent</t:EventType></t:EventTypes>"
+                + "</m:StreamingSubscriptionRequest></m:Subscribe>", true);
+        String sub = firstTag(res, "SubscriptionId");
+        if (sub.isEmpty()) throw new EwsException("nosubscription", "");
+        int mins = Math.max(1, Math.min(30, minutes));
+        while (!l.stopped()) {
+            if (sock == null || !authed) ping();
+            byte[] data = envelope("<m:GetStreamingEvents><m:SubscriptionIds><t:SubscriptionId>" + esc(sub)
+                    + "</t:SubscriptionId></m:SubscriptionIds><m:ConnectionTimeout>" + mins + "</m:ConnectionTimeout></m:GetStreamingEvents>")
+                    .getBytes(StandardCharsets.UTF_8);
+            writeReq(data, "basic".equals(scheme) ? basicHeader() : null);
+            Resp head = readHead();
+            if (head.status == 401) { closeSocket(); throw new IOException("reauth"); }
+            if (head.status != 200) { readBody(head); throw statusError(head); }
+            pump(l);
+        }
+    }
+
+    /** Doc cac khoi (chunk) cua mot phan hoi GetStreamingEvents cho den khi may chu dong phan hoi hoac stopped(). */
+    private void pump(StreamListener l) throws IOException {
+        sock.setSoTimeout(150000);
+        StringBuilder sb = new StringBuilder();
+        try {
+            while (!l.stopped()) {
+                String sz = line().trim();
+                int sc = sz.indexOf(';');
+                if (sc >= 0) sz = sz.substring(0, sc).trim();
+                int n;
+                try { n = Integer.parseInt(sz, 16); } catch (NumberFormatException e) { throw new IOException("bad-chunk"); }
+                if (n == 0) { while (!line().isEmpty()) { } return; }
+                if (n > 8_000_000) throw new IOException("too-big");
+                byte[] buf = new byte[n];
+                readFully(buf, n);
+                line();
+                sb.append(new String(buf, StandardCharsets.UTF_8));
+                String all = sb.toString();
+                if (all.contains("ResponseClass=\"Error\"")) {
+                    String code = firstTag(all, "ResponseCode");
+                    throw new EwsException(code.isEmpty() ? "error" : code, firstTag(all, "MessageText"));
+                }
+                Matcher m = NEW_MAIL.matcher(all);
+                int last = -1;
+                while (m.find()) last = m.end();
+                if (last >= 0) sb.delete(0, last);
+                else if (sb.length() > 4096) sb.delete(0, sb.length() - 512);
+                if (last >= 0) l.onNewMail();
+                l.tick();
+            }
+        } finally {
+            try { if (sock != null) sock.setSoTimeout(60000); } catch (Exception e) { }
+        }
     }
 }
