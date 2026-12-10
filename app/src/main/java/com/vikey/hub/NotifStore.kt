@@ -13,7 +13,7 @@ import java.util.concurrent.Executors
 object NotifStore {
     class Item(
         val id: Long, val key: String, val pkg: String, val app: String,
-        var title: String, val text: String, val time: Long,
+        var title: String, var text: String, val time: Long,
         var read: Boolean, var pinned: Boolean,
         /** Nội dung đầy đủ (toàn bộ cuộc trò chuyện / các dòng của thông báo), rỗng nếu giống text. */
         var full: String = "",
@@ -250,6 +250,19 @@ object NotifStore {
                 }
                 if (bad) { it.img = ""; n++ }
             } catch (e: Exception) { }
+        }
+        if (n > 0) changed(ctx)
+        return n
+    }
+
+    /** Chạy một lần sau khi nâng cấp (1.104): cuộc gọi Zalo đã gom chung dưới tiêu đề chung thì chuyển về đúng cuộc hội thoại của người gọi. Trả về số tin đã chuyển. */
+    @Synchronized fun regroupZaloCalls(ctx: Context): Int {
+        load(ctx)
+        var n = 0
+        for (it in items) {
+            if (!it.call || it.out || !it.pkg.startsWith("com.zing.zalo")) continue
+            val r = ZaloCall.normalize(it.pkg, null, it.title, it.text) ?: continue
+            if (r.first != it.title || r.second != it.text) { it.title = r.first; it.text = r.second; n++ }
         }
         if (n > 0) changed(ctx)
         return n

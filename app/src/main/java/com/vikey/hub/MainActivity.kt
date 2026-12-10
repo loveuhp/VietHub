@@ -359,6 +359,11 @@ class MainActivity : Activity() {
             try { NotifStore.dropAvatarImages(applicationContext) } catch (e: Exception) { }
             getSharedPreferences("hub", MODE_PRIVATE).edit().putInt("imgFix", 1).apply()
         }.start()
+        // 1.104: cuộc gọi Zalo đã gom chung chuyển về đúng cuộc hội thoại từng người (chạy một lần, ở luồng nền)
+        if (getSharedPreferences("hub", MODE_PRIVATE).getInt("zaloCallFix", 0) < 1) Thread {
+            try { NotifStore.regroupZaloCalls(applicationContext) } catch (e: Exception) { }
+            getSharedPreferences("hub", MODE_PRIVATE).edit().putInt("zaloCallFix", 1).apply()
+        }.start()
         // OTA: tự kiểm tra bản mới trên GitHub (nền, tối đa 6 giờ một lần)
         Updater.autoCheck(this) { i ->
             runOnUiThread {
@@ -904,10 +909,6 @@ class MainActivity : Activity() {
         if (n == null) MailName.ensure(this, u) { if (!isFinishing) adapter.notifyDataSetChanged() }
         return if (n != null) "$n  ·  $u" else u
     }
-
-    /** Dòng phụ của ô Thư: tên tài khoản và số lượng thư tô đậm. */
-    private fun mailSub(pkg: String, t: String): CharSequence =
-        if (pkg == Mail.PKG) android.text.SpannableString(t).apply { setSpan(android.text.style.StyleSpan(Typeface.BOLD), 0, t.length, android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE) } else t
 
     private fun refresh() {
         val all = NotifStore.snapshot(this).filter { AppFilter.shows(this, it.pkg) }
@@ -1772,7 +1773,7 @@ class MainActivity : Activity() {
                     placeCard(i, h.gap, h.root, null)
                     h.icon.setImageDrawable(Icons.get(this@MainActivity, r.pkg))
                     h.name.text = if (r.pinned) "📌 ${r.app}" else r.app
-                    h.sub.text = mailSub(r.pkg, accPrefix(r.pkg) + "${r.total} mục")
+                    h.sub.text = accPrefix(r.pkg) + "${r.total} mục"
                     h.badge.text = r.unread.toString()
                     h.badge.visibility = if (r.unread > 0) View.VISIBLE else View.GONE
                     h.arrow.text = if (r.collapsed) "▸" else "▾"
@@ -1783,7 +1784,7 @@ class MainActivity : Activity() {
                     placeCard(i, h.gap, h.root, h.line)
                     h.icon.setImageDrawable(Icons.get(this@MainActivity, r.pkg))
                     h.name.text = if (r.pinned) "📌 ${r.app}" else r.app
-                    h.sub.text = mailSub(r.pkg, accPrefix(r.pkg) + (if (r.unread > 0) "${r.total} mục  ·  ${r.unread} chưa đọc" else "${r.total} mục"))
+                    h.sub.text = accPrefix(r.pkg) + (if (r.unread > 0) "${r.total} mục  ·  ${r.unread} chưa đọc" else "${r.total} mục")
                     h.badge.text = if (r.unread > 99) "99+" else r.unread.toString()
                     h.badge.visibility = if (r.unread > 0) View.VISIBLE else View.GONE
                     h.outer
@@ -1862,6 +1863,8 @@ class MainActivity : Activity() {
                     }
                     h.title.text = if (r.grouped && c.pinned) "📌 $ttl" else ttl
                     h.title.setTypeface(null, if (c.unread > 0) Typeface.BOLD else Typeface.NORMAL)
+                    // cuộc gọi nhỡ: tên người gọi cũng bôi đỏ
+                    h.title.setTextColor(if (p.call && !p.out && (Calls.missed(p.text) || Calls.missed(p.title))) ui.red else ui.tx)
                     h.cnt.text = c.unread.toString()
                     h.cnt.visibility = if (c.unread > 1) View.VISIBLE else View.GONE
                     val prev = p.text.ifBlank { p.full.lineSequence().firstOrNull().orEmpty() }

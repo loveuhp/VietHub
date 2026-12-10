@@ -1,4 +1,4 @@
-# VietHub by HuyArs 1.103 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
+# VietHub by HuyArs 1.104 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
 
 Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đẩy lên GitHub để Actions tự build APK.
 
@@ -18,6 +18,10 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 
 Lần đầu: mở VietHub -> chạm khung cam -> bật "VietHub" trong "Truy cập thông báo". Nếu Android 13+ chặn
 (cài ngoài CH Play): Cài đặt > Ứng dụng > VietHub > ⋮ > Cho phép cài đặt bị hạn chế.
+
+## Mới trong 1.104
+- Tên tài khoản Mail và số lượng thư ở ô Thư trở về chữ thường như cũ (bỏ tô đậm của 1.103).
+- Cuộc gọi thoại và video của Zalo không còn gom chung một chỗ: nằm đúng trong cuộc hội thoại của từng người gọi (cùng chỗ với tin nhắn của họ). Cuộc gọi nhỡ hiện dòng "Cuộc gọi thoại nhỡ" / "Cuộc gọi video nhỡ" màu đỏ, tên người gọi ở danh sách cũng đỏ. Các cuộc gọi Zalo đã gom từ trước được tự chuyển về đúng người một lần khi mở bản này.
 
 ## Mới trong 1.103
 - Tên của Mail được đồng bộ từ máy chủ Exchange giống cách lấy avatar: tên tài khoản hiện kèm địa chỉ (ví dụ "Trần Quốc Huy · tranquochuy1@thaco.com.vn"), tên người gửi thay cho địa chỉ email trơ trụi ở danh sách thư và màn hình đọc thư. Tên lưu trên máy, làm mới sau 7 ngày; hộp thư POP3 giữ như cũ.

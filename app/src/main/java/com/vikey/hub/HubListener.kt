@@ -259,6 +259,8 @@ class HubListener : NotificationListenerService() {
             ).firstOrNull { !it.isNullOrBlank() }?.toString().orEmpty()
             // Zalo: thông báo nhật ký có tiêu đề chung "Zalo", tách tên người ra để mỗi người một cuộc trò chuyện
             if (!ex.containsKey(Notification.EXTRA_MESSAGES)) title = ZaloDiary.retitle(sbn.packageName, title, text)
+            // Zalo: cuộc gọi thoại / video (nhỡ hoặc đến) về đúng cuộc hội thoại của người gọi, không gom chung dưới tiêu đề chung
+            if (!ex.containsKey(Notification.EXTRA_MESSAGES)) ZaloCall.normalize(sbn.packageName, n.category, title, text)?.let { title = it.first; text = it.second }
             // ứng dụng email: chỉ nhận thư mới, bỏ "đã gửi / đang gửi..."
             if (AppFilter.isMailNoise(sbn.packageName, n.category, title, text)) return
             // thông báo đang chạy (nhạc, tiến trình) bị bỏ, trừ cuộc gọi đang đổ chuông
