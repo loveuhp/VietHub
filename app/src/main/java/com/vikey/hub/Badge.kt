@@ -56,7 +56,8 @@ object Badge {
             val inbox = Notification.InboxStyle().setSummaryText("$n tin chưa đọc")
             unread.take(5).forEach { inbox.addLine("${it.app} · ${it.title.ifBlank { "tin mới" }}") }
             nm.notify(ID, Notification.Builder(app, CH)
-                .setSmallIcon(R.drawable.ic_stat)
+                .setSmallIcon(R.drawable.ic_stat_hub).setColor(0xFF2F7BFF.toInt())
+                .setLargeIcon(appIcon(app, app.packageName))
                 .setContentTitle("VietHub")
                 .setContentText("$n tin chưa đọc")
                 .setStyle(inbox)
@@ -70,7 +71,8 @@ object Badge {
             for (i in 0 until k) {
                 val it = unread[i]
                 nm.notify(BASE + i, Notification.Builder(app, CH)
-                    .setSmallIcon(R.drawable.ic_stat)
+                    .setSmallIcon(R.drawable.ic_stat_hub).setColor(0xFF2F7BFF.toInt())
+                    .setLargeIcon(appIcon(app, it.pkg))
                     .setContentTitle(it.app)
                     .setContentText(it.title.ifBlank { "Tin chưa đọc" })
                     .setNumber(n)
@@ -84,6 +86,18 @@ object Badge {
             prefs.edit().putInt("badgePosted", k).apply()
         } catch (e: Exception) { }
     }
+
+    private val icons = java.util.concurrent.ConcurrentHashMap<String, android.graphics.Bitmap>()
+
+    /** Icon app dạng bitmap để đặt vào thông báo; chừa viền trong suốt cho cân với dòng chữ. */
+    private fun appIcon(app: Context, pkg: String): android.graphics.Bitmap? = icons[pkg] ?: try {
+        val d = if (pkg == Mail.PKG) app.getDrawable(R.drawable.ic_app_mail)!! else app.packageManager.getApplicationIcon(pkg)
+        val size = (48 * app.resources.displayMetrics.density).toInt()
+        val pad = size / 10
+        val b = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
+        d.setBounds(pad, pad, size - pad, size - pad); d.draw(android.graphics.Canvas(b))
+        icons[pkg] = b; b
+    } catch (e: Exception) { null }
 
     /** Huy hiệu kiểu cũ (Samsung One UI...). Launcher không hỗ trợ sẽ bỏ qua. */
     private fun legacy(app: Context, n: Int) {
