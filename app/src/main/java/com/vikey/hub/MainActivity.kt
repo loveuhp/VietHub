@@ -577,10 +577,10 @@ class MainActivity : Activity() {
         outer.addView(tabBox, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM).apply { setMargins(px(22), 0, px(22), px(14)) })
 
         // Nút nổi "New Mail" (chỉ ở tab Mail), nằm ngay trên thanh Tab
-        val fabColor = 0xFF0A58CA.toInt()
+        val fabColor = if (ui.dark) ui.tabGray else 0xFF0A58CA.toInt()   // nền tối: giống thanh Tab
         newMailBtn = LinearLayout(this).apply {
             gravity = Gravity.CENTER; setPadding(px(16), 0, px(18), 0); elevation = px(10).toFloat()
-            background = ui.round(0xFFD6EBFF.toInt(), 23); visibility = View.GONE; contentDescription = "New Mail"
+            background = if (ui.dark) ui.tabBarBg() else ui.round(0xFFD6EBFF.toInt(), 23); visibility = View.GONE; contentDescription = "New Mail"
             addView(android.widget.ImageView(context).apply { setImageResource(R.drawable.ic_btn_new_mail); setColorFilter(fabColor) }, LinearLayout.LayoutParams(px(22), px(22)))
             addView(android.widget.TextView(context).apply { text = "New Mail"; textSize = 14f; setTextColor(fabColor); setTypeface(null, android.graphics.Typeface.BOLD) },
                 LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = px(7) })
@@ -902,8 +902,9 @@ class MainActivity : Activity() {
         mailUnread = all.count { it.pkg == Mail.PKG && !it.read && !it.out }
         unreadMailBtn.visibility = newMailBtn.visibility
         list.setPadding(0, 0, 0, px(if (filter == "mail") 164 else 100))   // chừa chỗ để hai nút nổi không che thư cuối
-        val fg = if (mailUnreadOnly) Color.WHITE else 0xFF0A58CA.toInt()
-        unreadMailBtn.background = ui.round(if (mailUnreadOnly) 0xFF0A58CA.toInt() else 0xFFD6EBFF.toInt(), 23)
+        val fg = if (ui.dark) (if (mailUnreadOnly) ui.tabBlue else ui.tabGray) else if (mailUnreadOnly) Color.WHITE else 0xFF0A58CA.toInt()
+        unreadMailBtn.background = if (ui.dark) ui.tabBarBg().apply { if (mailUnreadOnly) setColor(0xFF1B2C48.toInt()) }
+            else ui.round(if (mailUnreadOnly) 0xFF0A58CA.toInt() else 0xFFD6EBFF.toInt(), 23)
         (unreadMailBtn.getChildAt(0) as ImageView).setColorFilter(fg)
         (unreadMailBtn.getChildAt(1) as android.widget.TextView).setTextColor(fg)
         if (filter.startsWith("pkg:") && !byApp.containsKey(filter.substring(4))) filter = "apps"

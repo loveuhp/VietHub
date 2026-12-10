@@ -1,2 +1,2 @@
-## Mới trong 1.93
-- Thông báo gom: mỗi dòng có icon của ứng dụng tương ứng; thông báo VietHub dùng icon giống Launcher.
+## Mới trong 1.94
+- Giao diện tối: nút "Mail chưa đọc" và "New Mail" cùng kiểu với thanh Tab.
