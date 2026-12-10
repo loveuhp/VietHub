@@ -601,6 +601,160 @@ public final class EwsClient implements Closeable {
                 + "<m:Items><t:Message><t:MimeContent CharacterSet=\"UTF-8\">" + b64 + "</t:MimeContent></t:Message></m:Items></m:CreateItem>", false);
     }
 
+    // ------------------------------------------------------------------ danh ba va lich (chi doc)
+    public static final class Contact {
+        public String id = "";
+        public String name = "";
+        public String company = "";
+        public String title = "";
+        public List<String> emails = new ArrayList<String>();
+        public List<String> phones = new ArrayList<String>();   // "Khoa<TAB>so dien thoai"
+    }
+
+    public static final class CalEvent {
+        public String id = "";
+        public String subject = "";
+        public String location = "";
+        public long start;
+        public long end;
+        public boolean allDay;
+    }
+
+    private static Element childEl(Element e, String local) {
+        for (Node n = e.getFirstChild(); n != null; n = n.getNextSibling()) {
+            if (n instanceof Element && local.equals(((Element) n).getLocalName())) return (Element) n;
+        }
+        return null;
+    }
+
+    private List<String> contactIds(int max) throws IOException {
+        List<String> ids = new ArrayList<String>();
+        int offset = 0;
+        while (ids.size() < max) {
+            int page = Math.min(100, max - ids.size());
+            String x = call("<m:FindItem Traversal=\"Shallow\"><m:ItemShape><t:BaseShape>IdOnly</t:BaseShape></m:ItemShape>"
+                    + "<m:IndexedPageItemView MaxEntriesReturned=\"" + page + "\" Offset=\"" + offset + "\" BasePoint=\"Beginning\"/>"
+                    + "<m:ParentFolderIds><t:DistinguishedFolderId Id=\"contacts\"/></m:ParentFolderIds></m:FindItem>", true);
+            Document d = dom(x);
+            int got = 0;
+            boolean last = true;
+            for (Element rf : byLocal(d, "RootFolder")) {
+                last = !"false".equalsIgnoreCase(rf.getAttribute("IncludesLastItemInRange"));
+                for (Element it : byLocal(rf, "ItemId")) {
+                    String id = it.getAttribute("Id");
+                    if (!id.isEmpty()) { ids.add(id); got++; }
+                }
+            }
+            offset += got;
+            if (got == 0 || last) break;
+        }
+        return ids;
+    }
+
+    /** Danh ba trong thu muc Contacts cua hop thu (toi da max lien he). */
+    public List<Contact> contacts(int max) throws IOException {
+        List<String> ids = contactIds(max);
+        List<Contact> out = new ArrayList<Contact>();
+        for (int i = 0; i < ids.size(); i += 50) {
+            StringBuilder sb = new StringBuilder();
+            for (int j = i; j < Math.min(ids.size(), i + 50); j++) sb.append("<t:ItemId Id=\"").append(esc(ids.get(j))).append("\"/>");
+            String x = call("<m:GetItem><m:ItemShape><t:BaseShape>AllProperties</t:BaseShape></m:ItemShape><m:ItemIds>" + sb + "</m:ItemIds></m:GetItem>", true);
+            Document d = dom(x);
+            for (Element c : byLocal(d, "Contact")) {
+                Element ii = childEl(c, "ItemId");
+                if (ii == null) continue;
+                Contact k = new Contact();
+                k.id = ii.getAttribute("Id");
+                k.name = childText(c, "DisplayName");
+                k.company = childText(c, "CompanyName");
+                k.title = childText(c, "JobTitle");
+                Element em = childEl(c, "EmailAddresses");
+                if (em != null) {
+                    for (Node n = em.getFirstChild(); n != null; n = n.getNextSibling()) {
+                        if (!(n instanceof Element)) continue;
+                        String a = ((Element) n).getTextContent().trim();
+                        if (a.regionMatches(true, 0, "smtp:", 0, 5)) a = a.substring(5).trim();
+                        if (a.indexOf('@') > 0 && a.indexOf(' ') < 0) k.emails.add(a);
+                    }
+                }
+                Element ph = childEl(c, "PhoneNumbers");
+                if (ph != null) {
+                    for (Node n = ph.getFirstChild(); n != null; n = n.getNextSibling()) {
+                        if (!(n instanceof Element)) continue;
+                        String v = ((Element) n).getTextContent().trim();
+                        if (!v.isEmpty()) k.phones.add(((Element) n).getAttribute("Key") + "\t" + v);
+                    }
+                }
+                if (!k.id.isEmpty()) out.add(k);
+            }
+        }
+        return out;
+    }
+
+    public static final class Person {
+        public String name = "";
+        public String email = "";
+    }
+
+    /** Tim trong danh ba chung cua cong ty (Global Address List) va danh ba ca nhan theo ten / bi danh (giong Edison Mail). */
+    public List<Person> resolveNames(String query) throws IOException {
+        List<Person> out = new ArrayList<Person>();
+        String x;
+        try {
+            x = call("<m:ResolveNames ReturnFullContactData=\"false\" SearchScope=\"ActiveDirectoryContacts\"><m:UnresolvedEntry>"
+                    + esc(query) + "</m:UnresolvedEntry></m:ResolveNames>", true);
+        } catch (EwsException e) {
+            if (e.code != null && e.code.startsWith("ErrorNameResolution")) return out;
+            throw e;
+        }
+        Document d = dom(x);
+        for (Element mb : byLocal(d, "Mailbox")) {
+            String a = childText(mb, "EmailAddress");
+            String r = childText(mb, "RoutingType");
+            if (a.indexOf('@') <= 0 || (!r.isEmpty() && !"SMTP".equalsIgnoreCase(r))) continue;
+            Person pe = new Person();
+            pe.name = childText(mb, "Name");
+            pe.email = a;
+            out.add(pe);
+        }
+        return out;
+    }
+
+    private static long parseTime(String s) {
+        return java.time.OffsetDateTime.parse(s).toInstant().toEpochMilli();
+    }
+
+    /** Cac su kien lich trong khoang [fromMs, toMs] (lich lap lai duoc tach thanh tung lan). Bo qua su kien da huy. */
+    public List<CalEvent> calendar(long fromMs, long toMs, int max) throws IOException {
+        String a = java.time.Instant.ofEpochSecond(fromMs / 1000L).toString();
+        String b = java.time.Instant.ofEpochSecond(toMs / 1000L).toString();
+        String x = call("<m:FindItem Traversal=\"Shallow\"><m:ItemShape><t:BaseShape>IdOnly</t:BaseShape><t:AdditionalProperties>"
+                + "<t:FieldURI FieldURI=\"item:Subject\"/><t:FieldURI FieldURI=\"calendar:Start\"/><t:FieldURI FieldURI=\"calendar:End\"/>"
+                + "<t:FieldURI FieldURI=\"calendar:IsAllDayEvent\"/><t:FieldURI FieldURI=\"calendar:Location\"/><t:FieldURI FieldURI=\"calendar:IsCancelled\"/>"
+                + "</t:AdditionalProperties></m:ItemShape>"
+                + "<m:CalendarView MaxEntriesReturned=\"" + max + "\" StartDate=\"" + a + "\" EndDate=\"" + b + "\"/>"
+                + "<m:ParentFolderIds><t:DistinguishedFolderId Id=\"calendar\"/></m:ParentFolderIds></m:FindItem>", true);
+        Document d = dom(x);
+        List<CalEvent> out = new ArrayList<CalEvent>();
+        for (Element e : byLocal(d, "CalendarItem")) {
+            if ("true".equalsIgnoreCase(childText(e, "IsCancelled"))) continue;
+            Element ii = childEl(e, "ItemId");
+            if (ii == null) continue;
+            CalEvent ev = new CalEvent();
+            ev.id = ii.getAttribute("Id");
+            if (ev.id.isEmpty()) continue;
+            ev.subject = childText(e, "Subject");
+            ev.location = childText(e, "Location");
+            ev.allDay = "true".equalsIgnoreCase(childText(e, "IsAllDayEvent"));
+            try {
+                ev.start = parseTime(childText(e, "Start"));
+                ev.end = parseTime(childText(e, "End"));
+            } catch (Exception ex) { continue; }
+            out.add(ev);
+        }
+        return out;
+    }
+
     // ------------------------------------------------------------------ nhan bao thu moi (streaming)
     public interface StreamListener {
         /** Co thu moi trong Hop thu den. */

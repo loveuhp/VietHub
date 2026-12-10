@@ -401,7 +401,13 @@ class SettingsActivity : Activity() {
         val optRow = row("Cài đặt thư và đồng bộ",
             "Kiểm tra thư mới, đồng bộ, dạng thư, bố cục, push mail. Dùng chung cho POP3 và Exchange." + (if (mailOn) "" else " Thêm hộp thư trước."),
             tv("›", 22f, ui.gray, false)) { if (mailOn) showMailOptions() else toast("Thêm hộp thư POP3 hoặc Exchange trước.") }
-        addCard(popRow, exRow, optRow)
+        val syncRow = row("Danh bạ và lịch Exchange",
+            "Gợi ý địa chỉ email khi gõ Tới / Cc từ danh bạ Exchange và danh bạ chung của công ty. Tuỳ chọn thêm: ghi vào danh bạ điện thoại, đồng bộ lịch." + (if (exOn) "" else " Cần thêm hộp thư Exchange trước."),
+            tv(if (exOn && (ExchangeSync.contactsOn(this) || ExchangeSync.calendarOn(this))) "Đang bật" else "›", if (exOn && (ExchangeSync.contactsOn(this) || ExchangeSync.calendarOn(this))) 15f else 22f,
+                if (exOn && (ExchangeSync.contactsOn(this) || ExchangeSync.calendarOn(this))) ui.green else ui.gray, exOn && (ExchangeSync.contactsOn(this) || ExchangeSync.calendarOn(this)))) {
+            if (exOn) showExchangeSync() else toast("Thêm hộp thư Exchange trước.")
+        }
+        addCard(popRow, exRow, optRow, syncRow)
         content.addView(header("Tin nhắn"))
         addCard(
             sw("Gạt thông báo gốc = đã đọc", "Khi bạn gạt thông báo khỏi thanh trạng thái, bản trong VietHub cũng thành đã đọc.", "swipeRead", true),
@@ -617,6 +623,91 @@ class SettingsActivity : Activity() {
             Mail.syncAsync(this, 0L)
             dlg.dismiss(); render()
             toast("Đã lưu. VietHub đang tải thư, xem ở tab Mail.")
+        }
+    }
+
+    /** Danh bạ và lịch Exchange: bật/tắt từng mục, khoảng thời gian lịch, đồng bộ ngay, gỡ dữ liệu đã ghi. */
+    private fun showExchangeSync() {
+        val pad = px(20)
+        val form = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(pad, px(8), pad, px(8)) }
+        fun section(t: String) = form.addView(tv(t.uppercase(), 12.5f, ui.blue, true).apply { setPadding(0, px(18), 0, px(2)) })
+        fun label(t: String) = form.addView(tv(t, 12.5f, ui.gray, false).apply { setPadding(0, px(10), 0, px(3)) })
+        fun note(t: String) = form.addView(tv(t, 12f, ui.gray, false).apply { setPadding(0, px(8), 0, px(2)) })
+        fun toggle(t: String, on: Boolean) = Switch(this).apply { text = t; isChecked = on; setTextColor(ui.tx); textSize = 15f; setPadding(0, px(10), 0, px(6)) }.also { form.addView(it) }
+        fun button(t: String, c: () -> Unit) = tv(t, 15f, ui.blue, true).apply {
+            setPadding(px(14), px(11), px(14), px(11)); background = ui.round(ui.segBg, 12); gravity = Gravity.CENTER; setOnClickListener { c() }
+        }
+        fun segment(opts: List<String>, start: Int, pick: (Int) -> Unit): LinearLayout {
+            val box = LinearLayout(this).apply { background = ui.round(ui.segBg, 14); setPadding(px(3), px(3), px(3), px(3)) }
+            val cells = ArrayList<TextView>()
+            fun paint(cur: Int) { cells.forEachIndexed { i, t -> t.background = if (i == cur) ui.round(ui.segSel, 12) else null; t.setTypeface(null, if (i == cur) Typeface.BOLD else Typeface.NORMAL) } }
+            opts.forEachIndexed { i, t ->
+                val c = tv(t, 13f, ui.tx, false).apply { gravity = Gravity.CENTER; setPadding(0, px(8), 0, px(8)); setOnClickListener { pick(i); paint(i) } }
+                cells.add(c); box.addView(c, LinearLayout.LayoutParams(0, WRAP, 1f))
+            }
+            paint(start)
+            return box
+        }
+
+        section("Danh bạ")
+        val contacts = toggle("Gợi ý email từ danh bạ Exchange", ExchangeSync.contactsOn(this))
+        val phone = toggle("Ghi cả vào danh bạ điện thoại", ExchangeSync.phoneOn(this))
+        note("Gợi ý email: gõ vài chữ của tên vào ô Tới / Cc, VietHub gợi ý từ danh bạ Exchange đã tải về và tìm thêm trong danh bạ chung của công ty (như Edison Mail), không cần cấp quyền gì. Bật mục thứ hai nếu muốn các liên hệ này hiện cả trong ứng dụng Danh bạ của điện thoại (không gắn với tài khoản Google; tắt đi thì VietHub gỡ đúng các liên hệ nó đã thêm, danh bạ của bạn không bị đụng tới).")
+
+        section("Lịch")
+        val calendar = toggle("Đồng bộ lịch Exchange vào điện thoại", ExchangeSync.calendarOn(this))
+        val aheads = listOf(30, 90, 180)
+        var aIdx = aheads.indexOf(ExchangeSync.ahead(this)).let { if (it < 0) 1 else it }
+        label("Lấy lịch sắp tới trong")
+        form.addView(segment(listOf("1 tháng", "3 tháng", "6 tháng"), aIdx) { aIdx = it })
+        note("Tạo một lịch riêng “Exchange (VietHub)” trong ứng dụng Lịch, chỉ đọc (sửa lịch vẫn làm trên Outlook). Lấy thêm 30 ngày đã qua. Sự kiện lặp được tách thành từng lần. Lịch tự cập nhật khoảng 1 giờ một lần khi VietHub kiểm tra thư, danh bạ khoảng 6 giờ một lần.")
+
+        val info = tv(ExchangeSync.status(this), 13f, ui.gray, false).apply { setPadding(0, px(14), 0, px(2)) }
+        form.addView(info)
+        fun applyNow(runNow: Boolean) {
+            ExchangeSync.save(this, contacts.isChecked, phone.isChecked && contacts.isChecked, calendar.isChecked, aheads[aIdx])
+            val miss = ExchangeSync.missingPerms(this)
+            if (miss.isNotEmpty()) {
+                try { requestPermissions(miss, 71) } catch (e: Exception) { }
+                return
+            }
+            if (runNow) runExchangeSync(info)
+        }
+        form.addView(button("Đồng bộ ngay") { applyNow(true) }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = px(8) })
+        form.addView(button("Gỡ danh bạ và lịch đã ghi vào điện thoại") {
+            contacts.isChecked = false; phone.isChecked = false; calendar.isChecked = false
+            val app = applicationContext
+            ExchangeSync.save(this, false, false, false, aheads[aIdx])
+            Thread { ExchangeSync.removeAll(app); runOnUiThread { info.text = ""; toast("Đã gỡ.") } }.start()
+        }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = px(8) })
+
+        val dlg = AlertDialog.Builder(this, theme()).setTitle("Danh bạ và lịch Exchange").setView(ScrollView(this).apply { addView(form) })
+            .setPositiveButton("Lưu", null).setNegativeButton("Đóng", null).create()
+        dlg.show()
+        dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            applyNow(true)
+            dlg.dismiss(); render()
+        }
+    }
+
+    /** Chạy đồng bộ danh bạ và lịch ở luồng nền rồi báo kết quả. */
+    private fun runExchangeSync(info: TextView? = null) {
+        toast("Đang đồng bộ danh bạ và lịch…")
+        val app = applicationContext
+        Thread {
+            val err = ExchangeSync.run(app, true)
+            runOnUiThread {
+                info?.text = ExchangeSync.status(this)
+                toast(if (err == null) "Đã đồng bộ xong." else "Đồng bộ chưa xong: " + err.lineSequence().first())
+            }
+        }.start()
+    }
+
+    override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, res: IntArray) {
+        super.onRequestPermissionsResult(code, perms, res)
+        if (code == 71) {
+            if (ExchangeSync.missingPerms(this).isEmpty()) runExchangeSync()
+            else toast("Chưa cấp đủ quyền Danh bạ / Lịch nên chưa ghi được vào điện thoại.")
         }
     }
 

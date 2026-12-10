@@ -52,8 +52,8 @@ class Ui(private val ctx: Context) {
         val fg = if (solid) 0xFFFFFFFF.toInt() else color
         val ic = android.widget.ImageView(ctx).apply { setImageResource(iconRes); setColorFilter(fg) }
         val lb = android.widget.TextView(ctx).apply {
-            text = label; textSize = 12.5f; setTextColor(fg); gravity = android.view.Gravity.CENTER; maxLines = 1
-            setTypeface(null, if (solid) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+            text = label; textSize = 13f; setTextColor(fg); gravity = android.view.Gravity.CENTER; maxLines = 1
+            setTypeface(null, android.graphics.Typeface.BOLD)   // chữ luôn đậm cho mọi nút trên thanh nổi
         }
         return android.widget.LinearLayout(ctx).apply {
             orientation = android.widget.LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER

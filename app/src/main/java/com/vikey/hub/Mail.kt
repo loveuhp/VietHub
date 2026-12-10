@@ -109,6 +109,8 @@ object Mail {
 
     /** Gỡ hộp thư: xoá cấu hình, mật khẩu, và các thư đã tải về máy (thư trên máy chủ không bị đụng tới). */
     fun remove(ctx: Context) {
+        val app = ctx.applicationContext
+        Thread { try { ExchangeSync.removeAll(app) } catch (e: Exception) { } }.start()   // gỡ danh bạ và lịch Exchange đã ghi vào máy
         sp(ctx).edit().clear().apply()
         schedule(ctx, true)
         clearLocal(ctx)
@@ -437,6 +439,7 @@ object Mail {
                 ed.apply()
             }
             if (!first && fresh2.isNotEmpty() && p.getBoolean("notifyNew", true)) notifyNew(app, fresh2)
+            try { ExchangeSync.maybeAsync(app) } catch (e: Exception) { }   // danh bạ và lịch Exchange (nếu người dùng bật), có giới hạn tần suất
             return null
         } catch (e: EwsClient.AuthException) {
             val msg = explain(e)
@@ -659,7 +662,7 @@ object Mail {
         else -> "Máy chủ Exchange báo lỗi: " + (e.message ?: e.code)
     }
 
-    private fun explain(e: Exception): String = when {
+    fun explain(e: Exception): String = when {
         e is EwsClient.AuthException -> "Sai tên đăng nhập hoặc mật khẩu Exchange (hoặc tài khoản bị khoá). VietHub dừng tự thử lại để tránh khoá tài khoản: vào Cài đặt > Hộp thư để nhập lại."
         e is EwsClient.EwsException -> ewsMsg(e)
         e is javax.net.ssl.SSLException && certError(e) -> "Chứng chỉ của máy chủ chưa được tin cậy (thường là chứng chỉ nội bộ công ty). Trong Cài đặt > Hộp thư > Exchange, bấm “Tin cậy chứng chỉ máy chủ”."

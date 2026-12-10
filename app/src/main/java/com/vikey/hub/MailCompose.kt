@@ -257,6 +257,7 @@ class MailComposeActivity : Activity() {
 
     /** Nạp danh bạ gợi ý (người gửi trong hộp thư, địa chỉ đã gửi, danh bạ điện thoại nếu được cấp quyền) ở luồng nền. */
     private fun loadContacts() {
+        try { ExchangeSync.maybeAsync(applicationContext) } catch (e: Exception) { }   // Exchange: làm mới danh bạ gợi ý (có giới hạn tần suất)
         Thread {
             val list = MailContacts.load(applicationContext)
             runOnUiThread {
@@ -264,6 +265,8 @@ class MailComposeActivity : Activity() {
                 val ad = ContactAdapter(this, ui, list)
                 (toEt as? MultiAutoCompleteTextView)?.setAdapter(ad)
                 (ccEt as? MultiAutoCompleteTextView)?.setAdapter(ad)
+                ad.attach(toEt as? MultiAutoCompleteTextView)
+                ad.attach(ccEt as? MultiAutoCompleteTextView)
             }
         }.start()
     }

@@ -1,4 +1,4 @@
-# VietHub by HuyArs 1.84 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
+# VietHub by HuyArs 1.87 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
 
 Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đẩy lên GitHub để Actions tự build APK.
 
@@ -18,6 +18,16 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 
 Lần đầu: mở VietHub -> chạm khung cam -> bật "VietHub" trong "Truy cập thông báo". Nếu Android 13+ chặn
 (cài ngoài CH Play): Cài đặt > Ứng dụng > VietHub > ⋮ > Cho phép cài đặt bị hạn chế.
+
+## Mới trong 1.87
+- Sửa lỗi biên dịch của tính năng đồng bộ lịch Exchange (bản 1.85 và 1.86 không build được).
+
+## Mới trong 1.86
+- Gợi ý email khi gõ Tới / Cc giống Edison Mail (hộp thư Exchange): vừa gõ vài chữ của tên là hiện gợi ý ngay từ danh bạ Exchange đã tải về, đồng thời tìm trực tiếp trong danh bạ chung của công ty (GAL) trên máy chủ. Danh bạ gợi ý tự bật, không cần cấp quyền; ghi vào danh bạ điện thoại và đồng bộ lịch vẫn là tuỳ chọn riêng (mặc định tắt).
+
+## Mới trong 1.85
+- Thanh nút nổi (Quay lại, Trả lời, Chuyển tiếp, Huỷ, Gửi): chữ luôn đậm và icon nét đậm hơn.
+- Mới: Cài đặt > Hộp thư > “Danh bạ và lịch Exchange”. Đồng bộ danh bạ Exchange (dùng để gợi ý địa chỉ khi gõ Tới / Cc, tuỳ chọn ghi vào danh bạ điện thoại) và lịch Exchange (vào lịch riêng “Exchange (VietHub)” trong ứng dụng Lịch, chỉ đọc; chọn lấy 1, 3 hoặc 6 tháng sắp tới). Có nút Đồng bộ ngay và nút gỡ dữ liệu đã ghi; tự cập nhật nền cùng lúc kiểm tra thư. Chỉ đọc từ máy chủ, không sửa gì trên Exchange.
 
 ## Mới trong 1.84
 - Thư mới: sửa lỗi hiện 2 thông báo (thêm dòng “Mail” của huy hiệu); nay chỉ còn thông báo thư mới (người gửi + tiêu đề). Số chưa đọc trên biểu tượng vẫn tính cả thư.
