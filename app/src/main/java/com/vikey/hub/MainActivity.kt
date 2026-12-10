@@ -62,6 +62,7 @@ class MainActivity : Activity() {
     private lateinit var sub: TextView
     private lateinit var banner: LinearLayout
     private lateinit var frame: FrameLayout
+    private lateinit var searchBox: EditText
     private lateinit var backBar: TextView
     private lateinit var tabBar: LinearLayout
     private lateinit var tabBox: FrameLayout
@@ -503,7 +504,7 @@ class MainActivity : Activity() {
         root.addView(banner, LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(px(16), px(8), px(16), px(4)) })
 
         val search = EditText(this).apply {
-            hint = "Tìm thông báo"; textSize = 15f; setTextColor(ui.tx); setHintTextColor(ui.gray)
+            searchBox = this; hint = "Tìm thông báo"; textSize = 15f; setTextColor(ui.tx); setHintTextColor(ui.gray)
             background = ui.round(ui.cardBg, 22); elevation = px(2).toFloat(); setPadding(px(18), px(10), px(18), px(10)); setSingleLine(true)
             addTextChangedListener(object : TextWatcher {
                 override fun afterTextChanged(s: Editable?) { query = s?.toString().orEmpty().trim(); refresh() }
@@ -538,6 +539,7 @@ class MainActivity : Activity() {
             setOnClickListener { if (filter == "mail" && !Mail.configured(this@MainActivity)) startActivity(Intent(this@MainActivity, SettingsActivity::class.java)) }
         }
         frame = FrameLayout(this)   // trong suốt: mỗi ứng dụng là một thẻ bo 24 nổi trên nền
+        roundClip(frame)            // mép trên / dưới của khung danh sách bo góc ở mọi tab: thẻ cuộn vào mép không bị cắt vuông
         list.clipToPadding = false; list.setPadding(0, 0, 0, px(100))
         pullHint = tv("", 13.5f, ui.gray, true).apply { gravity = Gravity.CENTER; alpha = 0f; setPadding(0, px(12), 0, px(10)) }
         frame.addView(pullHint, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.TOP))
@@ -605,7 +607,7 @@ class MainActivity : Activity() {
         unreadMailBtn = LinearLayout(this).apply {
             gravity = Gravity.CENTER; setPadding(px(16), 0, px(18), 0); elevation = px(10).toFloat(); visibility = View.GONE
             addView(ImageView(context).apply { setImageResource(R.drawable.ic_tab_unread) }, LinearLayout.LayoutParams(px(22), px(22)))
-            addView(tv("Mail chưa đọc", 14f, fabColor, true), LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = px(7) })
+            addView(tv("Chưa đọc", 14f, fabColor, true), LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = px(7) })
             setOnClickListener { mailUnreadOnly = !mailUnreadOnly; refresh(); list.setSelection(0) }
         }
         val leftLp = FrameLayout.LayoutParams(WRAP, px(46), Gravity.BOTTOM or Gravity.START).apply { setMargins(px(22), 0, 0, px(86)) }
@@ -746,6 +748,7 @@ class MainActivity : Activity() {
         for (ic in tabIcons) ic.animate().cancel()
         val g = ImageView(this).apply {
             setImageBitmap(bmp); scaleType = ImageView.ScaleType.FIT_XY
+            roundClip(this)
         }
         outerView.addView(g, FrameLayout.LayoutParams(w, h).apply { leftMargin = frame.left; topMargin = frame.top })
         pagerGhost = g
@@ -898,6 +901,21 @@ class MainActivity : Activity() {
         if (lastTab != cur) { placeIndicator(lastTab >= 0); lastTab = cur }
     }
 
+    /** Cắt view theo hình chữ nhật bo góc (cùng bán kính thẻ) để nội dung cuộn tới mép luôn có 4 góc bo. */
+    private fun roundClip(v: View) {
+        val r = px(Ui.CARD_R).toFloat()
+        v.outlineProvider = object : android.view.ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: android.graphics.Outline) {
+                outline.setRoundRect(0, 0, view.width, view.height, r)
+            }
+        }
+        v.clipToOutline = true
+    }
+
+    /** Dòng phụ của nhóm Mail gồm 2 dòng: "Tên người · Tên Mail" và "Giao thức · N mục". Không có tài khoản thì chỉ còn dòng 2. */
+    private fun mailSub1(): String = accLabel()
+    private fun mailSub2(rest: String): String = (if (Mail.isEws(this)) "Exchange" else "POP3") + "  ·  " + rest
+
     /** Tiền tố "tài khoản · " cho dòng phụ của nhóm Mail. */
     private fun accPrefix(pkg: String): String = if (pkg == Mail.PKG) accLabel().let { if (it.isBlank()) "" else "$it  ·  " } else ""
 
@@ -918,6 +936,7 @@ class MainActivity : Activity() {
 
         val byApp = all.groupBy { it.pkg }
         newMailBtn.visibility = if (filter == "mail") View.VISIBLE else View.GONE
+        searchBox.hint = if (filter == "mail") "Tìm kiếm Mail" else "Tìm thông báo"
         mailUnread = all.count { it.pkg == Mail.PKG && !it.read && !it.out }
         unreadMailBtn.visibility = newMailBtn.visibility
         list.setPadding(0, 0, 0, px(if (filter == "mail") 164 else 100))   // chừa chỗ để hai nút nổi không che thư cuối
@@ -1675,6 +1694,7 @@ class MainActivity : Activity() {
         val icon = ImageView(this@MainActivity)
         val name = tv("", 18f, ui.tx, true)
         val sub = tv("", 12.5f, ui.gray, false)
+        val sub2 = tv("", 12.5f, ui.gray, false)
         val badge = tv("", 12f, Color.WHITE, true)
         val arrow = tv("", 16f, ui.gray, false)
 
@@ -1683,7 +1703,8 @@ class MainActivity : Activity() {
             row.addView(icon, LinearLayout.LayoutParams(px(36), px(36)).apply { rightMargin = px(10) })
             val col = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
             name.maxLines = 1; name.ellipsize = TextUtils.TruncateAt.END
-            col.addView(name); col.addView(sub)
+            sub.maxLines = 1; sub.ellipsize = TextUtils.TruncateAt.END; sub2.maxLines = 1; sub2.ellipsize = TextUtils.TruncateAt.END
+            col.addView(name); col.addView(sub); col.addView(sub2)
             row.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
             badge.background = ui.round(ui.blue, 10); badge.setPadding(px(8), px(2), px(8), px(2))
             row.addView(badge, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = px(10) })
@@ -1704,6 +1725,7 @@ class MainActivity : Activity() {
         val icon = ImageView(this@MainActivity)
         val name = tv("", 17f, ui.tx, true)
         val sub = tv("", 12.5f, ui.gray, false)
+        val sub2 = tv("", 12.5f, ui.gray, false)
         val badge = tv("", 13f, Color.WHITE, true)
 
         init {
@@ -1712,7 +1734,8 @@ class MainActivity : Activity() {
             row.addView(icon, LinearLayout.LayoutParams(px(46), px(46)).apply { rightMargin = px(14) })
             val col = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
             name.maxLines = 1; name.ellipsize = TextUtils.TruncateAt.END
-            col.addView(name); col.addView(sub)
+            sub.maxLines = 1; sub.ellipsize = TextUtils.TruncateAt.END; sub2.maxLines = 1; sub2.ellipsize = TextUtils.TruncateAt.END
+            col.addView(name); col.addView(sub); col.addView(sub2)
             row.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
             badge.gravity = Gravity.CENTER; badge.background = ui.round(ui.red, 12)
             badge.setPadding(px(9), px(3), px(9), px(3)); badge.minWidth = px(26)
@@ -1773,7 +1796,13 @@ class MainActivity : Activity() {
                     placeCard(i, h.gap, h.root, null)
                     h.icon.setImageDrawable(Icons.get(this@MainActivity, r.pkg))
                     h.name.text = if (r.pinned) "📌 ${r.app}" else r.app
-                    h.sub.text = accPrefix(r.pkg) + "${r.total} mục"
+                    if (r.pkg == Mail.PKG) {
+                        val l1 = mailSub1()
+                        h.sub.text = l1; h.sub.visibility = if (l1.isBlank()) View.GONE else View.VISIBLE
+                        h.sub2.text = mailSub2("${r.total} mục"); h.sub2.visibility = View.VISIBLE
+                    } else {
+                        h.sub.text = "${r.total} mục"; h.sub.visibility = View.VISIBLE; h.sub2.visibility = View.GONE
+                    }
                     h.badge.text = r.unread.toString()
                     h.badge.visibility = if (r.unread > 0) View.VISIBLE else View.GONE
                     h.arrow.text = if (r.collapsed) "▸" else "▾"
@@ -1784,7 +1813,14 @@ class MainActivity : Activity() {
                     placeCard(i, h.gap, h.root, h.line)
                     h.icon.setImageDrawable(Icons.get(this@MainActivity, r.pkg))
                     h.name.text = if (r.pinned) "📌 ${r.app}" else r.app
-                    h.sub.text = accPrefix(r.pkg) + (if (r.unread > 0) "${r.total} mục  ·  ${r.unread} chưa đọc" else "${r.total} mục")
+                    val cnt = if (r.unread > 0) "${r.total} mục  ·  ${r.unread} chưa đọc" else "${r.total} mục"
+                    if (r.pkg == Mail.PKG) {
+                        val l1 = mailSub1()
+                        h.sub.text = l1; h.sub.visibility = if (l1.isBlank()) View.GONE else View.VISIBLE
+                        h.sub2.text = mailSub2(cnt); h.sub2.visibility = View.VISIBLE
+                    } else {
+                        h.sub.text = cnt; h.sub.visibility = View.VISIBLE; h.sub2.visibility = View.GONE
+                    }
                     h.badge.text = if (r.unread > 99) "99+" else r.unread.toString()
                     h.badge.visibility = if (r.unread > 0) View.VISIBLE else View.GONE
                     h.outer

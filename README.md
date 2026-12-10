@@ -1,4 +1,4 @@
-# VietHub by HuyArs 1.105 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
+# VietHub by HuyArs 1.106 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
 
 Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đẩy lên GitHub để Actions tự build APK.
 
@@ -18,6 +18,11 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 
 Lần đầu: mở VietHub -> chạm khung cam -> bật "VietHub" trong "Truy cập thông báo". Nếu Android 13+ chặn
 (cài ngoài CH Play): Cài đặt > Ứng dụng > VietHub > ⋮ > Cho phép cài đặt bị hạn chế.
+
+## Mới trong 1.106
+- Nhóm Mail tách 2 dòng: "Tên người · Tên Mail" và "Giao thức (POP3 / Exchange) · số mục".
+- Ô tìm kiếm ở tab Mail đổi thành "Tìm kiếm Mail"; nút nổi "Mail chưa đọc" đổi thành "Chưa đọc".
+- Khung danh sách bo 4 góc ở mọi tab: thẻ cuộn tới mép trên / dưới không còn bị cắt vuông.
 
 ## Mới trong 1.105
 - Sửa lỗi cuộc gọi Zalo bị tách sai tên (hiện thành "[Cuộc"): bộ tách tên giờ chỉ nhận tên người thật, không nhận cụm "[Cuộc gọi ...]". Các mục đã bị đổi sai ở bản 1.104 được tự dọn lại một lần khi mở bản này.
