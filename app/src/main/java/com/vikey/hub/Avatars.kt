@@ -65,11 +65,11 @@ object Avatars {
     }
 
     /** Lấy avatar từ thông báo rồi lưu. Gọi ở luồng nền. Tải lại sau mỗi 6 giờ để ảnh đổi thì cập nhật. */
-    fun capture(ctx: Context, convId: String, n: Notification, ex: Bundle) {
+    fun capture(ctx: Context, convId: String, n: Notification, ex: Bundle, pkg: String = "") {
         try {
             val f = fileOf(ctx, convId)
             if (f.exists() && System.currentTimeMillis() - f.lastModified() < REFRESH_MS) return
-            val b = find(ctx, n, ex) ?: return
+            val b = find(ctx, n, ex, pkg) ?: return
             val bytes = square(b) ?: return
             FileOutputStream(f).use { it.write(bytes) }
             cache.remove(convId)
@@ -99,16 +99,16 @@ object Avatars {
     }
 
     @Suppress("DEPRECATION")
-    private fun find(ctx: Context, n: Notification, ex: Bundle): Bitmap? {
-        // 1. biểu tượng lớn của thông báo (Zalo, Messenger, Facebook đều đặt avatar ở đây)
+    private fun find(ctx: Context, n: Notification, ex: Bundle, pkg: String): Bitmap? {
+        // 1. biểu tượng lớn của thông báo (Zalo, Messenger, Facebook, ảnh liên hệ... đều đặt avatar ở đây); bỏ nếu chỉ là biểu tượng của ứng dụng
         try {
             val d = n.getLargeIcon()?.loadDrawable(ctx)
             val b = if (d != null) toBitmap(d) else null
-            if (b != null) return b
+            if (b != null && !isAppIcon(ctx, pkg, b)) return b
         } catch (e: Exception) { }
         try {
             val b = ex.getParcelable<Bitmap>(Notification.EXTRA_LARGE_ICON)
-            if (b != null) return b
+            if (b != null && !isAppIcon(ctx, pkg, b)) return b
         } catch (e: Exception) { }
         // 2. ảnh của người gửi tin mới nhất trong cuộc trò chuyện
         if (Build.VERSION.SDK_INT >= 28) try {
@@ -122,7 +122,43 @@ object Avatars {
                 }
             }
         } catch (e: Exception) { }
+        // 3. tin cũ trong cuộc trò chuyện
+        if (Build.VERSION.SDK_INT >= 28) try {
+            val arr = ex.getParcelableArray(Notification.EXTRA_HISTORIC_MESSAGES)
+            if (arr != null) {
+                for (m in Notification.MessagingStyle.Message.getMessagesFromBundleArray(arr).reversed()) {
+                    val d = m.senderPerson?.icon?.loadDrawable(ctx) ?: continue
+                    val b = toBitmap(d)
+                    if (b != null) return b
+                }
+            }
+        } catch (e: Exception) { }
+        // 4. giao diện tuỳ biến của thông báo (TikTok...): ảnh vuông nhỏ là avatar
+        try { Images.scanRemote(ctx, n)?.avatar?.let { if (!isAppIcon(ctx, pkg, it)) return it } } catch (e: Exception) { }
         return null
+    }
+
+    /** Ảnh này chỉ là biểu tượng của chính ứng dụng (so sánh bản thu nhỏ 16x16)? Khi đó không phải avatar thật. */
+    private fun isAppIcon(ctx: Context, pkg: String, b: Bitmap): Boolean {
+        if (pkg.isEmpty()) return false
+        return try {
+            val icon = toBitmap(ctx.packageManager.getApplicationIcon(pkg)) ?: return false
+            val x = tiny(icon)
+            val y = tiny(b)
+            var diff = 0L
+            for (i in x.indices) diff += Math.abs(Color.red(x[i]) - Color.red(y[i])) + Math.abs(Color.green(x[i]) - Color.green(y[i])) + Math.abs(Color.blue(x[i]) - Color.blue(y[i]))
+            diff / (x.size * 3L) < 22
+        } catch (e: Exception) { false }
+    }
+
+    private fun tiny(src: Bitmap): IntArray {
+        val o = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888)
+        val c = Canvas(o)
+        c.drawColor(Color.WHITE)
+        c.drawBitmap(src, Rect(0, 0, src.width, src.height), Rect(0, 0, 16, 16), Paint(Paint.FILTER_BITMAP_FLAG))
+        val px = IntArray(256)
+        o.getPixels(px, 0, 16, 0, 0, 16, 16)
+        return px
     }
 
     private fun toBitmap(d: Drawable): Bitmap? {

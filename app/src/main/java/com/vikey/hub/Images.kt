@@ -132,37 +132,70 @@ object Images {
         return ""
     }
 
+    class RemoteScan(val picture: Bitmap?, val avatar: Bitmap?)
+
+    private fun squarish(b: Bitmap) = Math.abs(b.width - b.height) <= maxOf(b.width, b.height) / 8
+
     /**
      * Ảnh nằm trong giao diện tuỳ biến của thông báo (RemoteViews, kiểu TikTok): không có trong extras nên dựng thử
-     * khung thông báo mở rộng rồi lấy ảnh lớn nhất trong đó (bỏ qua avatar / biểu tượng nhỏ). Gọi ở luồng nền.
+     * khung thông báo thường và mở rộng rồi quét mọi ImageView đang hiện. Ảnh lớn không vuông (hoặc rất lớn) là ảnh bài đăng,
+     * ảnh vuông lớn nhất còn lại là avatar. Chạy dựng giao diện ở luồng chính, chờ tối đa 4 giây. Gọi ở luồng nền.
      */
     @Suppress("DEPRECATION")
-    fun fromRemoteViews(ctx: Context, n: Notification): String {
+    fun scanRemote(ctx: Context, n: Notification): RemoteScan? {
         val rvs = listOfNotNull(n.bigContentView, n.contentView)
-        if (rvs.isEmpty()) return ""
+        if (rvs.isEmpty()) return null
         val latch = java.util.concurrent.CountDownLatch(1)
-        var best: Bitmap? = null
+        val found = ArrayList<Bitmap>()
         android.os.Handler(android.os.Looper.getMainLooper()).post {
             try {
                 for (rv in rvs) {
                     val v = try { rv.apply(ctx, android.widget.FrameLayout(ctx)) } catch (e: Exception) { lastErr = "RemoteViews: ${e.javaClass.simpleName} ${e.message}"; null } ?: continue
-                    fun walk(x: android.view.View) {
-                        if (x is android.widget.ImageView) {
+                    fun walk(x: android.view.View, shown: Boolean) {
+                        val vis = shown && x.visibility != android.view.View.GONE
+                        if (x is android.widget.ImageView && vis) {
                             val b = x.drawable?.let { toBitmap(it) }
-                            if (b != null && minOf(b.width, b.height) >= 200 && maxOf(b.width, b.height) >= 300 &&
-                                (best == null || b.width.toLong() * b.height > best!!.width.toLong() * best!!.height)) best = b
+                            if (b != null && minOf(b.width, b.height) >= 48) found.add(b)
                         }
-                        if (x is android.view.ViewGroup) for (i in 0 until x.childCount) walk(x.getChildAt(i))
+                        if (x is android.view.ViewGroup) for (k in 0 until x.childCount) walk(x.getChildAt(k), vis)
                     }
-                    walk(v)
-                    if (best != null) break
+                    walk(v, true)
                 }
             } catch (e: Exception) { lastErr = "RemoteViews: ${e.javaClass.simpleName} ${e.message}" }
             finally { latch.countDown() }
         }
         try { latch.await(4, java.util.concurrent.TimeUnit.SECONDS) } catch (e: InterruptedException) { }
-        val b = best ?: return ""
-        return try { save(ctx, b) } catch (e: Exception) { "" }
+        if (found.isEmpty()) return null
+        val sorted = found.sortedByDescending { it.width.toLong() * it.height }
+        val pic = sorted.firstOrNull { minOf(it.width, it.height) >= 200 && maxOf(it.width, it.height) >= 300 && (!squarish(it) || minOf(it.width, it.height) >= 360) }
+        val ava = sorted.firstOrNull { it !== pic && squarish(it) && minOf(it.width, it.height) in 48..512 }
+        return RemoteScan(pic, ava)
+    }
+
+    /**
+     * Ảnh tốt nhất của một thông báo: BigPicture / ảnh trong tin nhắn (cả tin cũ) / nền đồng hồ / ảnh thu nhỏ không vuông
+     * của biểu tượng lớn / ảnh trong giao diện tuỳ biến. Rỗng nếu thông báo không chứa ảnh. Gọi ở luồng nền.
+     */
+    @Suppress("DEPRECATION")
+    fun bestImage(ctx: Context, n: Notification, ex: Bundle): String {
+        extract(ctx, ex).let { if (it.isNotEmpty()) return it }
+        if (Build.VERSION.SDK_INT >= 28) try {
+            val arr = ex.getParcelableArray(Notification.EXTRA_HISTORIC_MESSAGES)
+            if (arr != null) for (m in Notification.MessagingStyle.Message.getMessagesFromBundleArray(arr).reversed()) {
+                val uri = m.dataUri ?: continue
+                if (!m.dataMimeType.orEmpty().startsWith("image/")) continue
+                val b = fromUri(ctx, uri) ?: continue
+                return save(ctx, b)
+            }
+        } catch (e: Exception) { }
+        try {
+            val w = Notification.WearableExtender(n)
+            w.background?.let { return save(ctx, it) }
+            for (pg in w.pages) pg.extras?.getParcelable<Bitmap>(Notification.EXTRA_PICTURE)?.let { return save(ctx, it) }
+        } catch (e: Exception) { }
+        fromLargeIcon(ctx, n).let { if (it.isNotEmpty()) return it }
+        try { scanRemote(ctx, n)?.picture?.let { return save(ctx, it) } } catch (e: Exception) { }
+        return ""
     }
 
     /** Giải mã ảnh đã lưu, thu nhỏ theo cạnh dài tối đa maxSide. Có bộ nhớ đệm. */

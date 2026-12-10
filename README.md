@@ -1,4 +1,4 @@
-# VietHub by HuyArs 1.100 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
+# VietHub by HuyArs 1.101 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
 
 Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đẩy lên GitHub để Actions tự build APK.
 
@@ -18,6 +18,11 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 
 Lần đầu: mở VietHub -> chạm khung cam -> bật "VietHub" trong "Truy cập thông báo". Nếu Android 13+ chặn
 (cài ngoài CH Play): Cài đặt > Ứng dụng > VietHub > ⋮ > Cho phép cài đặt bị hạn chế.
+
+## Mới trong 1.101
+- Rà lại mọi ứng dụng được gom (Cuộc gọi, Tin nhắn, Facebook / Messenger, TikTok, Zalo, Telegram, các ứng dụng email):
+- Avatar thật: lấy từ biểu tượng lớn, ảnh người gửi (cả tin cũ trong cuộc trò chuyện) và ảnh trong giao diện tuỳ biến của thông báo (TikTok...); bỏ qua ảnh chỉ là biểu tượng của chính ứng dụng để không nhầm với avatar.
+- Hình ảnh: mọi ứng dụng đều thử lấy ít nhất một ảnh nếu thông báo có ảnh (BigPicture, ảnh gắn trong tin nhắn kể cả tin cũ, ảnh nền của thông báo đồng hồ, ảnh thu nhỏ không vuông, ảnh trong giao diện tuỳ biến), hiện ở danh sách và trong cuộc trò chuyện.
 
 ## Mới trong 1.100
 - Menu email có bóng đổ và viền như thanh Tab cho dễ nhìn.

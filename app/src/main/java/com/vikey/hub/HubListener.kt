@@ -275,7 +275,7 @@ class HubListener : NotificationListenerService() {
             // avatar (Zalo, Messenger, Facebook): lấy từ biểu tượng lớn / ảnh người gửi của thông báo, lưu theo cuộc trò chuyện
             if (Avatars.wanted(sbn.packageName, title)) {
                 val avaConv = NotifStore.convId(sbn.packageName, title, sbn.key)
-                Images.io.execute { Avatars.capture(appCtx, avaConv, n, ex) }
+                Images.io.execute { Avatars.capture(appCtx, avaConv, n, ex, sbn.packageName) }
             }
             val msgs = msgList(ex, title, sbn.postTime)
             if (msgs.isNotEmpty()) {
@@ -288,7 +288,7 @@ class HubListener : NotificationListenerService() {
                     val key0 = sbn.key
                     Images.io.execute {
                         try {
-                            val img = Images.extract(appCtx, ex)
+                            val img = Images.bestImage(appCtx, n, ex)
                             if (img.isNotEmpty()) NotifStore.setImage(appCtx, key0, img)
                         } catch (e: Exception) { }
                     }
@@ -310,12 +310,8 @@ class HubListener : NotificationListenerService() {
             val key = sbn.key
             Images.io.execute {
                 try {
-                    var img = Images.extract(appCtx, ex)
-                    if (img.isEmpty() && (sbn.packageName == "com.facebook.katana" || ZaloDiary.personOf(title) != null))
-                        img = Images.fromLargeIcon(appCtx, n)
-                    // TikTok vẽ ảnh bài đăng bằng giao diện tuỳ biến của thông báo: thử lấy ảnh từ đó
-                    if (img.isEmpty() && (sbn.packageName.contains("musically") || sbn.packageName.contains("ugc.trill") || sbn.packageName.startsWith("com.ss.android.ugc")))
-                        img = Images.fromRemoteViews(appCtx, n)
+                    // mọi ứng dụng: BigPicture, ảnh trong tin nhắn, ảnh thu nhỏ, ảnh trong giao diện tuỳ biến (TikTok...)
+                    val img = Images.bestImage(appCtx, n, ex)
                     if (img.isNotEmpty()) NotifStore.setImageById(appCtx, itemId, img)
                     else AutoPhoto.offer(appCtx, itemId, sbn.packageName, key, title.trim(), text, n.contentIntent)
                     if (Diag.wanted(sbn.packageName) && prefs().getBoolean("diag", false))
