@@ -66,6 +66,10 @@ class MainActivity : Activity() {
     private lateinit var tabBar: LinearLayout
     private lateinit var tabBox: FrameLayout
     private lateinit var newMailBtn: View
+    private lateinit var unreadMailBtn: LinearLayout
+    private lateinit var mailBadge: android.widget.TextView
+    private var mailUnread = 0
+    private var mailUnreadOnly = false
     private var actionBar: LinearLayout? = null
     private lateinit var indicator: View
     private val tabCol = IntArray(4)
@@ -557,6 +561,13 @@ class MainActivity : Activity() {
                 }
                 iconBox.addView(unreadBadge, FrameLayout.LayoutParams(WRAP, px(18), Gravity.TOP or Gravity.END).apply { rightMargin = px(2) })
             }
+            if (i == 2) {
+                mailBadge = tv("", 10f, Color.WHITE, true).apply {
+                    gravity = Gravity.CENTER; background = ui.round(ui.red, 9); setPadding(px(5), 0, px(5), 0)
+                    minWidth = px(18); maxLines = 1; visibility = View.GONE
+                }
+                iconBox.addView(mailBadge, FrameLayout.LayoutParams(WRAP, px(18), Gravity.TOP or Gravity.END).apply { rightMargin = px(2) })
+            }
             val lb = tv(names[i], 11.5f, ui.tabGray, false).apply { gravity = Gravity.CENTER; maxLines = 1 }
             cell.addView(iconBox, LinearLayout.LayoutParams(px(46), px(28)))
             cell.addView(lb, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = px(2) })
@@ -581,9 +592,19 @@ class MainActivity : Activity() {
         }
         val fabLp = FrameLayout.LayoutParams(WRAP, px(46), Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, px(22), px(86)) }
         outer.addView(newMailBtn, fabLp)
+        // Nút nổi "Mail chưa đọc": đối xứng bên trái, bấm để lọc / bấm lại để xem tất cả
+        unreadMailBtn = LinearLayout(this).apply {
+            gravity = Gravity.CENTER; setPadding(px(16), 0, px(18), 0); elevation = px(10).toFloat(); visibility = View.GONE
+            addView(ImageView(context).apply { setImageResource(R.drawable.ic_tab_unread) }, LinearLayout.LayoutParams(px(22), px(22)))
+            addView(tv("Mail chưa đọc", 14f, fabColor, true), LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = px(7) })
+            setOnClickListener { mailUnreadOnly = !mailUnreadOnly; refresh(); list.setSelection(0) }
+        }
+        val leftLp = FrameLayout.LayoutParams(WRAP, px(46), Gravity.BOTTOM or Gravity.START).apply { setMargins(px(22), 0, 0, px(86)) }
+        outer.addView(unreadMailBtn, leftLp)
         tabBox.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
             val m = bottom - top + px(24)
             if (fabLp.bottomMargin != m) { fabLp.bottomMargin = m; newMailBtn.post { newMailBtn.layoutParams = fabLp } }
+            if (leftLp.bottomMargin != m) { leftLp.bottomMargin = m; unreadMailBtn.post { unreadMailBtn.layoutParams = leftLp } }
         }
 
         return outer
@@ -846,6 +867,8 @@ class MainActivity : Activity() {
     private fun styleTabs(unread: Int) {
         unreadBadge.text = if (unread > 99) "99+" else unread.toString()
         unreadBadge.visibility = if (unread > 0) View.VISIBLE else View.GONE
+        mailBadge.text = if (mailUnread > 99) "99+" else mailUnread.toString()
+        mailBadge.visibility = if (mailUnread > 0) View.VISIBLE else View.GONE
         if (pagerActive) return
         val cur = tabIndex()
         for (i in tabKeys.indices) {
@@ -877,6 +900,12 @@ class MainActivity : Activity() {
 
         val byApp = all.groupBy { it.pkg }
         newMailBtn.visibility = if (filter == "mail") View.VISIBLE else View.GONE
+        mailUnread = all.count { it.pkg == Mail.PKG && !it.read && !it.out }
+        unreadMailBtn.visibility = newMailBtn.visibility
+        val fg = if (mailUnreadOnly) Color.WHITE else 0xFF0A58CA.toInt()
+        unreadMailBtn.background = ui.round(if (mailUnreadOnly) 0xFF0A58CA.toInt() else 0xFFD6EBFF.toInt(), 23)
+        (unreadMailBtn.getChildAt(0) as ImageView).setColorFilter(fg)
+        (unreadMailBtn.getChildAt(1) as android.widget.TextView).setTextColor(fg)
         if (filter.startsWith("pkg:") && !byApp.containsKey(filter.substring(4))) filter = "apps"
 
         val q = Fmt.fold(query)
@@ -884,7 +913,7 @@ class MainActivity : Activity() {
         shown = all.filter { n ->
             val okFilter = when {
                 filter == "unread" -> !n.read
-                filter == "mail" -> n.pkg == Mail.PKG
+                filter == "mail" -> n.pkg == Mail.PKG && (!mailUnreadOnly || (!n.read && !n.out))
                 filter.startsWith("pkg:") -> n.pkg == filter.substring(4)
                 else -> n.pkg != Mail.PKG      // Tất cả và Ứng dụng: thư đã có tab Mail riêng nên không đẩy sang đây
             }
@@ -902,6 +931,7 @@ class MainActivity : Activity() {
         empty.text = when {
             !enabled -> "Bật quyền đọc thông báo để bắt đầu gom."
             query.isNotEmpty() -> "Không có thông báo phù hợp."
+            filter == "mail" && mailUnreadOnly -> "Không còn thư chưa đọc."
             filter == "mail" -> when {
                 !Mail.configured(this) -> "Chưa thêm hộp thư.\nChạm đây để mở Cài đặt, mục Tin nhắn > Hộp thư (POP3 hoặc Exchange)."
                 Mail.lastError(this).isNotEmpty() -> "Chưa tải được thư:\n" + Mail.lastError(this)
@@ -1028,7 +1058,7 @@ class MainActivity : Activity() {
         }
         if (!prefs.getBoolean("groupByApp", true)) {
             val list = convs.sortedWith(byPin)
-            if (filter == "mail" && query.isEmpty() && list.size > MAIL_RECENT) {
+            if (filter == "mail" && !mailUnreadOnly && query.isEmpty() && list.size > MAIL_RECENT) {
                 // tab Mail: mặc định 10 thư gần nhất, "Xem thêm" để hiện tất cả
                 val open = Mail.PKG in expanded
                 rows = (if (open) list else list.take(MAIL_RECENT)).map<Conversation, Row> { Row.Conv(it, false) } + Row.More(Mail.PKG, list.size - MAIL_RECENT, open)
@@ -1050,7 +1080,7 @@ class MainActivity : Activity() {
             out.add(Row.Head(pkg, g[0].app, g.size, g.sumOf { it.unread }, isCol, pkg in pinnedApps))
             if (isCol) continue
             val all = searching || oneApp || pkg in expanded
-            val pv = if (filter == "mail" && pkg == Mail.PKG) g.take(MAIL_RECENT) else preview(g)   // tab Mail: 10 thư gần nhất
+            val pv = if (filter == "mail" && !mailUnreadOnly && pkg == Mail.PKG) g.take(MAIL_RECENT) else preview(g)   // tab Mail: 10 thư gần nhất
             for (c in if (all) g else pv) out.add(Row.Conv(c, true))
             if (!searching && !oneApp && g.size > pv.size) out.add(Row.More(pkg, g.size - pv.size, pkg in expanded))
         }
