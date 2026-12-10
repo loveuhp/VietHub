@@ -96,8 +96,11 @@ object Mail {
     /** Lưu cấu hình. pass rỗng = giữ mật khẩu cũ. Đổi máy chủ / tài khoản thì bắt đầu lại danh sách thư đã thấy. */
     fun save(ctx: Context, host: String, port: Int, sec: String, user: String, pass: String, minutes: Int) {
         val p = sp(ctx)
-        val changed = p.getString("host", "") != host || p.getString("user", "") != user
-        val e = p.edit().putString("host", host).putInt("port", port).putString("sec", sec).putString("user", user).putInt("minutes", minutes)
+        val fromEws = p.getString("kind", "pop") == "ews"
+        if (fromEws) clearLocal(ctx)      // đổi từ Exchange sang POP: bỏ thư đã tải của hộp thư cũ để khỏi trùng
+        val changed = fromEws || p.getString("host", "") != host || p.getString("user", "") != user
+        val e = p.edit().putString("kind", "pop").putString("host", host).putInt("port", port).putString("sec", sec).putString("user", user).putInt("minutes", minutes)
+            .putBoolean("authFail", false)
         if (pass.isNotEmpty()) e.putString("pass", MailCrypt.enc(pass))
         if (changed) e.putString("seen", "[]").putBoolean("init", false).putString("err", "").putInt("gen", p.getInt("gen", 0) + 1)
         e.apply()
@@ -108,9 +111,14 @@ object Mail {
     fun remove(ctx: Context) {
         sp(ctx).edit().clear().apply()
         schedule(ctx, true)
+        clearLocal(ctx)
+        applyPush(ctx)
+    }
+
+    /** Xoá các thư đã tải về máy (danh sách và tệp), không đụng tới máy chủ. */
+    private fun clearLocal(ctx: Context) {
         NotifStore.deleteApp(ctx, PKG)
         try { File(ctx.filesDir, "hub/mail").deleteRecursively() } catch (e: Exception) { }
-        applyPush(ctx)
     }
 
     /** Hẹn giờ kiểm tra thư định kỳ (tối thiểu 15 phút theo giới hạn của Android). */
@@ -147,6 +155,7 @@ object Mail {
     fun sync(ctx: Context): String? {
         val app = ctx.applicationContext
         val c = cfg(app) ?: return "Chưa thêm hộp thư"
+        if (isEws(app)) return syncEws(app)
         if (running) return null
         running = true
         val p = sp(app)
@@ -278,6 +287,159 @@ object Mail {
             }
         } catch (e: Exception) { explain(e) }
 
+    // ---------- Exchange (EWS) ----------
+    // Một hộp thư duy nhất, loại "pop" (mặc định) hoặc "ews". Với Exchange: host = máy chủ, user = email, euser = tên đăng nhập
+    // riêng (nếu khác email), edomain = domain Windows, pin = vân tay chứng chỉ đã tin cậy thủ công. VietHub chỉ đọc và gửi thư.
+
+    fun isEws(ctx: Context) = sp(ctx).getString("kind", "pop") == "ews"
+    fun ewsUser(ctx: Context) = sp(ctx).getString("euser", "").orEmpty()
+    fun ewsDomain(ctx: Context) = sp(ctx).getString("edomain", "").orEmpty()
+    fun ewsPin(ctx: Context) = sp(ctx).getString("pin", "").orEmpty()
+
+    /** Địa chỉ máy chủ như người dùng đã nhập: host, thêm :cổng nếu khác 443, thêm đường dẫn nếu khác mặc định. */
+    fun ewsServerText(ctx: Context): String {
+        val p = sp(ctx)
+        val port = p.getInt("port", 443)
+        val path = p.getString("ewsPath", "/EWS/Exchange.asmx").orEmpty()
+        return p.getString("host", "").orEmpty() + (if (port != 443) ":$port" else "") + (if (path != "/EWS/Exchange.asmx" && path.isNotEmpty()) path else "")
+    }
+
+    fun ewsCfg(ctx: Context): EwsClient.Cfg? {
+        val p = sp(ctx)
+        if (p.getString("kind", "pop") != "ews") return null
+        val host = p.getString("host", "").orEmpty()
+        val email = p.getString("user", "").orEmpty()
+        val enc = p.getString("pass", "").orEmpty()
+        if (host.isBlank() || email.isBlank() || enc.isBlank()) return null
+        val pass = MailCrypt.dec(enc) ?: return null
+        val c = EwsClient.Cfg()
+        c.host = host
+        c.port = p.getInt("port", 443)
+        c.path = p.getString("ewsPath", "/EWS/Exchange.asmx") ?: "/EWS/Exchange.asmx"
+        c.email = email
+        c.user = p.getString("euser", "").orEmpty()
+        c.domain = p.getString("edomain", "").orEmpty()
+        c.pass = pass
+        c.pin = p.getString("pin", "").orEmpty()
+        return c
+    }
+
+    /** Lưu hộp thư Exchange. pass rỗng = giữ mật khẩu cũ. Đổi từ POP sang Exchange thì bỏ thư POP đã tải để khỏi trùng. */
+    fun saveEws(ctx: Context, email: String, pass: String, server: String, domain: String, username: String, pin: String, minutes: Int) {
+        val p = sp(ctx)
+        val sc = EwsClient.Cfg()
+        EwsClient.parseServer(sc, server)
+        val fromPop = p.getString("kind", "pop") != "ews"
+        if (fromPop) clearLocal(ctx)
+        val changed = fromPop || p.getString("host", "") != sc.host || p.getString("user", "") != email ||
+            p.getString("euser", "") != username || p.getString("edomain", "") != domain
+        val e = p.edit().putString("kind", "ews").putString("host", sc.host).putInt("port", sc.port).putString("ewsPath", sc.path)
+            .putString("user", email).putString("euser", username).putString("edomain", domain).putString("pin", pin).putInt("minutes", minutes)
+        if (pass.isNotEmpty()) e.putString("pass", MailCrypt.enc(pass))
+        if (fromPop) e.putBoolean("histAll", false)      // lần đầu chỉ lấy 30 ngày gần đây cho nhanh
+        if (changed || pass.isNotEmpty()) e.putBoolean("authFail", false)
+        if (changed) e.putString("seen", "[]").putBoolean("init", false).putString("err", "").putInt("gen", p.getInt("gen", 0) + 1)
+        e.apply()
+        schedule(ctx, true)
+    }
+
+    /** Thử đăng nhập Exchange (không tải thư). Trả về câu kết quả, bắt đầu bằng "Kết nối thành công" nếu ổn. */
+    fun testEws(email: String, pass: String, server: String, domain: String, username: String, pin: String): String =
+        try {
+            val c = EwsClient.Cfg()
+            EwsClient.parseServer(c, server)
+            c.email = email; c.user = username; c.domain = domain; c.pass = pass; c.pin = pin
+            if (c.host.isBlank()) "Nhập địa chỉ máy chủ."
+            else {
+                val n = EwsClient(c).use { it.ping() }
+                if (n >= 0) "Kết nối thành công: Hộp thư đến có $n thư." else "Kết nối thành công."
+            }
+        } catch (e: Exception) { explain(e) }
+
+    /** Lấy vân tay SHA-256 chứng chỉ của máy chủ (chưa kiểm tra tin cậy). Trả về (vân tay, lỗi). */
+    fun fingerprint(server: String): Pair<String?, String?> =
+        try {
+            val c = EwsClient.Cfg()
+            EwsClient.parseServer(c, server)
+            if (c.host.isBlank()) null to "Nhập địa chỉ máy chủ trước."
+            else EwsClient.fetchFingerprint(c.host, c.port) to null
+        } catch (e: Exception) { null to explain(e) }
+
+    private fun h16(id: String) = md5(id).take(16)
+
+    /** Đồng bộ Hộp thư đến qua EWS: cùng cách làm với POP3 (danh sách "đã thấy", thư mới nhất trước, mỗi lượt có hạn mức). */
+    private fun syncEws(app: Context): String? {
+        val c = ewsCfg(app) ?: return "Chưa thêm hộp thư"
+        val p = sp(app)
+        // sai mật khẩu thì dừng tự thử lại: thử liên tục có thể làm khoá tài khoản miền của công ty
+        if (p.getBoolean("authFail", false)) return p.getString("err", "").orEmpty().ifBlank { "Sai tên đăng nhập hoặc mật khẩu. Vào Cài đặt > Hộp thư để nhập lại." }
+        if (running) return null
+        running = true
+        var rerun = false
+        try {
+            val gen = p.getInt("gen", 0)
+            val seen = HashSet<String>()
+            try { val a = JSONArray(p.getString("seen", "[]")); for (i in 0 until a.length()) seen.add(a.getString(i)) } catch (e: Exception) { }
+            val first = !p.getBoolean("init", false)          // lần đầu / đang quét lại: thư để ở trạng thái đã đọc, không báo
+            val histAll = p.getBoolean("histAll", false)
+            val limit = p.getInt("maxMb", 10) * 1_000_000L
+            val auto = p.getBoolean("autoFull", false)
+            val plain = p.getBoolean("viewPlain", false)
+            val fresh2 = ArrayList<String>()
+            EwsClient(c).use { s ->
+                val lst = s.list(if (first && histAll) 3000 else if (first) 400 else 100)
+                val items = lst.items
+                val fresh = items.filter { h16(it.id) !in seen }
+                val batch = if (first) 200 else 50
+                val cut = System.currentTimeMillis() - 30L * 86_400_000L
+                val done = HashSet<String>()
+                var handled = 0
+                var stopOld = false
+                for (m in fresh) {
+                    val h = h16(m.id)
+                    if (stopOld) { done.add(h); continue }
+                    if (handled >= batch) break
+                    try {
+                        val key = "mail:" + m.id
+                        if (NotifStore.hasKey(app, key)) { done.add(h); continue }
+                        // danh sách đã xếp mới nhất trước: gặp thư quá 30 ngày thì phần còn lại cũng cũ hơn
+                        if (first && !histAll && m.date in 1 until cut) { stopOld = true; done.add(h); continue }
+                        handled++
+                        val big = m.size > limit
+                        val raw = if (big) s.headers(m.id) else String(s.mime(m.id), Charsets.ISO_8859_1)
+                        val note = add(app, key, MailParse.parse(raw), first || m.read, if (big) m.size else 0L)
+                        if (note != null && !m.read) fresh2.add(note)
+                        if (auto && !big) try { saveLocal(app, m.id, raw, plain) } catch (e: IOException) { }
+                        done.add(h)
+                    } catch (e: EwsClient.AuthException) { throw e
+                    } catch (e: EwsClient.EwsException) { if (e.code == "ErrorItemNotFound") done.add(h) else throw e
+                    } catch (e: IOException) { throw e
+                    } catch (e: Exception) { done.add(h) }
+                }
+                val remaining = fresh.any { h16(it.id) !in done }
+                val keep = JSONArray()
+                for (m in items) { val h = h16(m.id); if (h in seen || h in done) keep.put(h) }
+                val ed = p.edit().putInt("total", if (lst.total >= 0) lst.total else items.size).putLong("last", System.currentTimeMillis()).putString("err", "")
+                // cài đặt đổi giữa chừng (quét lại): không ghi đè danh sách "đã thấy", chạy lại ngay sau đó
+                if (p.getInt("gen", 0) == gen) ed.putString("seen", keep.toString()).putBoolean("init", !(first && remaining)) else rerun = true
+                ed.apply()
+            }
+            if (!first && fresh2.isNotEmpty() && p.getBoolean("notifyNew", true)) notifyNew(app, fresh2)
+            return null
+        } catch (e: EwsClient.AuthException) {
+            val msg = explain(e)
+            p.edit().putString("err", msg).putBoolean("authFail", true).apply()
+            return msg
+        } catch (e: Exception) {
+            val msg = explain(e)
+            p.edit().putString("err", msg).apply()
+            return msg
+        } finally {
+            running = false
+            if (rerun) Thread { sync(app) }.start()
+        }
+    }
+
     // ---------- gửi thư (SMTP) ----------
 
     class SmtpCfg(val host: String, val port: Int, val sec: String, val user: String, val pass: String, val from: String)
@@ -287,7 +449,7 @@ object Mail {
     fun smtpSec(ctx: Context) = sp(ctx).getString("smtpSec", "ssl") ?: "ssl"
     fun smtpSame(ctx: Context) = sp(ctx).getBoolean("smtpSame", true)
     fun smtpUser(ctx: Context) = sp(ctx).getString("smtpUser", "").orEmpty()
-    fun smtpFrom(ctx: Context) = sp(ctx).getString("from", "").orEmpty()
+    fun smtpFrom(ctx: Context) = if (isEws(ctx)) sp(ctx).getString("user", "").orEmpty() else sp(ctx).getString("from", "").orEmpty()
 
     fun saveOut(ctx: Context, host: String, port: Int, sec: String, same: Boolean, user: String, pass: String, from: String) {
         val e = sp(ctx).edit().putString("smtpHost", host).putInt("smtpPort", port).putString("smtpSec", sec)
@@ -310,19 +472,26 @@ object Mail {
         return SmtpCfg(host, p.getInt("smtpPort", 465), p.getString("smtpSec", "ssl") ?: "ssl", user, pass, from)
     }
 
-    fun smtpConfigured(ctx: Context) = smtpCfg(ctx) != null
+    fun smtpConfigured(ctx: Context) = isEws(ctx) || smtpCfg(ctx) != null
 
     /** Trả lời một thư. meta = "địa chỉ\ntiêu đề\nMessage-ID" của thư gốc. Trả về null nếu gửi được, hoặc câu lỗi. */
     fun reply(ctx: Context, meta: String, text: String): String? {
-        val c = smtpCfg(ctx) ?: return "Chưa cài đặt gửi thư (SMTP). Vào Cài đặt > Hộp thư."
+        val ews = ewsCfg(ctx)
+        val c = smtpCfg(ctx)
+        if (ews == null && c == null) return "Chưa cài đặt gửi thư (SMTP). Vào Cài đặt > Hộp thư."
         val p = meta.split("\n")
         val to = p.getOrNull(0).orEmpty().trim()
         if (!to.contains("@")) return "Thư này không có địa chỉ người gửi để trả lời."
         val sub = p.getOrNull(1).orEmpty().trim().ifBlank { "(Không có tiêu đề)" }
         val subject = if (sub.startsWith("Re:", true)) sub else "Re: $sub"
         return try {
-            val data = MailSend.build(c.from, to, subject, text, p.getOrNull(2).orEmpty().trim())
-            Smtp(c.host, c.port, c.sec).use { s -> s.login(c.user, c.pass); s.send(c.from, to, data) }
+            if (ews != null) {
+                val data = MailSend.build(ews.email, to, subject, text, p.getOrNull(2).orEmpty().trim())
+                EwsClient(ews).use { it.sendMail(data.toByteArray(Charsets.ISO_8859_1)) }
+            } else if (c != null) {
+                val data = MailSend.build(c.from, to, subject, text, p.getOrNull(2).orEmpty().trim())
+                Smtp(c.host, c.port, c.sec).use { s -> s.login(c.user, c.pass); s.send(c.from, to, data) }
+            }
             null
         } catch (e: Exception) { explain(e) }
     }
@@ -380,10 +549,17 @@ object Mail {
     /** Gửi thư trả lời HTML có ảnh nhúng và tệp đính kèm (từ màn hình soạn thư). Trả về null nếu thành công, ngược lại là lời báo lỗi. */
     fun sendRich(ctx: Context, to: List<String>, cc: List<String>, subject: String, text: String, html: String,
                  inlines: List<MailSend.Part>, atts: List<MailSend.Part>, inReplyTo: String): String? {
-        val c = smtpCfg(ctx) ?: return "Chưa cài đặt gửi thư (SMTP). Vào Cài đặt > Hộp thư."
+        val ews = ewsCfg(ctx)
+        val c = smtpCfg(ctx)
+        if (ews == null && c == null) return "Chưa cài đặt gửi thư (SMTP). Vào Cài đặt > Hộp thư."
         return try {
-            val data = MailSend.buildMime(c.from, to, cc, subject, text, html, inlines, atts, inReplyTo)
-            Smtp(c.host, c.port, c.sec).use { s -> s.login(c.user, c.pass); s.send(c.from, to + cc, data) }
+            if (ews != null) {
+                val data = MailSend.buildMime(ews.email, to, cc, subject, text, html, inlines, atts, inReplyTo)
+                EwsClient(ews).use { it.sendMail(data.toByteArray(Charsets.ISO_8859_1)) }
+            } else if (c != null) {
+                val data = MailSend.buildMime(c.from, to, cc, subject, text, html, inlines, atts, inReplyTo)
+                Smtp(c.host, c.port, c.sec).use { s -> s.login(c.user, c.pass); s.send(c.from, to + cc, data) }
+            }
             null
         } catch (e: Exception) { explain(e) }
     }
@@ -408,12 +584,23 @@ object Mail {
         val eml = File(dir, "message.eml")
         try {
             if (!eml.exists()) {
-                val c = cfg(app) ?: return null to "Chưa thêm hộp thư."
-                val raw = Pop3(c.host, c.port, c.sec).use { s ->
-                    s.login(c.user, c.pass)
-                    val n = s.uidl().entries.firstOrNull { it.value == uid }?.key
-                        ?: return null to "Thư không còn trên máy chủ (đã bị xoá hoặc chuyển đi)."
-                    s.retr(n, 25_000_000)
+                val raw: String
+                if (isEws(app)) {
+                    val ec = ewsCfg(app) ?: return null to "Chưa thêm hộp thư."
+                    raw = try {
+                        String(EwsClient(ec).use { it.mime(uid) }, Charsets.ISO_8859_1)
+                    } catch (e: EwsClient.EwsException) {
+                        if (e.code == "ErrorItemNotFound") return null to "Thư không còn trên máy chủ (đã bị xoá hoặc chuyển đi)."
+                        throw e
+                    }
+                } else {
+                    val c = cfg(app) ?: return null to "Chưa thêm hộp thư."
+                    raw = Pop3(c.host, c.port, c.sec).use { s ->
+                        s.login(c.user, c.pass)
+                        val n = s.uidl().entries.firstOrNull { it.value == uid }?.key
+                            ?: return null to "Thư không còn trên máy chủ (đã bị xoá hoặc chuyển đi)."
+                        s.retr(n, 25_000_000)
+                    }
                 }
                 dir.mkdirs()
                 eml.writeText(raw, Charsets.ISO_8859_1)
@@ -431,7 +618,35 @@ object Mail {
         } catch (e: Exception) { return null to explain(e) }
     }
 
+    /** true nếu lỗi do chứng chỉ máy chủ chưa được Android tin cậy (thường là CA nội bộ của công ty). */
+    fun certError(e: Throwable?): Boolean {
+        var t = e
+        var n = 0
+        while (t != null && n < 8) {
+            if (t is java.security.cert.CertificateException || t is java.security.cert.CertPathValidatorException) return true
+            t = t.cause; n++
+        }
+        return false
+    }
+
+    private fun ewsMsg(e: EwsClient.EwsException): String = when (e.code) {
+        "http404" -> "Không thấy dịch vụ EWS ở địa chỉ này (404). Kiểm tra lại ô Máy chủ, hoặc nhập đủ dạng https://mail.congty.vn/EWS/Exchange.asmx."
+        "http403" -> "Máy chủ cấm truy cập EWS (403). Có thể IT công ty đã tắt EWS cho tài khoản này."
+        "ErrorAccessDenied" -> "Tài khoản không có quyền truy cập hộp thư này."
+        "ErrorInvalidServerVersion" -> "Máy chủ Exchange không hỗ trợ phiên bản EWS mà VietHub yêu cầu (cần Exchange 2010 SP2 trở lên)."
+        "ErrorServerBusy", "ErrorMailboxStoreUnavailable", "ErrorMailboxMoveInProgress" -> "Máy chủ Exchange đang bận hoặc hộp thư chưa sẵn sàng. Thử lại sau."
+        "ErrorItemNotFound" -> "Thư không còn trên máy chủ."
+        "ErrorSendAsDenied" -> "Máy chủ không cho gửi với địa chỉ này. Kiểm tra Email có đúng địa chỉ hộp thư chính."
+        "authscheme" -> "Máy chủ chỉ cho đăng nhập kiểu Kerberos/Negotiate, VietHub chưa hỗ trợ. Nhờ IT bật Basic hoặc NTLM cho EWS."
+        "nomime" -> "Máy chủ không trả nội dung thư."
+        else -> "Máy chủ Exchange báo lỗi: " + (e.message ?: e.code)
+    }
+
     private fun explain(e: Exception): String = when {
+        e is EwsClient.AuthException -> "Sai tên đăng nhập hoặc mật khẩu Exchange (hoặc tài khoản bị khoá). VietHub dừng tự thử lại để tránh khoá tài khoản: vào Cài đặt > Hộp thư để nhập lại."
+        e is EwsClient.EwsException -> ewsMsg(e)
+        e is javax.net.ssl.SSLException && certError(e) -> "Chứng chỉ của máy chủ chưa được tin cậy (thường là chứng chỉ nội bộ công ty). Trong Cài đặt > Hộp thư > Exchange, bấm “Tin cậy chứng chỉ máy chủ”."
+        e is IOException && e.message == "ntlm-handshake" -> "Máy chủ không hoàn tất bước đăng nhập NTLM. Thử lại, hoặc nhờ IT bật Basic cho EWS."
         e is UnknownHostException -> "Không tìm thấy máy chủ. Kiểm tra lại địa chỉ."
         e is SocketTimeoutException -> "Hết thời gian chờ. Kiểm tra cổng, mạng hoặc VPN của công ty."
         e is SSLPeerUnverifiedException -> "Chứng chỉ của máy chủ không khớp với địa chỉ đã nhập."

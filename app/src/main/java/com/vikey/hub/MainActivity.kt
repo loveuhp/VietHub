@@ -881,7 +881,7 @@ class MainActivity : Activity() {
             !enabled -> "Bật quyền đọc thông báo để bắt đầu gom."
             query.isNotEmpty() -> "Không có thông báo phù hợp."
             filter == "mail" -> when {
-                !Mail.configured(this) -> "Chưa thêm hộp thư.\nChạm đây để mở Cài đặt, mục Tin nhắn > Hộp thư (POP3)."
+                !Mail.configured(this) -> "Chưa thêm hộp thư.\nChạm đây để mở Cài đặt, mục Tin nhắn > Hộp thư (POP3 hoặc Exchange)."
                 Mail.lastError(this).isNotEmpty() -> "Chưa tải được thư:\n" + Mail.lastError(this)
                 else -> "Chưa có thư nào.\nVietHub kiểm tra hộp thư mỗi " + (if (Mail.pushOn(this)) (Mail.pushSec(this) / 60).coerceAtLeast(1) else Mail.minutes(this).coerceAtLeast(15)) + " phút.\nKéo xuống để làm mới."
             }

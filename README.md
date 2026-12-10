@@ -1,4 +1,4 @@
-# VietHub by HuyArs 1.77 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
+# VietHub by HuyArs 1.78 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
 
 Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đẩy lên GitHub để Actions tự build APK.
 
@@ -18,6 +18,11 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 
 Lần đầu: mở VietHub -> chạm khung cam -> bật "VietHub" trong "Truy cập thông báo". Nếu Android 13+ chặn
 (cài ngoài CH Play): Cài đặt > Ứng dụng > VietHub > ⋮ > Cho phép cài đặt bị hạn chế.
+
+## Mới trong 1.78
+- Thêm hộp thư Exchange riêng của công ty (kiểu Edison Mail): Cài đặt > Tin nhắn > “Thêm hộp thư Exchange” với Email, Mật khẩu, Máy chủ, Domain, Tên đăng nhập; đồng bộ Hộp thư đến, đọc thư, trả lời và soạn thư mới qua EWS (HTTPS, đăng nhập Basic hoặc NTLMv2 có hỗ trợ Extended Protection).
+- Exchange: có nút Thử kết nối, tin cậy chứng chỉ nội bộ của công ty bằng vân tay SHA-256, và tự dừng thử lại khi sai mật khẩu để không làm khoá tài khoản. VietHub chỉ đọc và gửi thư, không xoá thư trên máy chủ.
+- VietHub vẫn dùng một hộp thư duy nhất: thêm Exchange sẽ thay hộp thư POP3 hiện tại (và ngược lại), các thư đã tải của hộp thư cũ được dọn đi.
 
 ## Mới trong 1.77
 - Thiết kế lại độ cao thanh nút ở đáy: Quay lại / Trả lời / Chuyển tiếp (màn hình đọc thư) và Huỷ / Gửi (màn hình soạn thư) cao bằng thanh “Đọc hết / Xoá tất cả” (thanh 46dp, mỗi nút cao 38dp), thay cho kiểu thấp 36dp trước đó.
