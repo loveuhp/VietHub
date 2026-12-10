@@ -150,7 +150,11 @@ class MailComposeActivity : Activity() {
         who.addView(tv("Cc", 13.5f, ui.blue, true).apply { setPadding(px(10), px(6), px(2), px(6)); setOnClickListener { ccRow.visibility = View.VISIBLE; ccEt.requestFocus() } })
         head.addView(who)
         val toRow = field("Tới:", "người nhận", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS or InputType.TYPE_TEXT_FLAG_MULTI_LINE, true)
-        toEt = toRow.second; if (!fwd && !isNew) toEt.setText(addr) else toEt.requestFocus()
+        toEt = toRow.second
+        val presetTo = if (isNew) intent.getStringExtra("to").orEmpty().trim() else ""
+        if (!fwd && !isNew) toEt.setText(addr)
+        else if (presetTo.isNotEmpty()) { toEt.setText(presetTo); subjEt.requestFocus() }   // "Gửi thư mới" từ một địa chỉ email: người nhận điền sẵn
+        else toEt.requestFocus()
         head.addView(toRow.first)
         val cr = field("Cc:", "cách nhau bằng dấu phẩy", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS or InputType.TYPE_TEXT_FLAG_MULTI_LINE, true)
         ccRow = cr.first; ccEt = cr.second; ccRow.visibility = View.GONE

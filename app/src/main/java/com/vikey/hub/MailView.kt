@@ -112,7 +112,7 @@ class MailViewActivity : Activity() {
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         col.addView(tv(item.title, 15.5f, ui.tx, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
         val addr = meta.getOrNull(0)?.takeIf { it.contains("@") }.orEmpty()
-        if (addr.isNotEmpty()) col.addView(tv(addr, 12.5f, ui.gray, false).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+        if (addr.isNotEmpty()) col.addView(tv(addr, 12.5f, ui.gray, false).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END; linkify(this) })
         col.addView(tv(SimpleDateFormat("EEEE, dd/MM/yyyy HH:mm", Locale("vi")).format(Date(item.time)), 12.5f, ui.gray, false))
         who.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
         head.addView(who)
@@ -162,6 +162,10 @@ class MailViewActivity : Activity() {
             webViewClient = object : WebViewClient() {
                 // chỉ mở liên kết khi người dùng chạm (tránh trang tự chuyển hướng); mở bằng ứng dụng ngoài, không điều hướng trong thư
                 override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
+                    if (r.url.scheme.equals("mailto", true)) {
+                        if (r.hasGesture()) emailMenu(r.url.schemeSpecificPart.substringBefore('?').trim())
+                        return true
+                    }
                     if (r.hasGesture()) try { startActivity(Intent(Intent.ACTION_VIEW, r.url)) } catch (e: Exception) { }
                     return true
                 }
@@ -192,9 +196,64 @@ class MailViewActivity : Activity() {
         }.start()
     }
 
+    private val EMAIL = Regex("[A-Za-z0-9._%+\\-]+@[A-Za-z0-9\\-]+(?:\\.[A-Za-z0-9\\-]+)+")
+
+    /** Biến địa chỉ email trong một dòng chữ thành liên kết chạm được (hiện menu Sao chép / Gửi thư mới). */
+    private fun linkify(t: TextView) {
+        val sp = android.text.SpannableString(t.text)
+        var any = false
+        for (m in EMAIL.findAll(t.text)) {
+            any = true
+            val a = m.value
+            sp.setSpan(object : android.text.style.ClickableSpan() {
+                override fun onClick(w: View) { emailMenu(a) }
+                override fun updateDrawState(ds: android.text.TextPaint) { ds.color = ui.blue; ds.isUnderlineText = false }
+            }, m.range.first, m.range.last + 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        if (!any) return
+        t.text = sp
+        t.movementMethod = android.text.method.LinkMovementMethod.getInstance()
+        t.highlightColor = Color.TRANSPARENT
+    }
+
+    /** Biến email nằm trong chữ của thân thư (ngoài thẻ <a>, <script>, <style>) thành liên kết mailto. */
+    private fun linkEmails(h: String): String {
+        val sb = StringBuilder(h.length + 256)
+        var inA = 0
+        var skip = 0
+        for (m in Regex("<[^>]*>|[^<]+|<").findAll(h)) {
+            val s = m.value
+            if (s.startsWith("<")) {
+                val l = s.lowercase()
+                when {
+                    l.startsWith("<a ") || l == "<a>" -> inA++
+                    l.startsWith("</a") -> if (inA > 0) inA--
+                    l.startsWith("<script") || l.startsWith("<style") -> skip++
+                    l.startsWith("</script") || l.startsWith("</style") -> if (skip > 0) skip--
+                }
+                sb.append(s)
+            } else if (inA > 0 || skip > 0) sb.append(s)
+            else sb.append(EMAIL.replace(s) { r -> "<a href=\"mailto:" + r.value + "\">" + r.value + "</a>" })
+        }
+        return sb.toString()
+    }
+
+    /** Chạm một địa chỉ email: chọn Sao chép hoặc Gửi thư mới cho địa chỉ đó. */
+    private fun emailMenu(addr: String) {
+        if (addr.isBlank()) return
+        AlertDialog.Builder(this, theme()).setTitle(addr)
+            .setItems(arrayOf("Sao chép email", "Gửi thư mới")) { _, which ->
+                if (which == 0) {
+                    (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager)
+                        .setPrimaryClip(android.content.ClipData.newPlainText("email", addr))
+                    Toast.makeText(this, "Đã sao chép $addr", Toast.LENGTH_SHORT).show()
+                } else startActivity(Intent(this, MailComposeActivity::class.java).putExtra("mode", "new").putExtra("to", addr))
+            }.show()
+    }
+
     /** Khi chưa tải được bản đầy đủ thì vẫn cho đọc bản chữ đã lưu. */
     private fun showText(t: String) {
-        html = wrap("<pre>" + TextUtils.htmlEncode(t.ifBlank { "(Không có nội dung)" }) + "</pre>", pcMode)
+        html = wrap(linkEmails("<pre>" + TextUtils.htmlEncode(t.ifBlank { "(Không có nội dung)" }) + "</pre>"), pcMode)
         web.loadDataWithBaseURL("about:blank", html, "text/html", "utf-8", null)
     }
 
@@ -223,6 +282,7 @@ class MailViewActivity : Activity() {
         if (asHtml) for (f in m.files) if (f.cid.isNotEmpty() && f.type.startsWith("image/") && f.size <= 3_000_000L) {
             try { body = body.replace("cid:" + f.cid, "data:" + f.type + ";base64," + Base64.encodeToString(f.file.readBytes(), Base64.NO_WRAP), ignoreCase = true) } catch (e: Exception) { }
         }
+        body = linkEmails(body)
         html = wrap(body, pcMode)
         web.settings.layoutAlgorithm = if (pcMode) WebSettings.LayoutAlgorithm.NORMAL else WebSettings.LayoutAlgorithm.TEXT_AUTOSIZING
         web.settings.blockNetworkLoads = !allowRemote
@@ -237,8 +297,8 @@ class MailViewActivity : Activity() {
     private fun show(m: Mail.FullMail) {
         status.visibility = View.GONE
         full = m
-        if (m.to.isNotBlank()) { toLine.text = "Tới: " + m.to; toLine.visibility = View.VISIBLE }
-        if (m.cc.isNotBlank()) { ccLine.text = "Cc: " + m.cc; ccLine.visibility = View.VISIBLE }
+        if (m.to.isNotBlank()) { toLine.text = "Tới: " + m.to; linkify(toLine); toLine.visibility = View.VISIBLE }
+        if (m.cc.isNotBlank()) { ccLine.text = "Cc: " + m.cc; linkify(ccLine); ccLine.visibility = View.VISIBLE }
         render(m)
 
         val atts = m.files.filter { !it.inline }
