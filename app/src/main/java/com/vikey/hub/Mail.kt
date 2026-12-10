@@ -269,7 +269,7 @@ object Mail {
         val full = buildString {
             append(subject); append("\n\n")
             append(m.body.ifBlank { "(Thư không có nội dung chữ)" })
-            if (m.attach.isNotEmpty()) { append("\n\n📎 "); append(m.attach.joinToString(", ")) }
+            if (m.attach.isNotEmpty()) { append("\n"); for (a in m.attach) { append("\n"); append(FileIcons.emoji(a)); append(" "); append(a) } }
             if (big > 0) { append("\n\n⚠ Thư lớn ("); append("%.1f".format(big / 1_000_000.0)); append(" MB) vượt giới hạn đồng bộ nên mới tải phần đầu. Mở thư đầy đủ để tải về.") }
         }
         val now = System.currentTimeMillis()

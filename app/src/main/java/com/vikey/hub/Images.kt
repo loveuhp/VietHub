@@ -60,11 +60,67 @@ object Images {
 
     fun saveBitmap(ctx: Context, b: Bitmap): String = save(ctx, b)
 
-    /** Ảnh thu nhỏ bên phải thông báo: chỉ lấy khi không vuông (ảnh vuông thường là avatar). */
-    fun fromLargeIcon(ctx: Context, n: Notification): String = try {
+    /**
+     * Biểu tượng lớn có phải ảnh bài đăng (chứ không phải avatar) không: chỉ khi rõ ràng không vuông (dài hơn ít nhất 30%)
+     * và đủ lớn. Avatar luôn vuông / tròn nên không bao giờ lọt vào đây.
+     */
+    fun looksLikePicture(b: Bitmap): Boolean =
+        minOf(b.width, b.height) >= 120 && maxOf(b.width, b.height) * 10 >= minOf(b.width, b.height) * 13
+
+    /**
+     * Ảnh thu nhỏ bên phải thông báo gốc. Ứng dụng nhắn tin / mạng xã hội (Zalo, Facebook, Messenger, Telegram, SMS...) luôn đặt AVATAR
+     * người gửi ở biểu tượng lớn nên không bao giờ lấy làm ảnh bài viết. Ứng dụng khác chỉ lấy khi ảnh không vuông và không trùng avatar.
+     */
+    fun fromLargeIcon(ctx: Context, n: Notification, pkg: String, avatars: List<Bitmap>): String = try {
         val b = n.getLargeIcon()?.loadDrawable(ctx)?.let { toBitmap(it) }
-        if (b != null && b.width >= 96 && Math.abs(b.width - b.height) > b.height / 8) save(ctx, b) else ""
+        if (b != null && !Avatars.isPeople(pkg) && looksLikePicture(b) && !isAvatar(b, avatars)) save(ctx, b) else ""
     } catch (e: Exception) { "" }
+
+    // ---- nhận diện avatar để không bao giờ dùng avatar làm ảnh bài viết ----
+
+    /** Bản thu nhỏ 16x16 (cắt vuông ở giữa, nền trắng) để so sánh hai ảnh có giống nhau không. */
+    private fun look(src0: Bitmap): IntArray {
+        val src: Bitmap = (if (src0.config == Bitmap.Config.HARDWARE) src0.copy(Bitmap.Config.ARGB_8888, false) else src0) ?: return IntArray(256)
+        val side = minOf(src.width, src.height)
+        val from = android.graphics.Rect((src.width - side) / 2, (src.height - side) / 2, (src.width + side) / 2, (src.height + side) / 2)
+        val o = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888)
+        val c = Canvas(o)
+        c.drawColor(android.graphics.Color.WHITE)
+        c.drawBitmap(src, from, android.graphics.Rect(0, 0, 16, 16), android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
+        val px = IntArray(256)
+        o.getPixels(px, 0, 16, 0, 0, 16, 16)
+        return px
+    }
+
+    private fun sameLook(a: Bitmap, b: Bitmap): Boolean = try {
+        val x = look(a); val y = look(b)
+        var diff = 0L
+        for (i in x.indices) diff += Math.abs(android.graphics.Color.red(x[i]) - android.graphics.Color.red(y[i])) +
+            Math.abs(android.graphics.Color.green(x[i]) - android.graphics.Color.green(y[i])) +
+            Math.abs(android.graphics.Color.blue(x[i]) - android.graphics.Color.blue(y[i]))
+        diff / (x.size * 3L) < 20
+    } catch (e: Exception) { false }
+
+    fun isAvatar(b: Bitmap, avatars: List<Bitmap>): Boolean = avatars.any { it !== b && sameLook(b, it) }
+
+    /** Mọi ảnh trong thông báo có thể là avatar / biểu tượng: biểu tượng lớn, ảnh người gửi từng tin, biểu tượng của chính ứng dụng. */
+    @Suppress("DEPRECATION")
+    fun avatarsOf(ctx: Context, n: Notification, ex: Bundle, pkg: String): List<Bitmap> {
+        val out = ArrayList<Bitmap>()
+        // biểu tượng lớn dạng chữ nhật của ứng dụng không phải nhắn tin là ảnh bài đăng, không tính là avatar
+        val people = Avatars.isPeople(pkg)
+        try { n.getLargeIcon()?.loadDrawable(ctx)?.let { d -> toBitmap(d)?.let { if (people || !looksLikePicture(it)) out.add(it) } } } catch (e: Exception) { }
+        try { ex.getParcelable<Bitmap>(Notification.EXTRA_LARGE_ICON)?.let { if (people || !looksLikePicture(it)) out.add(it) } } catch (e: Exception) { }
+        if (Build.VERSION.SDK_INT >= 28) for (key in listOf(Notification.EXTRA_MESSAGES, Notification.EXTRA_HISTORIC_MESSAGES)) try {
+            val arr = ex.getParcelableArray(key) ?: continue
+            for (m in Notification.MessagingStyle.Message.getMessagesFromBundleArray(arr)) {
+                val d = m.senderPerson?.icon?.loadDrawable(ctx) ?: continue
+                toBitmap(d)?.let { out.add(it) }
+            }
+        } catch (e: Exception) { }
+        try { toBitmap(ctx.packageManager.getApplicationIcon(pkg))?.let { out.add(it) } } catch (e: Exception) { }
+        return out
+    }
 
     private fun toBitmap(d: android.graphics.drawable.Drawable): Bitmap? {
         if (d is BitmapDrawable && d.bitmap != null) return d.bitmap
@@ -103,17 +159,17 @@ object Images {
 
     /** Lấy ảnh của thông báo (nếu có) và lưu lại. Gọi ở luồng nền. Trả về tên file hoặc rỗng. */
     @Suppress("DEPRECATION")
-    fun extract(ctx: Context, ex: Bundle): String {
+    fun extract(ctx: Context, ex: Bundle, avatars: List<Bitmap> = emptyList()): String {
         // 1. Ảnh lớn của thông báo (BigPictureStyle: bài đăng, ảnh gửi kèm)
         try {
             val p = ex.getParcelable<Bitmap>(Notification.EXTRA_PICTURE)
-            if (p != null) return save(ctx, p)
+            if (p != null && !isAvatar(p, avatars)) return save(ctx, p)
         } catch (e: Exception) { }
         if (Build.VERSION.SDK_INT >= 31) try {
             val ic = ex.getParcelable<Icon>(Notification.EXTRA_PICTURE_ICON)
             val d = ic?.loadDrawable(ctx)
             val b = if (d != null) toBitmap(d) else null
-            if (b != null) return save(ctx, b)
+            if (b != null && !isAvatar(b, avatars)) return save(ctx, b)
         } catch (e: Exception) { lastErr = "EXTRA_PICTURE_ICON: ${e.javaClass.simpleName} ${e.message}" }
         // 2. Ảnh gắn vào từng tin trong cuộc trò chuyện: lấy tin ảnh mới nhất
         try {
@@ -125,6 +181,7 @@ object Images {
                     val mime = m.dataMimeType.orEmpty()
                     if (!mime.startsWith("image/")) continue
                     val b = fromUri(ctx, uri) ?: continue
+                    if (isAvatar(b, avatars)) continue
                     return save(ctx, b)
                 }
             }
@@ -167,34 +224,43 @@ object Images {
         try { latch.await(4, java.util.concurrent.TimeUnit.SECONDS) } catch (e: InterruptedException) { }
         if (found.isEmpty()) return null
         val sorted = found.sortedByDescending { it.width.toLong() * it.height }
-        val pic = sorted.firstOrNull { minOf(it.width, it.height) >= 200 && maxOf(it.width, it.height) >= 300 && (!squarish(it) || minOf(it.width, it.height) >= 360) }
+        // ảnh vuông chỉ là ảnh bài đăng khi rất lớn, hoặc lớn hơn hẳn một ảnh vuông nhỏ khác (chính là avatar); một ảnh vuông đơn lẻ là avatar
+        val smallestSquare = sorted.filter { squarish(it) && minOf(it.width, it.height) in 48..512 }.minByOrNull { minOf(it.width, it.height) }
+        val pic = sorted.firstOrNull {
+            val m = minOf(it.width, it.height)
+            m >= 200 && maxOf(it.width, it.height) >= 300 && (!squarish(it) || m >= 600 ||
+                (m >= 360 && smallestSquare != null && smallestSquare !== it && m >= minOf(smallestSquare.width, smallestSquare.height) * 3 / 2))
+        }
         val ava = sorted.firstOrNull { it !== pic && squarish(it) && minOf(it.width, it.height) in 48..512 }
         return RemoteScan(pic, ava)
     }
 
     /**
      * Ảnh tốt nhất của một thông báo: BigPicture / ảnh trong tin nhắn (cả tin cũ) / nền đồng hồ / ảnh thu nhỏ không vuông
-     * của biểu tượng lớn / ảnh trong giao diện tuỳ biến. Rỗng nếu thông báo không chứa ảnh. Gọi ở luồng nền.
+     * của biểu tượng lớn / ảnh trong giao diện tuỳ biến. Rỗng nếu thông báo không chứa ảnh bài viết. Gọi ở luồng nền.
+     * Ảnh nào giống avatar người gửi hoặc biểu tượng ứng dụng đều bị bỏ: avatar nằm ở bên trái, ảnh bên phải phải là ảnh bài đăng / nhật ký.
      */
     @Suppress("DEPRECATION")
-    fun bestImage(ctx: Context, n: Notification, ex: Bundle): String {
-        extract(ctx, ex).let { if (it.isNotEmpty()) return it }
+    fun bestImage(ctx: Context, n: Notification, ex: Bundle, pkg: String): String {
+        val avatars = avatarsOf(ctx, n, ex, pkg)
+        extract(ctx, ex, avatars).let { if (it.isNotEmpty()) return it }
         if (Build.VERSION.SDK_INT >= 28) try {
             val arr = ex.getParcelableArray(Notification.EXTRA_HISTORIC_MESSAGES)
             if (arr != null) for (m in Notification.MessagingStyle.Message.getMessagesFromBundleArray(arr).reversed()) {
                 val uri = m.dataUri ?: continue
                 if (!m.dataMimeType.orEmpty().startsWith("image/")) continue
                 val b = fromUri(ctx, uri) ?: continue
+                if (isAvatar(b, avatars)) continue
                 return save(ctx, b)
             }
         } catch (e: Exception) { }
         try {
             val w = Notification.WearableExtender(n)
-            w.background?.let { return save(ctx, it) }
-            for (pg in w.pages) pg.extras?.getParcelable<Bitmap>(Notification.EXTRA_PICTURE)?.let { return save(ctx, it) }
+            w.background?.let { if (!isAvatar(it, avatars)) return save(ctx, it) }
+            for (pg in w.pages) pg.extras?.getParcelable<Bitmap>(Notification.EXTRA_PICTURE)?.let { if (!isAvatar(it, avatars)) return save(ctx, it) }
         } catch (e: Exception) { }
-        fromLargeIcon(ctx, n).let { if (it.isNotEmpty()) return it }
-        try { scanRemote(ctx, n)?.picture?.let { return save(ctx, it) } } catch (e: Exception) { }
+        fromLargeIcon(ctx, n, pkg, avatars).let { if (it.isNotEmpty()) return it }
+        try { scanRemote(ctx, n)?.picture?.let { if (!isAvatar(it, avatars)) return save(ctx, it) } } catch (e: Exception) { }
         return ""
     }
 

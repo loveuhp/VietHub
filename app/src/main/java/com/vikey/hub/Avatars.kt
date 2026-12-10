@@ -104,11 +104,12 @@ object Avatars {
         try {
             val d = n.getLargeIcon()?.loadDrawable(ctx)
             val b = if (d != null) toBitmap(d) else null
-            if (b != null && !isAppIcon(ctx, pkg, b)) return b
+            // ứng dụng không phải nhắn tin mà biểu tượng lớn là ảnh chữ nhật: đó là ảnh bài đăng (hiện bên phải), không phải avatar
+            if (b != null && !isAppIcon(ctx, pkg, b) && (isPeople(pkg) || !Images.looksLikePicture(b))) return b
         } catch (e: Exception) { }
         try {
             val b = ex.getParcelable<Bitmap>(Notification.EXTRA_LARGE_ICON)
-            if (b != null && !isAppIcon(ctx, pkg, b)) return b
+            if (b != null && !isAppIcon(ctx, pkg, b) && (isPeople(pkg) || !Images.looksLikePicture(b))) return b
         } catch (e: Exception) { }
         // 2. ảnh của người gửi tin mới nhất trong cuộc trò chuyện
         if (Build.VERSION.SDK_INT >= 28) try {

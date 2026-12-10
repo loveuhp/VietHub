@@ -221,6 +221,40 @@ object NotifStore {
         changed(ctx)
     }
 
+    /**
+     * Chạy một lần sau khi nâng cấp: bỏ những ảnh bên phải đã lưu nhầm là avatar (giống avatar của cuộc trò chuyện, giống biểu tượng ứng dụng,
+     * hoặc ảnh nhỏ kiểu avatar ở thông báo nhật ký Zalo). Bỏ rồi thì dòng không còn ảnh nhầm; ảnh bài viết thật sẽ được lấy lại ở thông báo sau.
+     * Trả về số tin đã sửa.
+     */
+    @Synchronized fun dropAvatarImages(ctx: Context): Int {
+        load(ctx)
+        var n = 0
+        for (it in items) {
+            if (it.img.isEmpty() || it.pkg == Mail.PKG) continue
+            try {
+                val b = Images.load(ctx, it.img, 160) ?: continue
+                val avatars = ArrayList<android.graphics.Bitmap>()
+                Avatars.forConv(ctx, it.pkg, it.title, it.conv)?.let { a -> avatars.add(a) }
+                try {
+                    val d = ctx.packageManager.getApplicationIcon(it.pkg)
+                    val w = maxOf(1, d.intrinsicWidth); val h = maxOf(1, d.intrinsicHeight)
+                    val ib = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+                    d.setBounds(0, 0, w, h); d.draw(android.graphics.Canvas(ib)); avatars.add(ib)
+                } catch (e: Exception) { }
+                var bad = Images.isAvatar(b, avatars)
+                if (!bad && it.pkg.startsWith("com.zing.zalo") && (ZaloDiary.isDiaryTitle(it.title) || Fmt.fold(it.title.trim()) == "zalo")) {
+                    // thông báo nhật ký Zalo không kèm ảnh bài: ảnh nhỏ kiểu avatar chắc chắn không phải ảnh bài (ảnh chụp bài lớn hơn nhiều)
+                    val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    android.graphics.BitmapFactory.decodeFile(Images.file(ctx, it.img).path, o)
+                    if (maxOf(o.outWidth, o.outHeight) in 1..360) bad = true
+                }
+                if (bad) { it.img = ""; n++ }
+            } catch (e: Exception) { }
+        }
+        if (n > 0) changed(ctx)
+        return n
+    }
+
     /** Gắn ảnh (lấy ở luồng nền) vào tin đến mới nhất của thông báo có khoá này. */
     @Synchronized fun setImageById(ctx: Context, id: Long, img: String) {
         load(ctx)

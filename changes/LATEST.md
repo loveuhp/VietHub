@@ -1,4 +1,5 @@
-## Mới trong 1.101
-- Rà lại mọi ứng dụng được gom (Cuộc gọi, Tin nhắn, Facebook / Messenger, TikTok, Zalo, Telegram, các ứng dụng email):
-- Avatar thật: lấy từ biểu tượng lớn, ảnh người gửi (cả tin cũ trong cuộc trò chuyện) và ảnh trong giao diện tuỳ biến của thông báo (TikTok...); bỏ qua ảnh chỉ là biểu tượng của chính ứng dụng để không nhầm với avatar.
-- Hình ảnh: mọi ứng dụng đều thử lấy ít nhất một ảnh nếu thông báo có ảnh (BigPicture, ảnh gắn trong tin nhắn kể cả tin cũ, ảnh nền của thông báo đồng hồ, ảnh thu nhỏ không vuông, ảnh trong giao diện tuỳ biến), hiện ở danh sách và trong cuộc trò chuyện.
+## Mới trong 1.102
+- Ảnh bên phải dòng thông báo luôn là ảnh của bài viết / nhật ký / bài đăng (kể cả khi người khác bình luận, thả cảm xúc hay đăng bài), không còn lấy avatar sang. Avatar chỉ nằm bên trái. Ứng dụng nhắn tin / mạng xã hội (Zalo, Facebook, Messenger, Telegram, SMS) không bao giờ lấy biểu tượng lớn làm ảnh bài; ảnh nào trùng avatar hoặc biểu tượng ứng dụng đều bị bỏ.
+- Zalo / Facebook không kèm ảnh bài thì VietHub vẫn tự mở bài để chụp ảnh như trước.
+- Ảnh bên phải đã lưu nhầm là avatar ở các bản trước được dọn một lần khi mở bản này.
+- Biểu tượng tệp đính kèm khớp định dạng tệp: Excel xanh lá chữ X, Word xanh dương chữ W, PowerPoint cam chữ P, PDF đỏ, CSV, nén (zip / rar / 7z), ảnh, âm thanh, video, văn bản... Hiện ở màn hình đọc thư và màn hình soạn thư; danh sách tệp trong nội dung thư dùng biểu tượng màu tương ứng (📗 Excel, 📘 Word, 📙 PowerPoint, 📕 PDF).

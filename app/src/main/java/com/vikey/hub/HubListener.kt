@@ -271,6 +271,7 @@ class HubListener : NotificationListenerService() {
             ReplyHub.put(sbn.key, ref)
             ReplyHub.putConv(NotifStore.convId(sbn.packageName, title, sbn.key), ref)
             val appCtx = applicationContext
+            val pkgName = sbn.packageName
             val appLabel = appName(sbn.packageName)
             // avatar (Zalo, Messenger, Facebook): lấy từ biểu tượng lớn / ảnh người gửi của thông báo, lưu theo cuộc trò chuyện
             if (Avatars.wanted(sbn.packageName, title)) {
@@ -288,7 +289,7 @@ class HubListener : NotificationListenerService() {
                     val key0 = sbn.key
                     Images.io.execute {
                         try {
-                            val img = Images.bestImage(appCtx, n, ex)
+                            val img = Images.bestImage(appCtx, n, ex, pkgName)
                             if (img.isNotEmpty()) NotifStore.setImage(appCtx, key0, img)
                         } catch (e: Exception) { }
                     }
@@ -311,7 +312,7 @@ class HubListener : NotificationListenerService() {
             Images.io.execute {
                 try {
                     // mọi ứng dụng: BigPicture, ảnh trong tin nhắn, ảnh thu nhỏ, ảnh trong giao diện tuỳ biến (TikTok...)
-                    val img = Images.bestImage(appCtx, n, ex)
+                    val img = Images.bestImage(appCtx, n, ex, pkgName)
                     if (img.isNotEmpty()) NotifStore.setImageById(appCtx, itemId, img)
                     else AutoPhoto.offer(appCtx, itemId, sbn.packageName, key, title.trim(), text, n.contentIntent)
                     if (Diag.wanted(sbn.packageName) && prefs().getBoolean("diag", false))

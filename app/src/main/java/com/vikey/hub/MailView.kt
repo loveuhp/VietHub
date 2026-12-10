@@ -352,9 +352,12 @@ class MailViewActivity : Activity() {
         attScroll.visibility = View.VISIBLE
         attRow.removeAllViews()
         for (f in atts) {
-            val chip = tv(icon(f) + " " + f.name + "  ·  " + size(f.size), 13f, ui.tx, false).apply {
-                maxLines = 1; ellipsize = TextUtils.TruncateAt.MIDDLE; maxWidth = px(280)
+            val chip = tv(f.name + "  ·  " + size(f.size), 13f, ui.tx, false).apply {
+                maxLines = 1; ellipsize = TextUtils.TruncateAt.MIDDLE; maxWidth = px(300)
                 setPadding(px(12), px(8), px(12), px(8)); background = ui.round(ui.cardBg, 12)
+                // biểu tượng đúng định dạng tệp: Excel xanh lá, Word xanh dương, PDF đỏ...
+                setCompoundDrawablesRelativeWithIntrinsicBounds(FileIcons.drawable(f.name, f.type, px(22)), null, null, null)
+                compoundDrawablePadding = px(8)
                 setOnClickListener {
                     AlertDialog.Builder(this@MailViewActivity, theme()).setTitle(f.name)
                         .setItems(arrayOf("Mở", "Lưu vào máy…")) { _, which -> if (which == 0) open(f) else save(f) }.show()
@@ -362,16 +365,6 @@ class MailViewActivity : Activity() {
             }
             attRow.addView(chip, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = px(8) })
         }
-    }
-
-    private fun icon(f: Mail.MailFile): String = when (f.name.substringAfterLast('.', "").lowercase()) {
-        "pdf" -> "📕"
-        "doc", "docx", "rtf", "txt" -> "📝"
-        "xls", "xlsx", "csv" -> "📊"
-        "ppt", "pptx" -> "📽"
-        "zip", "rar", "7z" -> "🗜"
-        "jpg", "jpeg", "png", "gif", "webp", "bmp" -> "🖼"
-        else -> "📎"
     }
 
     /** Trả lời thư ngay trong màn hình đọc (qua SMTP đã cài đặt). */

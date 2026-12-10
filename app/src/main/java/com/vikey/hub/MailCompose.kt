@@ -463,9 +463,12 @@ class MailComposeActivity : Activity() {
         attRow.removeAllViews()
         attScroll.visibility = if (atts.isEmpty()) View.GONE else View.VISIBLE
         for (a in atts) {
-            val chip = tv(iconOf(a.name) + " " + a.name + "  ·  " + sizeOf(a.file.length()) + "  ✕", 13f, ui.tx, false).apply {
-                maxLines = 1; ellipsize = TextUtils.TruncateAt.MIDDLE; maxWidth = px(300)
+            val chip = tv(a.name + "  ·  " + sizeOf(a.file.length()) + "  ✕", 13f, ui.tx, false).apply {
+                maxLines = 1; ellipsize = TextUtils.TruncateAt.MIDDLE; maxWidth = px(320)
                 setPadding(px(12), px(8), px(12), px(8)); background = ui.round(ui.cardBg, 12)
+                // biểu tượng đúng định dạng tệp: Excel xanh lá, Word xanh dương, PDF đỏ...
+                setCompoundDrawablesRelativeWithIntrinsicBounds(FileIcons.drawable(a.name, a.type, px(22)), null, null, null)
+                compoundDrawablePadding = px(8)
                 setOnClickListener {
                     AlertDialog.Builder(this@MailComposeActivity, theme()).setTitle(a.name)
                         .setPositiveButton("Gỡ tệp") { _, _ -> a.file.delete(); atts.remove(a); refreshAtts() }.setNegativeButton("Giữ", null).show()
@@ -475,10 +478,6 @@ class MailComposeActivity : Activity() {
         }
     }
 
-    private fun iconOf(n: String) = when (n.substringAfterLast('.', "").lowercase()) {
-        "pdf" -> "📕"; "doc", "docx", "rtf", "txt" -> "📝"; "xls", "xlsx", "csv" -> "📊"; "ppt", "pptx" -> "📽"
-        "zip", "rar", "7z" -> "🗜"; "jpg", "jpeg", "png", "gif", "webp", "bmp" -> "🖼"; else -> "📎"
-    }
     private fun sizeOf(n: Long) = if (n >= 1_000_000) "%.1f MB".format(n / 1_000_000.0) else "${maxOf(1L, n / 1000)} KB"
 
     // ---------- gửi ----------

@@ -354,6 +354,11 @@ class MainActivity : Activity() {
         try { packageManager.packageInstaller.registerSessionCallback(sessionCb, Handler(Looper.getMainLooper())) } catch (e: Exception) { }
         NotifStore.listen(onChange)
         NotifStore.purge(this)
+        // 1.102: bỏ ảnh bên phải đã lưu nhầm là avatar (chạy một lần, ở luồng nền)
+        if (getSharedPreferences("hub", MODE_PRIVATE).getInt("imgFix", 0) < 1) Thread {
+            try { NotifStore.dropAvatarImages(applicationContext) } catch (e: Exception) { }
+            getSharedPreferences("hub", MODE_PRIVATE).edit().putInt("imgFix", 1).apply()
+        }.start()
         // OTA: tự kiểm tra bản mới trên GitHub (nền, tối đa 6 giờ một lần)
         Updater.autoCheck(this) { i ->
             runOnUiThread {
