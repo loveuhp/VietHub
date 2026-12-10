@@ -1,2 +1,3 @@
-## Mới trong 1.99
-- Chạm vào email: menu "Sao chép email / Gửi thư mới" giờ là hộp nhỏ gọn hiện ngay tại chỗ chạm, không còn hộp thoại lớn che màn hình.
+## Mới trong 1.100
+- Menu email có bóng đổ và viền như thanh Tab cho dễ nhìn.
+- Dòng Tới / Cc: chạm vào email chỉ mở menu; danh sách người nhận ẩn / hiện bằng nút "Hiện / Ẩn" in đậm bên phải, đổi màu theo giao diện sáng / tối.

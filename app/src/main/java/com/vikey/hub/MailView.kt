@@ -53,6 +53,8 @@ class MailViewActivity : Activity() {
     private lateinit var layBtn: TextView
     private lateinit var toLine: TextView
     private lateinit var ccLine: TextView
+    private lateinit var toRow: LinearLayout
+    private lateinit var ccRow: LinearLayout
     private var html = ""
     private var full: Mail.FullMail? = null
     private var plainMode = false
@@ -116,15 +118,24 @@ class MailViewActivity : Activity() {
         col.addView(tv(SimpleDateFormat("EEEE, dd/MM/yyyy HH:mm", Locale("vi")).format(Date(item.time)), 12.5f, ui.gray, false))
         who.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
         head.addView(who)
-        toLine = tv("", 12.5f, ui.gray, false).apply {
-            setPadding(0, px(8), 0, 0); visibility = View.GONE; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
-            setOnClickListener { maxLines = if (maxLines == 1) 20 else 1 }
+        // dòng Tới / Cc: chạm vào email chỉ mở menu; ẩn / hiện cả danh sách bằng nút đậm bên phải
+        fun listRow(top: Int): Pair<LinearLayout, TextView> {
+            val line = tv("", 12.5f, ui.gray, false).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+            val btn = tv("Hiện", 13f, ui.tabBlue, true).apply { setPadding(px(12), px(2), 0, px(2)) }
+            btn.setOnClickListener {
+                val open = line.maxLines == 1
+                line.maxLines = if (open) 200 else 1
+                line.ellipsize = if (open) null else TextUtils.TruncateAt.END
+                btn.text = if (open) "Ẩn" else "Hiện"
+            }
+            val row = LinearLayout(this).apply { setPadding(0, px(top), 0, 0); visibility = View.GONE }
+            row.addView(line, LinearLayout.LayoutParams(0, WRAP, 1f))
+            row.addView(btn, LinearLayout.LayoutParams(WRAP, WRAP))
+            return row to line
         }
-        ccLine = tv("", 12.5f, ui.gray, false).apply {
-            setPadding(0, px(3), 0, 0); visibility = View.GONE; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
-            setOnClickListener { maxLines = if (maxLines == 1) 20 else 1 }
-        }
-        head.addView(toLine); head.addView(ccLine)
+        listRow(8).let { toRow = it.first; toLine = it.second }
+        listRow(3).let { ccRow = it.first; ccLine = it.second }
+        head.addView(toRow); head.addView(ccRow)
         root.addView(head, LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(px(12), px(2), px(12), px(6)) })
 
         // nút đổi dạng (HTML / Plain) và bố cục (Máy tính / Điện thoại)
@@ -251,8 +262,13 @@ class MailViewActivity : Activity() {
     private fun emailMenu(addr: String) {
         if (addr.isBlank()) return
         val card = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; background = ui.round(ui.cardBg, 14); setPadding(0, px(6), 0, px(6))
+            orientation = LinearLayout.VERTICAL; setPadding(0, px(6), 0, px(6))
+            // giống thanh Tab: thẻ bo tròn, viền sáng khi nền tối, đổ bóng 10
+            background = ui.round(ui.cardBg, 18).apply { if (ui.dark) setStroke(Math.max(1, px(1)), 0x55FFFFFF) }
+            elevation = px(10).toFloat()
         }
+        val pad = px(16)   // chừa chỗ cho bóng đổ nằm trong cửa sổ popup
+        val holder = android.widget.FrameLayout(this).apply { clipChildren = false; clipToPadding = false; setPadding(pad, pad, pad, pad); addView(card) }
         var pop: android.widget.PopupWindow? = null
         fun row(label: String, f: () -> Unit) = tv(label, 15f, ui.tx, false).apply {
             setPadding(px(18), px(11), px(24), px(11)); minWidth = px(170)
@@ -266,19 +282,18 @@ class MailViewActivity : Activity() {
         card.addView(row("Gửi thư mới") {
             startActivity(Intent(this, MailComposeActivity::class.java).putExtra("mode", "new").putExtra("to", addr))
         })
-        val p = android.widget.PopupWindow(card, WRAP, WRAP, true)
+        val p = android.widget.PopupWindow(holder, WRAP, WRAP, true)
         pop = p
         p.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
         p.isOutsideTouchable = true
-        p.elevation = px(10).toFloat()
-        card.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+        holder.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
         val dm = resources.displayMetrics
-        val w = card.measuredWidth
-        val h = card.measuredHeight
+        val w = holder.measuredWidth
+        val h = holder.measuredHeight
         val m = px(8)
-        val x = (touchX - w / 2f).toInt().coerceIn(m, maxOf(m, dm.widthPixels - w - m))
-        var y = touchY.toInt() + px(14)
-        if (y + h > dm.heightPixels - m) y = (touchY - h - px(14)).toInt().coerceAtLeast(m)
+        val x = (touchX - w / 2f).toInt().coerceIn(0, maxOf(0, dm.widthPixels - w))
+        var y = touchY.toInt() + px(6)
+        if (y + h > dm.heightPixels - m) y = (touchY - h - px(6)).toInt().coerceAtLeast(0)
         p.showAtLocation(window.decorView, Gravity.TOP or Gravity.START, x, y)
     }
 
@@ -328,8 +343,8 @@ class MailViewActivity : Activity() {
     private fun show(m: Mail.FullMail) {
         status.visibility = View.GONE
         full = m
-        if (m.to.isNotBlank()) { toLine.text = "Tới: " + m.to; linkify(toLine); toLine.visibility = View.VISIBLE }
-        if (m.cc.isNotBlank()) { ccLine.text = "Cc: " + m.cc; linkify(ccLine); ccLine.visibility = View.VISIBLE }
+        if (m.to.isNotBlank()) { toLine.text = "Tới: " + m.to; linkify(toLine); toRow.visibility = View.VISIBLE }
+        if (m.cc.isNotBlank()) { ccLine.text = "Cc: " + m.cc; linkify(ccLine); ccRow.visibility = View.VISIBLE }
         render(m)
 
         val atts = m.files.filter { !it.inline }
