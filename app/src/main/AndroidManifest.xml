@@ -36,6 +36,10 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- Cửa trong suốt: chạm thông báo gom thì mở thẳng cuộc trò chuyện / ứng dụng gốc -->
+        <activity android:name=".OpenActivity" android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:excludeFromRecents="true" android:noHistory="true" android:taskAffinity=""/>
         <activity android:name=".SettingsActivity" android:exported="false"/>
         <activity android:name=".MailViewActivity" android:exported="false"/>
         <activity android:name=".MailComposeActivity" android:exported="false" android:windowSoftInputMode="adjustResize"/>

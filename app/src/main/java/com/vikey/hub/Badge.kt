@@ -80,12 +80,20 @@ object Badge {
                     .setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)
                     .setOnlyAlertOnce(true).setShowWhen(false)
                     .setCategory(Notification.CATEGORY_STATUS)
-                    .setContentIntent(open).setOngoing(true).build())
+                    .setContentIntent(openOf(app, BASE + i, it.conv, it.pkg)).setOngoing(true).build())
             }
             for (i in k until maxOf(old, k)) nm.cancel(BASE + i)
             prefs.edit().putInt("badgePosted", k).apply()
         } catch (e: Exception) { }
     }
+
+    /** Chạm một dòng: mở thẳng cuộc trò chuyện / ứng dụng gốc (qua OpenActivity trong suốt). Mỗi dòng một mã riêng để không bị gộp. */
+    private fun openOf(app: Context, req: Int, conv: String, pkg: String): PendingIntent = PendingIntent.getActivity(
+        app, req,
+        Intent(app, OpenActivity::class.java).setData(android.net.Uri.parse("vikey-hub://open/$req"))
+            .putExtra("conv", conv).putExtra("pkg", pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+    )
 
     private val icons = java.util.concurrent.ConcurrentHashMap<String, android.graphics.Bitmap>()
 
@@ -95,7 +103,20 @@ object Badge {
         val size = (48 * app.resources.displayMetrics.density).toInt()
         val pad = size / 10
         val b = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
-        d.setBounds(pad, pad, size - pad, size - pad); d.draw(android.graphics.Canvas(b))
+        val cv = android.graphics.Canvas(b)
+        if (pkg == app.packageName) {
+            // Icon VietHub: vẽ y như trên màn hình chính (icon thích ứng phóng 1,5 lần, cắt bo tròn) để khớp với biểu tượng app
+            val r = size * 0.28f
+            val inner = android.graphics.RectF(pad.toFloat(), pad.toFloat(), (size - pad).toFloat(), (size - pad).toFloat())
+            val path = android.graphics.Path().apply { addRoundRect(inner, r, r, android.graphics.Path.Direction.CW) }
+            cv.clipPath(path)
+            val w = inner.width() * 1.5f
+            val cx = size / 2f
+            d.setBounds((cx - w / 2).toInt(), (cx - w / 2).toInt(), (cx + w / 2).toInt(), (cx + w / 2).toInt())
+            d.draw(cv)
+        } else {
+            d.setBounds(pad, pad, size - pad, size - pad); d.draw(cv)
+        }
         icons[pkg] = b; b
     } catch (e: Exception) { null }
 

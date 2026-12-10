@@ -99,7 +99,7 @@ class MailPush : Service() {
             it.setShowBadge(false); it.lockscreenVisibility = Notification.VISIBILITY_SECRET; it.setSound(null, null); it.enableVibration(false)
         })
         val pi = PendingIntent.getActivity(this, 1, Intent(this, MainActivity::class.java).putExtra("openTab", "mail"), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        return Notification.Builder(this, CH).setSmallIcon(R.drawable.ic_stat).setContentTitle("VietHub đang nhận thư")
+        return Notification.Builder(this, CH).setSmallIcon(R.drawable.ic_stat_hub).setColor(0xFF2F7BFF.toInt()).setContentTitle("VietHub đang nhận thư")
             .setContentText(if (Mail.isEws(this)) "Exchange: nhận thư tức thì" else "Kiểm tra hộp thư mỗi " + (Mail.pushSec(this) / 60).coerceAtLeast(1) + " phút")
             .setContentIntent(pi).setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false)
             .setVisibility(Notification.VISIBILITY_SECRET).setCategory(Notification.CATEGORY_SERVICE).build()
