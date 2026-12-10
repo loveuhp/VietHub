@@ -1,4 +1,4 @@
-# VietHub by HuyArs 1.88 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
+# VietHub by HuyArs 1.89 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
 
 Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đẩy lên GitHub để Actions tự build APK.
 
@@ -18,6 +18,10 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 
 Lần đầu: mở VietHub -> chạm khung cam -> bật "VietHub" trong "Truy cập thông báo". Nếu Android 13+ chặn
 (cài ngoài CH Play): Cài đặt > Ứng dụng > VietHub > ⋮ > Cho phép cài đặt bị hạn chế.
+
+## Mới trong 1.89
+- Sửa lỗi thư chưa mở bị tự chuyển thành đã đọc và mất thông báo. Thư chỉ thành đã đọc khi bạn mở thư (hoặc tự bấm đánh dấu đã đọc).
+- Thông báo thư được giữ lại cho tới khi đọc hết thư chưa đọc.
 
 ## Mới trong 1.88
 - Nút nổi "New Mail" (nền xanh nhạt) ở tab Mail để soạn thư mới.

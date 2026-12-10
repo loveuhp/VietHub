@@ -1061,7 +1061,7 @@ class MainActivity : Activity() {
         when (r) {
             is Row.Conv -> {
                 // thư: mở thẳng màn hình đọc thư đầy đủ, không qua hộp thoại trung gian
-                val mail = if (r.c.pkg == Mail.PKG) r.c.items.filter { !it.out && it.key.startsWith("mail:") }.maxByOrNull { it.time } else null
+                val mail = if (r.c.pkg == Mail.PKG) r.c.items.filter { !it.out && it.key.startsWith("mail:") }.maxWithOrNull(compareBy<NotifStore.Item>({ !it.read }, { it.time })) else null
                 if (mail != null) startActivity(Intent(this, MailViewActivity::class.java).putExtra("id", mail.id)) else showConversation(r.c)
             }
             is Row.More -> { if (!expanded.remove(r.pkg)) expanded.add(r.pkg); refresh() }
@@ -1244,7 +1244,7 @@ class MainActivity : Activity() {
 
     /** Mở cuộc trò chuyện: mọi tin theo thứ tự thời gian (kèm các tin bạn đã trả lời) + ô trả lời nhanh. */
     private fun showConversation(c: Conversation) {
-        NotifStore.markRead(this, c.items.filter { !it.read }.map { it.id })
+        NotifStore.markRead(this, c.items.filter { !it.read && it.pkg != Mail.PKG }.map { it.id })
         val dlg = Dialog(this)
         dlg.requestWindowFeature(Window.FEATURE_NO_TITLE)
         val card = Card().apply {
@@ -1446,7 +1446,7 @@ class MainActivity : Activity() {
         val live: () -> Unit = {
             val fresh = NotifStore.snapshot(this).filter { it.conv == c.conv }
             if (fresh.isEmpty()) dlg.dismiss() else {
-                val unread = fresh.filter { !it.read }.map { it.id }
+                val unread = fresh.filter { !it.read && it.pkg != Mail.PKG }.map { it.id }
                 if (unread.isNotEmpty()) NotifStore.markRead(this, unread)
                 val sig = fresh.sortedBy { it.time }.joinToString(",") { "${it.id}|${it.img}|${it.text.length}" }
                 if (sig != lastSig) {

@@ -421,8 +421,8 @@ object Mail {
                         handled++
                         val big = m.size > limit
                         val raw = if (big) s.headers(m.id) else String(s.mime(m.id), Charsets.ISO_8859_1)
-                        val note = add(app, key, MailParse.parse(raw), first || m.read, if (big) m.size else 0L)
-                        if (note != null && !m.read) fresh2.add(note)
+                        val note = add(app, key, MailParse.parse(raw), first, if (big) m.size else 0L)
+                        if (note != null) fresh2.add(note)
                         if (auto && !big) try { saveLocal(app, m.id, raw, plain) } catch (e: IOException) { }
                         done.add(h)
                     } catch (e: EwsClient.AuthException) { throw e
@@ -537,13 +537,27 @@ object Mail {
         } catch (e: Exception) { }
     }
 
-    private fun notifyNew(ctx: Context, list: List<String>) {
+    private fun unreadMails(ctx: Context) = NotifStore.snapshot(ctx).filter { it.pkg == PKG && !it.out && !it.read }
+        .sortedByDescending { it.time }.map { it.title + "\n" + it.meta.split("\n").getOrNull(1).orEmpty() }
+
+    /** Cập nhật thông báo thư đang hiện: còn thư chưa mở thì giữ, đọc hết mới gỡ. Đã gạt đi thì không đăng lại. */
+    fun syncNotif(ctx: Context) {
         try {
+            val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
+            if (nm.activeNotifications.none { it.id == 7301 }) return
+            val list = unreadMails(ctx)
+            if (list.isEmpty()) nm.cancel(7301) else notifyNew(ctx, list, true)
+        } catch (e: Exception) { }
+    }
+
+    private fun notifyNew(ctx: Context, fresh: List<String>, quiet: Boolean = false) {
+        try {
+            val list = unreadMails(ctx).ifEmpty { fresh }
             val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
             nm.createNotificationChannel(NotificationChannel("mailnew", "Thư mới", NotificationManager.IMPORTANCE_DEFAULT))
             val one = list.size == 1
             val f = list.first().split("\n")
-            val title = if (one) f[0] else "${list.size} thư mới"
+            val title = if (one) f[0] else "${list.size} thư chưa đọc"
             val text = if (one) f.getOrElse(1) { "" } else list.take(3).joinToString("\n") { it.replace("\n", " · ") }
             val pi = PendingIntent.getActivity(ctx, 0,
                 Intent(ctx, MainActivity::class.java).putExtra("openTab", "mail").addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
@@ -554,7 +568,7 @@ object Mail {
                 d.setBounds(0, 0, 128, 128); d.draw(android.graphics.Canvas(b)); b
             } catch (e: Exception) { null }
             nm.notify(7301, Notification.Builder(ctx, "mailnew").setSmallIcon(R.drawable.ic_stat_mail).setLargeIcon(big).setContentTitle(title)
-                .setContentText(text).setStyle(Notification.BigTextStyle().bigText(text)).setContentIntent(pi).setAutoCancel(true).build())
+                .setContentText(text).setStyle(Notification.BigTextStyle().bigText(text)).setContentIntent(pi).setAutoCancel(false).setOnlyAlertOnce(quiet).build())
         } catch (e: Exception) { }
     }
 

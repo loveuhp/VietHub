@@ -104,6 +104,7 @@ object NotifStore {
                 try { Thread.sleep(400) } catch (e: InterruptedException) { }
                 saveQueued = false
                 save(app)
+                Mail.syncNotif(app)
             }
         }
         main.post { for (l in listeners) l(); Badge.update(app) }
@@ -258,7 +259,7 @@ object NotifStore {
         load(ctx)
         var ch = false
         for (n in items) {
-            if (n.read || n.out) continue
+            if (n.read || n.out || n.pkg == Mail.PKG) continue   // thư chỉ đã đọc khi bạn mở
             if (n.key in activeKeys || n.conv in activeConvs) continue
             n.read = true; ch = true
         }
