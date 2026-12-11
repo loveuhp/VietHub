@@ -741,7 +741,7 @@ class MainActivity : Activity() {
         }
         split.addView(grip, LinearLayout.LayoutParams(px(22), MATCH).apply { leftMargin = -px(12) })   // chồng lên lề phải của danh sách: hai khung sát nhau hơn
         val right = FrameLayout(this)
-        right.addView(det, FrameLayout.LayoutParams(MATCH, MATCH).apply { setMargins(0, px(12), px(16), px(14)) })
+        right.addView(det, FrameLayout.LayoutParams(MATCH, MATCH).apply { setMargins(0, px(12), px(16), 0) })   // tràn xuống mép dưới như khung danh sách
         split.addView(right, LinearLayout.LayoutParams(0, MATCH, 1f))
         return split
     }
@@ -1550,8 +1550,10 @@ class MainActivity : Activity() {
         fill(c.items)
         if (inPane) {
             // A− / A+: chỉnh cỡ chữ tin nhắn ở khung phải (nhớ lại lần sau), đặt trước nút ✕
+            lateinit var pctV: TextView
             fun step(d: Int) {
                 prefs.edit().putInt("paneText", (prefs.getInt("paneText", 100) + d).coerceIn(80, 200)).apply()
+                pctV.text = prefs.getInt("paneText", 100).toString() + "%"
                 val fresh = NotifStore.snapshot(this).filter { it.conv == c.conv }
                 if (fresh.isNotEmpty()) fill(fresh)
             }
@@ -1560,8 +1562,10 @@ class MainActivity : Activity() {
                 contentDescription = if (d > 0) "Tăng cỡ chữ" else "Giảm cỡ chữ"
             }
             val at = maxOf(0, top.childCount - 1)
+            pctV = tv(prefs.getInt("paneText", 100).toString() + "%", 12.5f, ui.gray, true).apply { setPadding(px(2), px(4), px(2), px(4)); minWidth = px(42); gravity = Gravity.CENTER }
             top.addView(sz("A−", -10), at)
-            top.addView(sz("A+", 10), at + 1)
+            top.addView(pctV, at + 1)
+            top.addView(sz("A+", 10), at + 2)
         }
         val scroll = ScrollView(this)
         card.chat = scroll   // khung chat co giãn theo chỗ còn trống (bàn phím mở thì thu nhỏ), ô nhập và nút luôn hiện
