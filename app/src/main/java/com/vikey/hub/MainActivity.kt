@@ -1834,10 +1834,10 @@ class MainActivity : Activity() {
             stats.background = ui.round((((if (ui.dark) 0x33 else 0x1F) shl 24) or (ui.blue and 0xFFFFFF)), 17)
             stats.setPadding(px(8), px(8), px(8), px(8)); stats.isFocusable = false
             stats.contentDescription = "Phân tích tần suất hoạt động"
-            row.addView(stats, LinearLayout.LayoutParams(px(34), px(34)).apply { rightMargin = px(10) })
             badge.gravity = Gravity.CENTER; badge.background = ui.round(ui.red, 12)
             badge.setPadding(px(9), px(3), px(9), px(3)); badge.minWidth = px(26)
-            row.addView(badge, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = px(10) })
+            row.addView(badge, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = px(10) })   // số chưa đọc nằm trái nút thống kê
+            row.addView(stats, LinearLayout.LayoutParams(px(34), px(34)).apply { rightMargin = px(10) })
             row.addView(tv("›", 20f, ui.gray, false))
             root.addView(row)
             root.addView(line, LinearLayout.LayoutParams(MATCH, 1).apply { leftMargin = px(76) })

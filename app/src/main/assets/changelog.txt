@@ -1,5 +1,8 @@
+## Mới trong 1.116
+- Cập nhật mã nguồn từ VietHub-v1_115.zip.
+
 ## Mới trong 1.115
-- Cập nhật mã nguồn từ VietHub-v1_114.zip.
+- Tab Ứng dụng: số tin chưa đọc chuyển sang bên trái nút thống kê (nút thống kê nằm sát dấu ›).
 
 ## Mới trong 1.114
 - Tab Ứng dụng: thêm nút biểu đồ ở bên phải mỗi ứng dụng, chạm để xem phân tích tần suất hoạt động: số tin hôm nay / 7 ngày / trung bình mỗi ngày, biểu đồ 7 ngày gần nhất, biểu đồ theo giờ trong ngày, giờ cao điểm, ngày nhiều tin nhất và 5 người / nhóm nhắn nhiều nhất (chỉ tính tin đến, trong thời gian VietHub còn giữ thông báo).
