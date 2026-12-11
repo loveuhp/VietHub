@@ -739,9 +739,9 @@ class MainActivity : Activity() {
             }
             true
         }
-        split.addView(grip, LinearLayout.LayoutParams(px(24), MATCH))
+        split.addView(grip, LinearLayout.LayoutParams(px(22), MATCH).apply { leftMargin = -px(12) })   // chồng lên lề phải của danh sách: hai khung sát nhau hơn
         val right = FrameLayout(this)
-        right.addView(det, FrameLayout.LayoutParams(MATCH, MATCH).apply { setMargins(px(10), px(12), px(16), px(14)) })
+        right.addView(det, FrameLayout.LayoutParams(MATCH, MATCH).apply { setMargins(0, px(12), px(16), px(14)) })
         split.addView(right, LinearLayout.LayoutParams(0, MATCH, 1f))
         return split
     }

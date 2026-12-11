@@ -124,6 +124,7 @@ class MailReader(private val act: Activity, private val id: Long, private val em
         plainMode = Mail.viewPlain(this)
         pcMode = Mail.viewPc(this)
 
+        val hm = if (embedded) 0 else px(12)   // lề ngang: ở khung phải của máy gập để khung ngoài lo lề, cho hai mép đều nhau
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, px(10), 0, 0) }
 
         // thanh nút nổi ở đáy như thanh Tab: Quay lại · Trả lời · Chuyển tiếp
@@ -182,10 +183,10 @@ class MailReader(private val act: Activity, private val id: Long, private val em
         listRow(8).let { toRow = it.first; toLine = it.second }
         listRow(3).let { ccRow = it.first; ccLine = it.second }
         head.addView(toRow); head.addView(ccRow)
-        root.addView(head, LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(px(12), px(2), px(12), px(6)) })
+        root.addView(head, LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(hm, px(2), hm, px(6)) })
 
         // nút đổi dạng (HTML / Plain) và bố cục (Máy tính / Điện thoại)
-        val pills = LinearLayout(this).apply { setPadding(px(12), 0, px(12), px(6)) }
+        val pills = LinearLayout(this).apply { setPadding(hm, 0, hm, px(6)) }
         fmtBtn = pill().apply { setOnClickListener { full?.let { plainMode = !plainMode; render(it) } } }
         layBtn = pill().apply { setOnClickListener { full?.let { pcMode = !pcMode; render(it) } } }
         pills.addView(fmtBtn, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = px(8) })
@@ -202,7 +203,7 @@ class MailReader(private val act: Activity, private val id: Long, private val em
         root.addView(pills)
 
         // thanh tệp đính kèm (dưới đầu thư, như Outlook)
-        attRow = LinearLayout(this).apply { setPadding(px(12), px(2), px(12), px(6)) }
+        attRow = LinearLayout(this).apply { setPadding(hm, px(2), hm, px(6)) }
         attScroll = HorizontalScrollView(this).apply { addView(attRow); visibility = View.GONE; isHorizontalScrollBarEnabled = false }
         root.addView(attScroll)
 
@@ -215,7 +216,7 @@ class MailReader(private val act: Activity, private val id: Long, private val em
         }
         remoteBar.addView(tv("Ảnh trong thư đã bị chặn để bảo vệ quyền riêng tư.", 12.5f, 0xFF3B3300.toInt(), false), LinearLayout.LayoutParams(0, WRAP, 1f))
         remoteBar.addView(tv("Tải ảnh", 13.5f, ui.blue, true).apply { setPadding(px(10), px(4), px(2), px(4)); setOnClickListener { allowRemote = true; full?.let { render(it) } } })
-        root.addView(remoteBar, LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(px(12), 0, px(12), px(6)) })
+        root.addView(remoteBar, LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(hm, 0, hm, px(6)) })
 
         web = WebView(this).apply {
             setBackgroundColor(Color.WHITE)
@@ -246,7 +247,7 @@ class MailReader(private val act: Activity, private val id: Long, private val em
             clipToOutline = true
             addView(web, android.widget.FrameLayout.LayoutParams(MATCH, MATCH))
         }
-        root.addView(webFrame, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { setMargins(px(12), px(2), px(12), px(72)) })
+        root.addView(webFrame, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { setMargins(hm, px(2), hm, px(72)) })
         val outer = android.widget.FrameLayout(this).apply { if (embedded) background = ui.round(ui.bg, 24) else setBackgroundColor(ui.bg); fitsSystemWindows = !embedded }
         outer.addView(root, android.widget.FrameLayout.LayoutParams(MATCH, MATCH))
         outer.addView(bar, android.widget.FrameLayout.LayoutParams(MATCH, ui.floatBarH, Gravity.BOTTOM).apply { setMargins(px(22), 0, px(22), px(12)) })

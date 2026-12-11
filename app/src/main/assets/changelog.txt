@@ -1,3 +1,6 @@
+## Mới trong 1.127
+- Máy gập: thu hẹp khoảng cách giữa danh sách và khung phải; lề ngoài cùng của khung phải bằng lề trái của danh sách (16dp), thư và hội thoại căn lề giống nhau.
+
 ## Mới trong 1.126
 - Máy gập: chỉnh cỡ chữ khung bên phải bằng nút A− / A+ (80%–200%, mỗi lần 10%): ở cuộc trò chuyện đặt cạnh nút ✕, ở thư đặt cạnh nút Dạng / Bố cục; cỡ chữ dùng chung và được nhớ lần sau.
 
