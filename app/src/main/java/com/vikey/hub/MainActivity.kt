@@ -130,6 +130,7 @@ class MainActivity : Activity() {
     private lateinit var updTitle: TextView
     private lateinit var updSub: TextView
     private var gearView: ImageView? = null
+    private var updColV: View? = null   // cột chữ của nút cập nhật (ẩn khi thu gọn ở màn hình rộng)
 
     private fun updBusy() = upd == Upd.CHECKING || upd == Upd.DL || upd == Upd.INST
 
@@ -165,8 +166,13 @@ class MainActivity : Activity() {
             updBox.background = if (solid) grad else ui.round((ui.segBg and 0x00FFFFFF) or 0x66000000, 18)
         }
         updBox.elevation = if (solid) px(2).toFloat() else 0f
-        updBox.minimumWidth = px(104)   // giữ bề rộng ổn định khi % đổi từ 0 tới 100
-        updContent.setPadding(px(4), px(4), px(11), px(4))
+        // Màn hình rộng (khung danh sách hẹp): nút thu gọn để không đè lên tên "VietHub" — bản mới nhất chỉ còn ô tròn ✓
+        val compact = wide
+        val iconOnly = compact && s == Upd.IDLE
+        updBox.minimumWidth = px(if (compact) 0 else 104)   // giữ bề rộng ổn định khi % đổi từ 0 tới 100 (chỉ ở điện thoại)
+        updContent.setPadding(px(4), px(4), px(if (iconOnly) 4 else if (compact) 9 else 11), px(4))
+        updColV?.visibility = if (iconOnly) View.GONE else View.VISIBLE
+        updSub.visibility = if (compact && s == Upd.NEW) View.GONE else View.VISIBLE
         val a = if (s == Upd.IDLE) 0.55f else 1f
         val apply = Runnable {
             if (tok != updTok) return@Runnable
@@ -182,7 +188,7 @@ class MainActivity : Activity() {
                 Upd.NEW -> "build $build"; Upd.CHECKING -> "chờ một chút"; Upd.DL -> "0%"; Upd.INST -> "chờ một chút"
                 else -> "mới nhất"
             }
-            updTitle.textSize = if (solid) 12.5f else 11.5f
+            updTitle.textSize = if (compact && solid) 11.5f else if (solid) 12.5f else 11.5f
             updTitle.setTextColor(if (solid) Color.WHITE else ui.gray)
             updSub.textSize = if (solid) 9.5f else 11.5f
             updSub.setTypeface(null, if (solid) Typeface.NORMAL else Typeface.BOLD)
@@ -462,7 +468,7 @@ class MainActivity : Activity() {
             background = ui.round(ui.segBg, 12); clipToOutline = true
         }, LinearLayout.LayoutParams(px(46), px(46)).apply { rightMargin = px(12) })
         val titles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        titles.addView(tv("VietHub", 28f, ui.tx, true))
+        titles.addView(tv("VietHub", if (wide) 26f else 28f, ui.tx, true).apply { maxLines = 1; setHorizontallyScrolling(true) })
         sub = tv("", 13f, ui.gray, false); titles.addView(sub)
         head.addView(titles, LinearLayout.LayoutParams(0, WRAP, 1f))
         updBox = FrameLayout(this).apply {
@@ -481,7 +487,7 @@ class MainActivity : Activity() {
         val updCol = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL; setPadding(px(7), 0, 0, 0)
         }
-        updCol.addView(updTitle); updCol.addView(updSub)
+        updCol.addView(updTitle); updCol.addView(updSub); updColV = updCol
         updContent = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         updContent.addView(updIcon, LinearLayout.LayoutParams(px(26), px(26)))
         updContent.addView(updCol, LinearLayout.LayoutParams(WRAP, WRAP))
