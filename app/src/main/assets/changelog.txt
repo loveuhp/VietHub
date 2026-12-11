@@ -1,5 +1,8 @@
+## Mới trong 1.113
+- Cập nhật mã nguồn từ VietHub-v1_112.zip.
+
 ## Mới trong 1.112
-- Cập nhật mã nguồn từ VietHub-v1_111.zip.
+- Cài đặt: 4 biểu tượng ở thanh tab (Quyền, Giao diện, Tin nhắn, Hệ thống) có hoạt cảnh như thanh Tab ngoài: nền xanh tới là icon nảy to rồi co về, kèm chuyển động riêng (khiên lật + tick vẽ dần, núm thanh trượt chạy qua lại, bong bóng lắc + ba chấm, bánh răng xoay).
 
 ## Mới trong 1.111
 - Tiêu đề mỗi nhóm có nền xám nhạt trong suốt, bo góc theo thẻ, tách rõ khỏi nội dung bên dưới.

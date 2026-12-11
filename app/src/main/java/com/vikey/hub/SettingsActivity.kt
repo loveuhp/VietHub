@@ -136,13 +136,13 @@ class SettingsActivity : Activity() {
         box.addView(indicator, FrameLayout.LayoutParams(px(10), px(10)))
         box.addView(tabBar, FrameLayout.LayoutParams(MATCH, WRAP))
         tabLabels.clear(); tabIcons.clear()
-        val icons = listOf(R.drawable.ic_set_perm, R.drawable.ic_set_look, R.drawable.ic_set_msg, R.drawable.ic_set_sys)
         tabNames.forEachIndexed { i, n ->
             val cell = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(px(4), px(9), px(4), px(7))
                 setOnClickListener { animateTo(i.toFloat()) }
             }
-            val ic = ImageView(this).apply { setImageResource(icons[i]) }
+            val ic = ImageView(this).apply { setImageDrawable(SetIcon(i, px(26))) }
+            cell.clipChildren = false; cell.clipToPadding = false; tabBar.clipChildren = false
             val t = tv(n, 11.5f, ui.tabGray, false).apply { gravity = Gravity.CENTER; maxLines = 1 }
             cell.addView(ic, LinearLayout.LayoutParams(px(26), px(28)))
             cell.addView(t, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = px(2) })
@@ -177,9 +177,26 @@ class SettingsActivity : Activity() {
             val t = (1f - Math.abs(i - p)).coerceIn(0f, 1f)
             val col = ev.evaluate(t, ui.tabGray, ui.tabBlue) as Int
             tabLabels[i].setTextColor(col); tabIcons[i].setColorFilter(col)
-            tabIcons[i].scaleX = 1f + 0.12f * t; tabIcons[i].scaleY = 1f + 0.12f * t
+            // hoạt cảnh icon chạy khi nền xanh vừa tới (giống thanh Tab ngoài); rời đi thì về hình tĩnh
+            val dist = Math.abs(i - ip)
+            if (dist < 0.15f) updateIcon(i, true) else if (dist >= 0.5f) updateIcon(i, false)
+            if (!(tabIcons[i].drawable as SetIcon).selected) { tabIcons[i].scaleX = 1f + 0.12f * t; tabIcons[i].scaleY = 1f + 0.12f * t }
             tabLabels[i].setTypeface(null, if (t > 0.5f) Typeface.BOLD else Typeface.NORMAL)
         }
+    }
+
+    /** Chỉ chuyển động khi trạng thái chọn vừa đổi: icon nảy to rồi co về, kèm hoạt cảnh riêng của từng icon. */
+    private fun updateIcon(i: Int, sel: Boolean) {
+        val ic = tabIcons[i]
+        val d = ic.drawable as SetIcon
+        val first = !d.inited
+        if (!d.select(sel)) return
+        val end = if (sel) 1.12f else 1f
+        ic.animate().cancel()
+        if (sel && !first) ic.animate().scaleX(1.38f).scaleY(1.38f).setStartDelay(0).setDuration(130).withEndAction {
+            ic.animate().scaleX(end).scaleY(end).setStartDelay(420).setDuration(200).withEndAction(null).start()
+        }.start()
+        else { ic.scaleX = end; ic.scaleY = end }
     }
 
     private val pageEase = DecelerateInterpolator(1.4f)
