@@ -40,6 +40,7 @@ class SettingsActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("hub", MODE_PRIVATE) }
     private val reqSave = 11
     private val reqOpen = 12
+    private val reqAbout = 13
 
     private val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
     private val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
@@ -479,6 +480,13 @@ class SettingsActivity : Activity() {
                 }
             },
             row("Xoá dữ liệu chẩn đoán", titleColor = ui.red) { Diag.clear(this); toast("Đã xoá") }
+        )
+
+        content.addView(header("Thông tin"))
+        addCard(
+            row("Về ứng dụng & Thiết bị", "Phiên bản, thiết bị, dung lượng dữ liệu, bản quyền", tv("›", 20f, ui.gray, false)) {
+                startActivityForResult(Intent(this, AboutActivity::class.java), reqAbout)
+            }
         )
 
         content.addView(header("Cập nhật"))
@@ -974,6 +982,7 @@ class SettingsActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(req: Int, res: Int, data: Intent?) {
         super.onActivityResult(req, res, data)
+        if (req == reqAbout) { if (res == RESULT_FIRST_USER) finish(); return }   // "Kiểm tra bản cập nhật": về màn hình chính
         val uri = data?.data ?: return
         if (res != RESULT_OK || (req != reqSave && req != reqOpen)) return
         Thread {

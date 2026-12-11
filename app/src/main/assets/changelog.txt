@@ -1,5 +1,8 @@
+## Mới trong 1.117
+- Cập nhật mã nguồn từ VietHub-v1_116.zip.
+
 ## Mới trong 1.116
-- Cập nhật mã nguồn từ VietHub-v1_115.zip.
+- Cài đặt > Hệ thống: thêm mục "Về ứng dụng & Thiết bị" mở màn thông tin kiểu thẻ: biểu tượng, phiên bản, Android/API, nút Kiểm tra bản cập nhật, lưu trữ thông báo, ứng dụng được gom, quyền đọc thông báo, bảo mật dữ liệu, thiết bị nhận diện, dung lượng dữ liệu, nguồn cập nhật và thẻ Bản quyền & Tác giả.
 
 ## Mới trong 1.115
 - Tab Ứng dụng: số tin chưa đọc chuyển sang bên trái nút thống kê (nút thống kê nằm sát dấu ›).
