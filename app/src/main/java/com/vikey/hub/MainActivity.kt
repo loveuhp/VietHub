@@ -111,6 +111,7 @@ class MainActivity : Activity() {
     private var selConv: String? = null              // dòng đang được tô sáng trong danh sách
     private var openKey: String? = null              // giữ lại khi gập / mở máy (Activity dựng lại)
     private var pendingRestore: String? = null
+    private var mailReader: MailReader? = null       // thư đang đọc trong khung phải
     private var paneW = 0
     private lateinit var empty: TextView
     private lateinit var btnRead: TextView
@@ -401,6 +402,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        mailReader?.destroy(); mailReader = null
         NotifStore.unlisten(onChange)
         uiHandler.removeCallbacks(refreshRun)
         try { packageManager.packageInstaller.unregisterSessionCallback(sessionCb) } catch (e: Exception) { }
@@ -656,7 +658,11 @@ class MainActivity : Activity() {
         if (!wide) return outer
 
         // Màn hình rộng: [ danh sách (360-440dp) | đường kẻ | khung hội thoại ]
-        val leftDp = (resources.configuration.screenWidthDp * 0.38f).toInt().coerceIn(360, 440)
+        val sw = resources.configuration.screenWidthDp
+        val minL = 340
+        val maxL = (sw - 340).coerceAtLeast(minL)
+        val defL = (sw * 0.38f).toInt().coerceIn(360, 440).coerceIn(minL, maxL)
+        val leftDp = prefs.getInt("splitDp", defL).coerceIn(minL, maxL)
         paneW = resources.displayMetrics.widthPixels - px(leftDp) - px(40)
         val ph = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(px(32), 0, px(32), 0)
@@ -672,8 +678,44 @@ class MainActivity : Activity() {
         det.addView(ph, FrameLayout.LayoutParams(MATCH, MATCH))
         detail = det
         val split = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setBackgroundColor(ui.bg) }
-        split.addView(outer, LinearLayout.LayoutParams(px(leftDp), MATCH))
-        split.addView(View(this).apply { setBackgroundColor(ui.sep) }, LinearLayout.LayoutParams(px(1), MATCH).apply { topMargin = px(12); bottomMargin = px(12) })
+        val paneLp = LinearLayout.LayoutParams(px(leftDp), MATCH)
+        split.addView(outer, paneLp)
+        // Thanh ngăn ở giữa: kéo trái / phải để chỉnh độ rộng hai khung (nhớ lại lần sau), chạm đúp để về mặc định
+        val grip = FrameLayout(this).apply { contentDescription = "Kéo để chỉnh độ rộng hai khung" }
+        grip.addView(View(this).apply { setBackgroundColor(ui.sep) }, FrameLayout.LayoutParams(px(1), MATCH, Gravity.CENTER_HORIZONTAL).apply { topMargin = px(12); bottomMargin = px(12) })
+        val pill = View(this).apply { background = ui.round(ui.gray, 3); alpha = 0.55f }
+        grip.addView(pill, FrameLayout.LayoutParams(px(5), px(44), Gravity.CENTER))
+        var gx0 = 0f; var gw0 = 0; var gMoved = false; var gLastUp = 0L
+        fun applyW(w: Int) {
+            paneLp.width = w
+            outer.layoutParams = paneLp
+            paneW = resources.displayMetrics.widthPixels - w - px(40)
+        }
+        grip.setOnTouchListener { v, ev ->
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    gx0 = ev.rawX; gw0 = paneLp.width; gMoved = false
+                    v.parent?.requestDisallowInterceptTouchEvent(true)
+                    pill.background = ui.round(ui.blue, 3); pill.alpha = 1f
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = ev.rawX - gx0
+                    if (Math.abs(dx) > touchSlop) gMoved = true
+                    if (gMoved) applyW((gw0 + dx).toInt().coerceIn(px(minL), px(maxL)))
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    pill.background = ui.round(ui.gray, 3); pill.alpha = 0.55f
+                    if (ev.actionMasked == MotionEvent.ACTION_UP) {
+                        val now = System.currentTimeMillis()
+                        if (gMoved) prefs.edit().putInt("splitDp", (paneLp.width / resources.displayMetrics.density).toInt()).apply()
+                        else if (now - gLastUp < 350) { applyW(px(defL)); prefs.edit().remove("splitDp").apply() }
+                        gLastUp = if (gMoved) 0L else now
+                    }
+                }
+            }
+            true
+        }
+        split.addView(grip, LinearLayout.LayoutParams(px(24), MATCH))
         val right = FrameLayout(this)
         right.addView(det, FrameLayout.LayoutParams(MATCH, MATCH).apply { setMargins(px(10), px(12), px(16), px(14)) })
         split.addView(right, LinearLayout.LayoutParams(0, MATCH, 1f))
@@ -685,6 +727,7 @@ class MainActivity : Activity() {
      * nền xanh và màu biểu tượng của thanh tab chạy cùng tiến độ với nội dung. Thả tay đủ đà thì trượt hết sang trang kế, không thì bật về.
      */
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        mailReader?.noteTouch(ev)
         if (!::frame.isInitialized) return super.dispatchTouchEvent(ev)
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
@@ -1218,7 +1261,8 @@ class MainActivity : Activity() {
             is Row.Conv -> {
                 // thư: mở thẳng màn hình đọc thư đầy đủ, không qua hộp thoại trung gian
                 val mail = if (r.c.pkg == Mail.PKG) r.c.items.filter { !it.out && it.key.startsWith("mail:") }.maxWithOrNull(compareBy<NotifStore.Item>({ !it.read }, { it.time })) else null
-                if (mail != null) startActivity(Intent(this, MailViewActivity::class.java).putExtra("id", mail.id)) else showConversation(r.c)
+                if (mail != null && wide && detail != null) showMail(mail, r.c)
+                else if (mail != null) startActivity(Intent(this, MailViewActivity::class.java).putExtra("id", mail.id)) else showConversation(r.c)
             }
             is Row.More -> { if (!expanded.remove(r.pkg)) expanded.add(r.pkg); refresh() }
             is Row.App -> changeTab("pkg:" + r.pkg, 1)
@@ -1398,6 +1442,21 @@ class MainActivity : Activity() {
         }
         d.setContentView(iv)
         d.show()
+    }
+
+    /** Máy gập đã mở: đọc thư đầy đủ (đầu thư, tệp đính kèm, nội dung HTML) ngay ở khung bên phải, không mở màn hình riêng. */
+    private fun showMail(m: NotifStore.Item, c: Conversation) {
+        curHost?.dismiss()
+        val d = detail ?: return
+        lateinit var host: ConvHost
+        host = ConvHost(null, c.conv)
+        val rd = MailReader(this, m.id, true) { host.dismiss() }
+        mailReader = rd
+        host.setOnDismissListener { rd.destroy(); if (mailReader === rd) mailReader = null }
+        d.removeAllViews()
+        d.addView(rd.view, FrameLayout.LayoutParams(MATCH, MATCH))
+        curHost = host; selConv = c.conv
+        adapter.notifyDataSetChanged()
     }
 
     /** Chỗ chứa cuộc trò chuyện: hộp thoại trên điện thoại, hoặc khung bên phải khi màn hình rộng (máy gập đã mở). */
@@ -1669,6 +1728,7 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(req: Int, res: Int, data: Intent?) {
         super.onActivityResult(req, res, data)
+        if (req == 41) { mailReader?.onResult(req, res, data); return }   // lưu tệp đính kèm của thư đang đọc ở khung phải
         if (req != reqPickImage || res != RESULT_OK) return
         val uri = data?.data ?: return
         val pkg = pickPkg

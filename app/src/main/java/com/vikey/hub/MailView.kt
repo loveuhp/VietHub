@@ -42,8 +42,39 @@ import java.util.Locale
  * (không chạy JavaScript, không đọc file, mặc định chặn ảnh từ web để không bị theo dõi; bấm "Tải ảnh" để hiện).
  * Bố cục "Như Outlook PC": thư dàn ở bề rộng máy tính rồi thu nhỏ vừa màn hình, phóng to bằng hai ngón hoặc chạm đúp.
  */
+/** Màn đọc thư toàn màn hình (điện thoại): chỉ là vỏ chứa MailReader. Máy gập đã mở thì MainActivity nhúng MailReader vào khung phải. */
 class MailViewActivity : Activity() {
-    private lateinit var ui: Ui
+    private var reader: MailReader? = null
+
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b)
+        val id = intent.getLongExtra("id", -1L)
+        val item = NotifStore.snapshot(this).firstOrNull { it.id == id }
+        if (item == null || !item.key.startsWith("mail:")) { finish(); return }
+        val r = MailReader(this, id, false) { finish() }
+        reader = r
+        setContentView(Ui(this).centered(r.view, 760))
+    }
+
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        reader?.noteTouch(ev)
+        return super.dispatchTouchEvent(ev)
+    }
+
+    override fun onActivityResult(req: Int, res: Int, data: Intent?) {
+        super.onActivityResult(req, res, data)
+        reader?.onResult(req, res, data)
+    }
+
+    override fun onDestroy() { reader?.destroy(); super.onDestroy() }
+}
+
+class MailReader(private val act: Activity, private val id: Long, private val embedded: Boolean, private val onBack: () -> Unit) : android.content.ContextWrapper(act) {
+    private val ui = Ui(act)
+    lateinit var view: View
+        private set
+    private var dead = false
+    private val gone: Boolean get() = dead || act.isFinishing
     private lateinit var web: WebView
     private lateinit var status: TextView
     private lateinit var remoteBar: LinearLayout
@@ -71,12 +102,9 @@ class MailViewActivity : Activity() {
     private fun theme() = if (ui.dark) AlertDialog.THEME_DEVICE_DEFAULT_DARK else AlertDialog.THEME_DEVICE_DEFAULT_LIGHT
     private fun pill() = tv("", 13.5f, ui.blue, true).apply { setPadding(px(12), px(7), px(12), px(7)); background = ui.round(ui.segBg, 14); visibility = View.GONE }
 
-    override fun onCreate(b: Bundle?) {
-        super.onCreate(b)
-        ui = Ui(this)
-        val id = intent.getLongExtra("id", -1L)
+    private fun build(): View {
         val item = NotifStore.snapshot(this).firstOrNull { it.id == id }
-        if (item == null || !item.key.startsWith("mail:")) { finish(); return }
+        if (item == null || !item.key.startsWith("mail:")) { act.runOnUiThread { onBack() }; return View(this) }
         NotifStore.markRead(this, listOf(id))
         val uid = item.key.removePrefix("mail:")
         val meta = item.meta.split("\n")
@@ -90,7 +118,7 @@ class MailViewActivity : Activity() {
         val bar = ui.floatBar()
         fun lp() = LinearLayout.LayoutParams(0, MATCH, 1f)
         fun compose(mode: String) = startActivity(Intent(this, MailComposeActivity::class.java).putExtra("id", id).putExtra("mode", mode))
-        bar.addView(ui.floatCell(R.drawable.ic_btn_back, "Quay lại", ui.tabGray) { finish() }, lp())
+        bar.addView(ui.floatCell(R.drawable.ic_btn_back, if (embedded) "Đóng" else "Quay lại", ui.tabGray) { onBack() }, lp())
         bar.addView(ui.floatCell(R.drawable.ic_btn_reply, "Trả lời", ui.tabBlue) { compose("reply") }, lp())
         bar.addView(ui.floatCell(R.drawable.ic_btn_forward, "Chuyển tiếp", ui.green) { compose("fwd") }, lp())
 
@@ -110,14 +138,14 @@ class MailViewActivity : Activity() {
         // ảnh đại diện thật của người gửi trên máy chủ Exchange (nếu có)
         val senderAddr = MailAvatar.addrOf(item)
         MailAvatar.cached(this, senderAddr)?.let { avaView.setImageBitmap(it) }
-        MailAvatar.ensure(this, senderAddr) { bmp -> if (!isFinishing) avaView.setImageBitmap(bmp) }
+        MailAvatar.ensure(this, senderAddr) { bmp -> if (!gone) avaView.setImageBitmap(bmp) }
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val nameView = tv(item.title, 15.5f, ui.tx, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
         col.addView(nameView)
         // tên người gửi trên máy chủ Exchange: thay cho địa chỉ email khi thư không kèm tên
         if (senderAddr.isNotEmpty() && (item.title.contains("@") || item.title.isBlank())) {
             MailName.cached(this, senderAddr)?.let { nameView.text = it }
-            MailName.ensure(this, senderAddr) { n -> if (!isFinishing) nameView.text = n }
+            MailName.ensure(this, senderAddr) { n -> if (!gone) nameView.text = n }
         }
         val addr = meta.getOrNull(0)?.takeIf { it.contains("@") }.orEmpty()
         if (addr.isNotEmpty()) col.addView(tv(addr, 12.5f, ui.gray, false).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END; linkify(this) })
@@ -198,19 +226,19 @@ class MailViewActivity : Activity() {
             addView(web, android.widget.FrameLayout.LayoutParams(MATCH, MATCH))
         }
         root.addView(webFrame, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { setMargins(px(12), px(2), px(12), px(72)) })
-        val outer = android.widget.FrameLayout(this).apply { setBackgroundColor(ui.bg); fitsSystemWindows = true }
+        val outer = android.widget.FrameLayout(this).apply { if (embedded) background = ui.round(ui.bg, 24) else setBackgroundColor(ui.bg); fitsSystemWindows = !embedded }
         outer.addView(root, android.widget.FrameLayout.LayoutParams(MATCH, MATCH))
         outer.addView(bar, android.widget.FrameLayout.LayoutParams(MATCH, ui.floatBarH, Gravity.BOTTOM).apply { setMargins(px(22), 0, px(22), px(12)) })
-        setContentView(ui.centered(outer, 760))
 
         Thread {
             val (m, err) = Mail.loadFull(this, uid)
-            runOnUiThread {
-                if (isFinishing) return@runOnUiThread
+            act.runOnUiThread {
+                if (gone) return@runOnUiThread
                 if (m == null) { status.setTextColor(ui.red); status.text = err ?: "Không tải được thư."; showText(item.full) }
                 else show(m)
             }
         }.start()
+        return outer
     }
 
     private val EMAIL = Regex("[A-Za-z0-9._%+\\-]+@[A-Za-z0-9\\-]+(?:\\.[A-Za-z0-9\\-]+)+")
@@ -259,9 +287,8 @@ class MailViewActivity : Activity() {
     private var touchX = 0f
     private var touchY = 0f
 
-    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+    fun noteTouch(ev: android.view.MotionEvent) {
         if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN || ev.actionMasked == android.view.MotionEvent.ACTION_UP) { touchX = ev.rawX; touchY = ev.rawY }
-        return super.dispatchTouchEvent(ev)
     }
 
     /** Chạm một địa chỉ email: menu nhỏ ngay tại chỗ chạm với Sao chép / Gửi thư mới. */
@@ -300,7 +327,7 @@ class MailViewActivity : Activity() {
         val x = (touchX - w / 2f).toInt().coerceIn(0, maxOf(0, dm.widthPixels - w))
         var y = touchY.toInt() + px(6)
         if (y + h > dm.heightPixels - m) y = (touchY - h - px(6)).toInt().coerceAtLeast(0)
-        p.showAtLocation(window.decorView, Gravity.TOP or Gravity.START, x, y)
+        p.showAtLocation(act.window.decorView, Gravity.TOP or Gravity.START, x, y)
     }
 
     /** Khi chưa tải được bản đầy đủ thì vẫn cho đọc bản chữ đã lưu. */
@@ -365,7 +392,7 @@ class MailViewActivity : Activity() {
                 setCompoundDrawablesRelativeWithIntrinsicBounds(FileIcons.drawable(f.name, f.type, px(22)), null, null, null)
                 compoundDrawablePadding = px(8)
                 setOnClickListener {
-                    AlertDialog.Builder(this@MailViewActivity, theme()).setTitle(f.name)
+                    AlertDialog.Builder(act, theme()).setTitle(f.name)
                         .setItems(arrayOf("Mở", "Lưu vào máy…")) { _, which -> if (which == 0) open(f) else save(f) }.show()
                 }
             }
@@ -381,14 +408,14 @@ class MailViewActivity : Activity() {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_MULTI_LINE
         }
         val box = LinearLayout(this).apply { setPadding(px(20), px(8), px(20), 0); addView(et, MATCH, WRAP) }
-        AlertDialog.Builder(this, theme()).setTitle("Trả lời " + item.title).setView(box)
+        AlertDialog.Builder(act, theme()).setTitle("Trả lời " + item.title).setView(box)
             .setPositiveButton("Gửi") { _, _ ->
                 val t = et.text.toString().trim()
                 if (t.isEmpty()) return@setPositiveButton
                 Toast.makeText(this, "Đang gửi…", Toast.LENGTH_SHORT).show()
                 Thread {
                     val err = Mail.reply(applicationContext, item.meta, t)
-                    runOnUiThread {
+                    act.runOnUiThread {
                         if (err == null) {
                             val now = System.currentTimeMillis()
                             NotifStore.addOutgoing(this, "mail:out:$now|$uid", Mail.PKG, Mail.APP, item.title, t, now)
@@ -416,22 +443,23 @@ class MailViewActivity : Activity() {
     private fun save(f: Mail.MailFile) {
         saveFile = f.file
         try {
-            startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(mime(f)).putExtra(Intent.EXTRA_TITLE, f.name), 41)
+            act.startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(mime(f)).putExtra(Intent.EXTRA_TITLE, f.name), 41)
         } catch (e: Exception) { Toast.makeText(this, "Không mở được trình chọn nơi lưu", Toast.LENGTH_SHORT).show() }
     }
 
-    override fun onActivityResult(req: Int, res: Int, data: Intent?) {
-        super.onActivityResult(req, res, data)
+    fun onResult(req: Int, res: Int, data: Intent?) {
         val src = saveFile
         val dst = data?.data
-        if (req != 41 || res != RESULT_OK || src == null || dst == null) return
+        if (req != 41 || res != Activity.RESULT_OK || src == null || dst == null) return
         try {
             contentResolver.openOutputStream(dst)?.use { o -> src.inputStream().use { it.copyTo(o) } }
             Toast.makeText(this, "Đã lưu tệp", Toast.LENGTH_SHORT).show()
         } catch (e: Exception) { Toast.makeText(this, "Không lưu được tệp", Toast.LENGTH_SHORT).show() }
     }
 
-    override fun onDestroy() { try { web.destroy() } catch (e: Exception) { }; super.onDestroy() }
+    fun destroy() { dead = true; try { web.destroy() } catch (e: Exception) { } }
+
+    init { view = build() }   // cuối lớp: mọi thuộc tính đã khởi tạo xong
 }
 
 /** Cho ứng dụng khác (xem ảnh, PDF...) đọc tệp đính kèm trong files/hub/mail qua content://, chỉ khi VietHub cấp quyền cho đúng tệp đó. */
