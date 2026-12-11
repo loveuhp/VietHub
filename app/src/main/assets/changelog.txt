@@ -1,5 +1,8 @@
+## Mới trong 1.112
+- Cập nhật mã nguồn từ VietHub-v1_111.zip.
+
 ## Mới trong 1.111
-- Cập nhật mã nguồn từ VietHub-v1_110.zip.
+- Tiêu đề mỗi nhóm có nền xám nhạt trong suốt, bo góc theo thẻ, tách rõ khỏi nội dung bên dưới.
 
 ## Mới trong 1.110
 - Tab Mail: cuộn xuống thì ẩn nút "Chưa đọc" và "New Mail", cuộn lên hiện lại.

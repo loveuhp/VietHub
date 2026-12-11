@@ -1784,7 +1784,9 @@ class MainActivity : Activity() {
         val arrow = tv("", 16f, ui.gray, false)
 
         init {
-            val row = LinearLayout(this@MainActivity).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(px(14), px(14), px(16), px(12)) }
+            val row = LinearLayout(this@MainActivity).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(px(8), px(9), px(10), px(9)) }
+            // nền xám nhạt trong suốt cho tiêu đề nhóm; bo 18 = bo thẻ 24 trừ lề 6 nên hai góc đồng tâm
+            row.background = ui.round(if (ui.dark) 0x1FFFFFFF else 0x14787880, Ui.CARD_R - 6)
             row.addView(icon, LinearLayout.LayoutParams(px(36), px(36)).apply { rightMargin = px(10) })
             val col = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
             name.maxLines = 1; name.ellipsize = TextUtils.TruncateAt.END
@@ -1794,7 +1796,7 @@ class MainActivity : Activity() {
             badge.background = ui.round(ui.blue, 10); badge.setPadding(px(8), px(2), px(8), px(2))
             row.addView(badge, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = px(10) })
             row.addView(arrow)
-            root.addView(row)
+            root.addView(row, LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(px(6), px(6), px(6), px(6)) })
             outer.addView(gap, LinearLayout.LayoutParams(MATCH, 0))
             outer.addView(root, LinearLayout.LayoutParams(MATCH, WRAP))
             outer.tag = this
