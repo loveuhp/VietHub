@@ -427,12 +427,16 @@ class MailReader(private val act: Activity, private val id: Long, private val em
                 // biểu tượng đúng định dạng tệp: Excel xanh lá, Word xanh dương, PDF đỏ...
                 setCompoundDrawablesRelativeWithIntrinsicBounds(FileIcons.drawable(f.name, f.type, px(22)), null, null, null)
                 compoundDrawablePadding = px(8)
-                setOnClickListener {
+                // chạm = xem trước (không xem trước được thì mở bằng ứng dụng ngoài); giữ = menu Mở / Lưu
+                setOnClickListener { if (AttachPreview.supported(f)) AttachPreview.show(act, f, { open(f) }, { save(f) }) else open(f) }
+                setOnLongClickListener {
+                    val canPrev = AttachPreview.supported(f)
                     AlertDialog.Builder(act, theme()).setTitle(f.name)
-                        .setItems(if (AttachPreview.supported(f)) arrayOf("Xem trước", "Mở bằng ứng dụng khác", "Lưu vào máy…") else arrayOf("Mở", "Lưu vào máy…")) { _, which ->
-                            if (AttachPreview.supported(f)) when (which) { 0 -> AttachPreview.show(act, f); 1 -> open(f); else -> save(f) }
-                            else if (which == 0) open(f) else save(f)
+                        .setItems(if (canPrev) arrayOf("Xem trước", "Mở bằng ứng dụng khác", "Lưu vào máy…") else arrayOf("Mở bằng ứng dụng khác", "Lưu vào máy…")) { _, which ->
+                            val w = if (canPrev) which else which + 1
+                            when (w) { 0 -> AttachPreview.show(act, f, { open(f) }, { save(f) }); 1 -> open(f); else -> save(f) }
                         }.show()
+                    true
                 }
             }
             attRow.addView(chip, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = px(8) })

@@ -1,2 +1,4 @@
-## Mới trong 1.130
-- Xem trước tệp đính kèm trong ứng dụng thêm Word (.docx), Excel (.xlsx) và PowerPoint (.pptx): Word hiện chữ, tiêu đề, bảng, ảnh; Excel hiện giá trị ô theo từng trang tính (ngày hiện đúng dạng, tối đa 1500 dòng / 40 cột); PowerPoint hiện chữ và bảng từng slide. Là bản xem nhanh, không giữ đúng bố cục gốc; tệp cũ .doc / .xls / .ppt vẫn mở bằng ứng dụng ngoài.
+## Mới trong 1.131
+- Tệp đính kèm: chạm là xem trước ngay (tệp không xem trước được thì mở bằng ứng dụng ngoài); giữ lâu mới hiện menu Xem trước / Mở bằng ứng dụng khác / Lưu vào máy. Trong màn xem trước có sẵn nút Mở và Lưu ở thanh trên.
+- Xem trước Word / Excel / PowerPoint đời cũ (.doc, .xls, .ppt) ngoài .docx / .xlsx / .pptx; nhận diện loại tệp theo nội dung nên tên tệp thiếu đuôi hoặc sai đuôi vẫn xem được. Excel hiện đúng số dòng thật của tệp.
+- Xem trước lỗi thì hiện rõ nguyên nhân thay vì báo chung chung.

@@ -24,9 +24,9 @@ object AttachPreview {
     private fun isPdf(f: Mail.MailFile) = f.type == "application/pdf" || ext(f) == "pdf"
     private fun isText(f: Mail.MailFile) = f.type.startsWith("text/") || ext(f) in setOf("txt", "csv", "log", "json", "xml", "md", "ini")
 
-    fun supported(f: Mail.MailFile) = (isImage(f) && f.size <= 25_000_000L) || isPdf(f) || OfficeHtml.supported(f.name, f.size) || (isText(f) && f.size <= 3_000_000L)
+    fun supported(f: Mail.MailFile) = (isImage(f) && f.size <= 25_000_000L) || isPdf(f) || OfficeHtml.supported(f.name, f.type, f.size) || (isText(f) && f.size <= 3_000_000L)
 
-    fun show(act: Activity, f: Mail.MailFile) {
+    fun show(act: Activity, f: Mail.MailFile, onOpen: () -> Unit = {}, onSave: () -> Unit = {}) {
         val ui = Ui(act)
         val dlg = Dialog(act, android.R.style.Theme_DeviceDefault_NoActionBar)
         dlg.requestWindowFeature(Window.FEATURE_NO_TITLE)
@@ -36,6 +36,10 @@ object AttachPreview {
             text = f.name; textSize = 15f; setTextColor(ui.tx); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.MIDDLE
             setTypeface(null, android.graphics.Typeface.BOLD)
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        for ((label, fn) in listOf<Pair<String, () -> Unit>>("Mở" to onOpen, "Lưu" to onSave)) bar.addView(TextView(act).apply {
+            text = label; textSize = 15f; setTextColor(ui.tabBlue); setTypeface(null, android.graphics.Typeface.BOLD)
+            setPadding(ui.px(10), ui.px(6), ui.px(10), ui.px(6)); setOnClickListener { fn() }
+        })
         bar.addView(TextView(act).apply {
             text = "Đóng"; textSize = 15f; setTextColor(ui.tabBlue); setTypeface(null, android.graphics.Typeface.BOLD)
             setPadding(ui.px(14), ui.px(6), ui.px(14), ui.px(6)); setOnClickListener { dlg.dismiss() }
@@ -72,7 +76,7 @@ object AttachPreview {
                         val mime = if (f.type.startsWith("image/")) f.type else "image/" + ext(f).replace("jpg", "jpeg")
                         act.runOnUiThread { web("<html><head><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"></head><body style=\"margin:0;background:#000\"><img style=\"width:100%;height:auto\" src=\"data:$mime;base64,$b64\"></body></html>") }
                     }
-                    OfficeHtml.supported(f.name, f.size) -> {
+                    OfficeHtml.supported(f.name, f.type, f.size) -> {
                         val h = OfficeHtml.toHtml(f.file, f.name)
                         act.runOnUiThread { web(h) }
                     }
@@ -110,7 +114,7 @@ object AttachPreview {
                     }
                     else -> act.runOnUiThread { fail("Không xem trước được định dạng này.") }
                 }
-            } catch (e: Throwable) { act.runOnUiThread { fail("Không xem trước được tệp này. Hãy bấm Mở hoặc Lưu.") } }
+            } catch (e: Throwable) { act.runOnUiThread { fail("Không xem trước được tệp này (" + e.javaClass.simpleName + ": " + (e.message ?: "").take(80) + "). Hãy bấm Mở hoặc Lưu.") } }
         }.start()
     }
 }

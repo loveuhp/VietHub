@@ -11,6 +11,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import java.util.TreeMap
 import java.util.zip.ZipFile
 
 /**
@@ -23,19 +24,40 @@ object OfficeHtml {
     private fun esc(s: String) = TextUtils.htmlEncode(s)
 
     fun kind(name: String): String? = when (name.substringAfterLast('.', "").lowercase()) {
-        "docx", "docm" -> "docx"; "xlsx", "xlsm" -> "xlsx"; "pptx", "pptm" -> "pptx"; else -> null
+        "docx", "docm", "doc", "dot", "dotx" -> "docx"; "xlsx", "xlsm", "xls", "xlt", "xltx" -> "xlsx"; "pptx", "pptm", "ppt", "pps", "ppsx" -> "pptx"; else -> null
     }
 
-    fun supported(name: String, size: Long) = kind(name) != null && size <= 20_000_000L
+    fun supported(name: String, type: String, size: Long) =
+        size <= 20_000_000L && (kind(name) != null || type.contains("officedocument") || type.contains("msword") || type.contains("ms-excel") || type.contains("ms-powerpoint"))
+
+    private fun sniff(file: File): String {
+        val b = ByteArray(8)
+        val n = file.inputStream().use { it.read(b) }
+        if (n >= 4 && b[0] == 'P'.code.toByte() && b[1] == 'K'.code.toByte()) {
+            ZipFile(file).use { z ->
+                return when {
+                    z.getEntry("word/document.xml") != null -> "docx"
+                    z.getEntry("xl/workbook.xml") != null -> "xlsx"
+                    z.getEntry("ppt/presentation.xml") != null -> "pptx"
+                    else -> throw IllegalArgumentException("không phải tệp Office")
+                }
+            }
+        }
+        if (n >= 8 && (b[0].toInt() and 0xFF) == 0xD0 && (b[1].toInt() and 0xFF) == 0xCF) return "ole"
+        throw IllegalArgumentException("không nhận ra định dạng tệp")
+    }
 
     fun toHtml(file: File, name: String): String {
-        ZipFile(file).use { z ->
-            val body = when (kind(name)) {
-                "docx" -> docx(z)
-                "xlsx" -> xlsx(z)
-                "pptx" -> pptx(z)
-                else -> throw IllegalArgumentException("định dạng không hỗ trợ")
-            }
+                    val k = sniff(file)
+            val body: String = if (k == "ole") {
+                val ole = Ole(file.readBytes())
+                when {
+                    ole.has("WordDocument") -> OfficeLegacy.doc(ole)
+                    ole.has("Workbook") || ole.has("Book") -> OfficeLegacy.xls(ole)
+                    ole.has("PowerPoint Document") -> OfficeLegacy.ppt(ole)
+                    else -> throw IllegalArgumentException("không phải Word / Excel / PowerPoint")
+                }
+            } else ZipFile(file).use { z -> when (k) { "docx" -> docx(z); "xlsx" -> xlsx(z); else -> pptx(z) } }
             return "<html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><style>" +
                 "body{font-family:'Segoe UI',Calibri,Roboto,Arial,sans-serif;font-size:15px;margin:12px;color:#1b1b1b;background:#fff;word-wrap:break-word}" +
                 "table{border-collapse:collapse;margin:8px 0}td,th{border:1px solid #c8c8cc;padding:3px 7px;vertical-align:top;font-size:13.5px}" +
@@ -44,7 +66,6 @@ object OfficeHtml {
                 ".slide{border:1px solid #c8c8cc;border-radius:10px;padding:12px 14px;margin:0 0 14px;background:#fafafa}.sn{font-size:12px;color:#888;margin-bottom:6px}.st{font-weight:700;font-size:18px;margin-bottom:8px}" +
                 ".note{color:#888;font-size:12.5px;margin:6px 0}" +
                 "</style></head><body>" + body + "</body></html>"
-        }
     }
 
     private fun parser(z: ZipFile, path: String): XmlPullParser? {
@@ -143,6 +164,27 @@ object OfficeHtml {
         return out.toString()
     }
 
+    /** Vẽ một trang tính thành bảng có cột A, B, C… và số dòng thật. */
+    fun renderGrid(out: StringBuilder, name: String, grid: TreeMap<Int, TreeMap<Int, Pair<String, Boolean>>>) {
+        out.append("<div class=\"sh\">").append(esc(name)).append("</div>")
+        if (grid.isEmpty()) { out.append("<p class=\"note\">(Trang trống)</p>"); return }
+        val maxCol = grid.values.maxOf { it.lastKey() }
+        out.append("<table><tr><th></th>")
+        for (c in 0..maxCol) out.append("<th>").append(if (c < 26) ('A' + c).toString() else "A" + ('A' + c - 26)).append("</th>")
+        out.append("</tr>")
+        for ((r, cells) in grid) {
+            out.append("<tr><th>").append(r + 1).append("</th>")
+            for (c in 0..maxCol) {
+                val cell = cells[c]
+                if (cell == null) out.append("<td></td>") else out.append(if (cell.second) "<td class=\"n\">" else "<td>").append(esc(cell.first)).append("</td>")
+            }
+            out.append("</tr>")
+            if (out.length > 3_000_000) break
+        }
+        out.append("</table>")
+        if (grid.size >= 1500) out.append("<p class=\"note\">… chỉ hiện 1500 dòng đầu.</p>")
+    }
+
     // ---------------- Excel ----------------
     private fun colIndex(ref: String): Int {
         var n = 0
@@ -150,9 +192,9 @@ object OfficeHtml {
         return n - 1
     }
 
-    private fun num(v: String): String = try { BigDecimal(v).round(MathContext(12)).stripTrailingZeros().toPlainString() } catch (e: Exception) { v }
+    fun num(v: String): String = try { BigDecimal(v).round(MathContext(12)).stripTrailingZeros().toPlainString() } catch (e: Exception) { v }
 
-    private fun dateStr(v: String): String = try {
+    fun dateStr(v: String): String = try {
         val d = v.toDouble()
         val f = SimpleDateFormat(if (d % 1.0 != 0.0 && d >= 1) "dd/MM/yyyy HH:mm" else if (d < 1) "HH:mm" else "dd/MM/yyyy", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
         f.format(Date(Math.round(d * 86400000.0) - 2209161600000L))
@@ -202,15 +244,13 @@ object OfficeHtml {
             if (shown >= 20) { out.append("<p class=\"note\">… còn thêm trang tính, chỉ hiện 20 trang đầu.</p>"); break }
             val p = parser(z, path) ?: continue
             shown++
-            out.append("<div class=\"sh\">").append(esc(sname)).append("</div><table>")
-            var rows = 0; var maxCol = 0
-            var ref = ""; var t = ""; var s = -1; var v = ""; var inV = false; var inIs = false; var inIsT = false; var isTxt = StringBuilder()
-            val grid = ArrayList<List<Pair<Int, Pair<String, Boolean>>>>()
-            var cur = ArrayList<Pair<Int, Pair<String, Boolean>>>()
+            val grid = TreeMap<Int, TreeMap<Int, Pair<String, Boolean>>>()
+            var rowIdx = 0; var rowAuto = 0
+            var ref = ""; var t = ""; var s = -1; var v = ""; var inV = false; var inIs = false; var inIsT = false; val isTxt = StringBuilder()
             while (p.next() != XmlPullParser.END_DOCUMENT) {
                 when (p.eventType) {
                     XmlPullParser.START_TAG -> when (p.name) {
-                        "row" -> cur = ArrayList()
+                        "row" -> { rowIdx = (p.getAttributeValue(null, "r")?.toIntOrNull() ?: (rowAuto + 1)) - 1; rowAuto = rowIdx + 1 }
                         "c" -> { ref = p.getAttributeValue(null, "r").orEmpty(); t = p.getAttributeValue(null, "t").orEmpty(); s = p.getAttributeValue(null, "s")?.toIntOrNull() ?: -1; v = ""; isTxt.setLength(0) }
                         "v" -> inV = true
                         "is" -> inIs = true
@@ -231,29 +271,12 @@ object OfficeHtml {
                                 else -> if (v.isBlank()) { isNum = false; "" } else if (dateXf.getOrNull(s) == true) { isNum = false; dateStr(v.trim()) } else { isNum = true; num(v.trim()) }
                             }
                             val ci = colIndex(ref)
-                            if (txt.isNotEmpty() && ci in 0..39) { cur.add(ci to (txt to isNum)); if (ci > maxCol) maxCol = ci }
+                            if (txt.isNotEmpty() && ci in 0..39 && rowIdx < 1500) grid.getOrPut(rowIdx) { TreeMap() }[ci] = txt to isNum
                         }
-                        "row" -> { if (rows < 1500) { grid.add(cur); rows++ } }
                     }
                 }
             }
-            while (grid.isNotEmpty() && grid.last().isEmpty()) grid.removeAt(grid.size - 1)
-            // hàng tiêu đề cột A, B, C…
-            out.append("<tr><th></th>")
-            for (c in 0..maxCol) out.append("<th>").append(if (c < 26) ('A' + c).toString() else "A" + ('A' + c - 26)).append("</th>")
-            out.append("</tr>")
-            for ((i, r) in grid.withIndex()) {
-                out.append("<tr><th>").append(i + 1).append("</th>")
-                val byCol = r.toMap()
-                for (c in 0..maxCol) {
-                    val cell = byCol[c]
-                    if (cell == null) out.append("<td></td>") else out.append(if (cell.second) "<td class=\"n\">" else "<td>").append(esc(cell.first)).append("</td>")
-                }
-                out.append("</tr>")
-                if (out.length > 3_000_000) break
-            }
-            out.append("</table>")
-            if (rows >= 1500) out.append("<p class=\"note\">… chỉ hiện 1500 dòng đầu.</p>")
+            renderGrid(out, sname, grid)
         }
         out.append("<p class=\"note\">Bản xem nhanh: hiện giá trị ô, không có công thức, định dạng màu hay biểu đồ.</p>")
         return out.toString()
