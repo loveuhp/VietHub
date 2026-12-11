@@ -35,6 +35,7 @@ import javax.net.ssl.SSLPeerUnverifiedException
  * Mật khẩu mã hoá bằng Android Keystore (AES-GCM), kết nối bắt buộc TLS và kiểm tra tên máy chủ.
  */
 object Mail {
+    private val WS_RUN = Regex("\\s+")
     const val PKG = "viethub.mail"
     const val APP = "Mail"
     private const val JOB = 7201
@@ -264,7 +265,7 @@ object Mail {
     private fun add(ctx: Context, key: String, m: MailParse.Msg, read: Boolean, big: Long = 0L): String? {
         val title = m.from.ifBlank { m.addr }.ifBlank { "(Không rõ người gửi)" }
         val subject = m.subject.ifBlank { "(Không có tiêu đề)" }
-        val snippet = m.body.replace(Regex("\\s+"), " ").trim().take(140)
+        val snippet = m.body.take(4000).replace(WS_RUN, " ").trim().take(140)
         val text = if (snippet.isBlank()) subject else "$subject — $snippet"
         val full = buildString {
             append(subject); append("\n\n")

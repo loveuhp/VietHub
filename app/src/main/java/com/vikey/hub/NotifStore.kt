@@ -82,13 +82,24 @@ object NotifStore {
         nextId = (items.maxOfOrNull { it.id } ?: 0L) + 1
     }
 
-    @Synchronized private fun save(ctx: Context) {
+    private val writeLock = Any()
+
+    /** Chụp JSON dưới khoá (nhanh), còn ghi file ra đĩa thì ngoài khoá để không chặn luồng nhận thông báo / giao diện. */
+    private fun save(ctx: Context) {
         try {
-            val f = file(ctx)
-            val t = File(f.path + ".tmp")
-            t.writeText(toJson().toString())
-            t.renameTo(f)
-            Images.cleanup(ctx, items.filter { it.img.isNotEmpty() }.map { it.img }.toSet())
+            val json: String
+            val keep: Set<String>
+            synchronized(this) {
+                json = toJson().toString()
+                keep = items.filter { it.img.isNotEmpty() }.map { it.img }.toSet()
+            }
+            synchronized(writeLock) {
+                val f = file(ctx)
+                val t = File(f.path + ".tmp")
+                t.writeText(json)
+                if (!t.renameTo(f)) { f.delete(); t.renameTo(f) }
+            }
+            Images.cleanup(ctx, keep)   // file ảnh mới lưu được giữ thêm 10 phút nên không xoá nhầm
         } catch (e: Exception) { }
     }
 

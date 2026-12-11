@@ -46,6 +46,7 @@ object AppFilter {
         "com.easilydo.mail"   // Edison Mail
     )
 
+    private val nonAlnum = Regex("[^a-z0-9]+")
     private val prefixes = listOf("org.telegram", "com.zing.zalo", "com.android.email", "com.samsung.android.email")
 
     private fun isEmailPkg(pkg: String) = pkg in emailPkgs || pkg.startsWith("com.android.email") || pkg.startsWith("com.samsung.android.email")
@@ -71,7 +72,7 @@ object AppFilter {
     )
 
     private fun norm(s: String) =
-        Fmt.fold(s).replace(Regex("[^a-z0-9]+"), " ").trim()
+        Fmt.fold(s).replace(nonAlnum, " ").trim()
 
     /**
      * Thông báo của ứng dụng email nhưng không phải thư mới (đã gửi / đang gửi / gửi lỗi, trạng thái đồng bộ...): bỏ qua.

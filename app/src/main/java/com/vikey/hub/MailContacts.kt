@@ -25,8 +25,10 @@ object MailContacts {
 
     private const val PREF = "mailContacts"
 
+    private val marksRe = Regex("\\p{M}+")
+
     fun fold(s: String): String =
-        Normalizer.normalize(s, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").replace('đ', 'd').replace('Đ', 'D').lowercase()
+        Normalizer.normalize(s, Normalizer.Form.NFD).replace(marksRe, "").replace('đ', 'd').replace('Đ', 'D').lowercase()
 
     fun hasPhonePermission(ctx: Context) =
         ctx.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED

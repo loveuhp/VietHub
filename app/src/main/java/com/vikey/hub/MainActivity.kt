@@ -330,7 +330,10 @@ class MainActivity : Activity() {
     private val PREVIEW = 3                    // số thông báo mới nhất hiện sẵn trong mỗi nhóm
     private val prefs by lazy { getSharedPreferences("hub", MODE_PRIVATE) }
     private val adapter = Adapter()
-    private val onChange: () -> Unit = { refresh() }
+    private val uiHandler = Handler(Looper.getMainLooper())
+    private val refreshRun = Runnable { refresh() }
+    /** Đồng bộ thư / nhiều thông báo dồn dập chỉ vẽ lại một lần (tránh nhóm lại cả nghìn dòng nhiều lần liên tiếp). */
+    private val onChange: () -> Unit = { uiHandler.removeCallbacks(refreshRun); uiHandler.postDelayed(refreshRun, 80L) }
 
     private val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
     private val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
@@ -383,6 +386,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         NotifStore.unlisten(onChange)
+        uiHandler.removeCallbacks(refreshRun)
         try { packageManager.packageInstaller.unregisterSessionCallback(sessionCb) } catch (e: Exception) { }
         super.onDestroy()
     }
