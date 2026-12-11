@@ -206,12 +206,12 @@ class MailReader(private val act: Activity, private val id: Long, private val em
                 gravity = Gravity.CENTER; minWidth = px(34); setPadding(px(8), px(5), px(8), px(5)); background = ui.round(ui.segBg, 14)
                 contentDescription = if (d > 0) "Tăng cỡ chữ" else "Giảm cỡ chữ"; setOnClickListener { stepText(d) }
             }
-            pills.addView(sizeBtn("A−", -10), LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = px(6) })
+            pills.addView(sizeBtn("A−", -5), LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = px(6) })
             // % cỡ chữ hiện tại, nằm giữa A− và A+
             val pv = tv("$textPct%", 12f, ui.gray, true).apply { gravity = Gravity.CENTER; minWidth = px(40); maxLines = 1 }
             pctV = pv
             pills.addView(pv, LinearLayout.LayoutParams(WRAP, WRAP))
-            pills.addView(sizeBtn("A+", 10), LinearLayout.LayoutParams(WRAP, WRAP))
+            pills.addView(sizeBtn("A+", 5), LinearLayout.LayoutParams(WRAP, WRAP))
         }
         if (embedded) root.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(pills) }) else root.addView(pills)
 
@@ -429,7 +429,10 @@ class MailReader(private val act: Activity, private val id: Long, private val em
                 compoundDrawablePadding = px(8)
                 setOnClickListener {
                     AlertDialog.Builder(act, theme()).setTitle(f.name)
-                        .setItems(arrayOf("Mở", "Lưu vào máy…")) { _, which -> if (which == 0) open(f) else save(f) }.show()
+                        .setItems(if (AttachPreview.supported(f)) arrayOf("Xem trước", "Mở bằng ứng dụng khác", "Lưu vào máy…") else arrayOf("Mở", "Lưu vào máy…")) { _, which ->
+                            if (AttachPreview.supported(f)) when (which) { 0 -> AttachPreview.show(act, f); 1 -> open(f); else -> save(f) }
+                            else if (which == 0) open(f) else save(f)
+                        }.show()
                 }
             }
             attRow.addView(chip, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = px(8) })
