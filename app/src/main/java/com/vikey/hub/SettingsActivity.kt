@@ -4,6 +4,7 @@ import android.animation.ArgbEvaluator
 import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
 import android.graphics.Typeface
@@ -343,22 +344,73 @@ class SettingsActivity : Activity() {
         }
     }
 
+    /** Một điều kiện trong phần Sức khỏe ứng dụng: tên, mô tả, đạt hay chưa, và việc làm khi chạm. */
+    private class Check(val title: String, val okSub: String, val badSub: String, val ok: Boolean, val fix: () -> Unit)
+
+    private fun go(intent: Intent, fail: String) {
+        try { startActivity(intent) } catch (e: Exception) { toast(fail) }
+    }
+
+    private fun healthChecks(): List<Check> {
+        val perm = Perm.enabled(this)
+        val connected = HubListener.instance != null
+        val nm = getSystemService(NOTIFICATION_SERVICE) as android.app.NotificationManager
+        return listOf(
+            Check("Quyền đọc thông báo", "VietHub được phép đọc thông báo của máy.",
+                "Chưa bật: chạm, rồi bật “VietHub” trong danh sách.", perm) {
+                go(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS), "Không mở được cài đặt")
+            },
+            Check("Dịch vụ lắng nghe đang chạy", "Đang kết nối: thông báo mới sẽ vào VietHub ngay.",
+                if (perm) "Đã có quyền nhưng dịch vụ chưa kết nối. Chạm để nối lại; nếu vẫn không được, tắt rồi bật lại quyền đọc thông báo."
+                else "Cần bật quyền đọc thông báo trước.", connected && perm) {
+                if (perm) {
+                    try {
+                        android.service.notification.NotificationListenerService.requestRebind(ComponentName(this, HubListener::class.java))
+                        toast("Đang nối lại…")
+                    } catch (e: Exception) { toast("Không nối lại được") }
+                    pagesBox.postDelayed({ if (!isDestroyed) render() }, 1200)
+                } else go(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS), "Không mở được cài đặt")
+            },
+            Check("Cho phép đăng thông báo", "Số tin chưa đọc trên biểu tượng và thông báo của VietHub hoạt động.",
+                "Đang bị chặn: chạm để bật thông báo cho VietHub.", nm.areNotificationsEnabled()) {
+                go(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName), "Không mở được cài đặt")
+            },
+            Check("Giữ VietHub chạy nền", "Không bị tối ưu pin nên hệ thống không tắt ngầm.",
+                "Chưa bật: chạm, chọn “Tất cả ứng dụng” > VietHub > “Không tối ưu hoá”.", Help.batteryUnrestricted(this)) {
+                go(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS), "Máy không có màn cài đặt này")
+            },
+            Check("Cài bản cập nhật", "Được phép cài đè khi có bản mới.",
+                "Chưa cho phép: chạm, bật “Cho phép từ nguồn này” để cập nhật tự động.", packageManager.canRequestPackageInstalls()) {
+                go(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:$packageName")), "Không mở được cài đặt")
+            }
+        )
+    }
+
     private fun tabPerm() {
-        val on = Perm.enabled(this)
-        content.addView(header("Quyền truy cập"))
-        addCard(row("Đọc thông báo", if (on) "VietHub đang gom thông báo của máy" else "Chạm để bật “VietHub” trong danh sách",
-            tv(if (on) "Đã bật" else "Chưa bật", 15f, if (on) ui.green else ui.orange, true)) {
-            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-        }, row("Trả lời tự động (Trợ năng)",
+        val checks = healthChecks()
+        val bad = checks.count { !it.ok }
+        content.addView(header("Sức khỏe ứng dụng"))
+        val summary = row(
+            if (bad == 0) "Mọi thứ đều ổn" else "Cần xử lý $bad mục",
+            if (bad == 0) "VietHub đủ điều kiện để nhận thông báo ổn định. Chạm để kiểm tra lại."
+            else "Chạm vào từng mục bên dưới để sửa. Chạm vào đây để kiểm tra lại.",
+            tv("${checks.size - bad}/${checks.size}", 17f, if (bad == 0) ui.green else ui.orange, true),
+            titleColor = if (bad == 0) ui.green else ui.orange
+        ) { render(); toast("Đã kiểm tra lại") }
+        val rows = ArrayList<View>()
+        rows.add(summary)
+        checks.forEach { c ->
+            rows.add(row(c.title, if (c.ok) c.okSub else c.badSub,
+                tv(if (c.ok) "✓ Ổn" else "Cần sửa", 15f, if (c.ok) ui.green else ui.orange, true)) { c.fix() })
+        }
+        addCard(*rows.toTypedArray())
+
+        content.addView(header("Trợ năng (tuỳ chọn)"))
+        addCard(row("Trả lời tự động (Trợ năng)",
             if (ReplyAssist.enabled(this)) "Facebook và các ứng dụng không có nút trả lời: VietHub mở cuộc trò chuyện, điền và gửi giúp bạn"
             else "Chạm để bật “VietHub – Trả lời tự động”. Chỉ cần nếu muốn trả lời Facebook ngay trong VietHub; chỉ chạy khi bạn bấm Gửi.",
             tv(if (ReplyAssist.enabled(this)) "Đã bật" else "Chưa bật", 15f, if (ReplyAssist.enabled(this)) ui.green else ui.gray, true)) {
             try { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) } catch (e: Exception) { toast("Không mở được cài đặt Trợ năng") }
-        }, statusRow("Giữ VietHub chạy nền",
-            if (Help.batteryUnrestricted(this)) "Đã bật: VietHub không bị tối ưu pin nên không bị hệ thống tắt ngầm. Chạm để xem lại."
-            else "Chưa bật: chạm, chọn “Tất cả ứng dụng” > VietHub > “Không tối ưu hoá” để thông báo và trạng thái đã đọc cập nhật tức thì.",
-            Help.batteryUnrestricted(this)) {
-            try { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) } catch (e: Exception) { toast("Máy không có màn cài đặt này") }
         })
 
         content.addView(header("Ứng dụng được gom"))
