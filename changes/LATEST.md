@@ -1,2 +1,2 @@
-## Mới trong 1.109
-- Cập nhật mã nguồn từ VietHub-v1_108.zip.
+## Mới trong 1.110
+- Cập nhật mã nguồn từ VietHub-v1_109.zip.

@@ -79,6 +79,33 @@ class MailComposeActivity : Activity() {
     private val MAX_TOTAL = 18_000_000L
 
     private fun px(v: Int) = ui.px(v)
+
+    private val toolBtns = HashMap<String, ImageView>()
+
+    /** Nhún nhẹ khi bấm, để nút nào cũng có phản hồi. */
+    private fun bounce(v: View) {
+        v.animate().cancel()
+        v.animate().scaleX(0.85f).scaleY(0.85f).setDuration(70).withEndAction { v.animate().scaleX(1f).scaleY(1f).setDuration(130).start() }.start()
+    }
+
+    /** state do trang soạn gửi qua tiêu đề trang: "S;b;i;u;trái;giữa;phải;ds;link;font;màu chữ;highlight". */
+    private fun showToolState(state: String) {
+        val f = state.split(";")
+        if (f.size < 12 || f[0] != "S") return
+        fun paint(key: String, fill: Int, icon: Int) {
+            val v = toolBtns[key] ?: return
+            v.background = ui.round(fill, 12); v.setColorFilter(icon)
+        }
+        listOf("b", "i", "u", "left", "center", "right", "ul", "link", "font").forEachIndexed { n, key ->
+            val on = f[n + 1] == "1"
+            paint(key, if (on) ui.blue else ui.segBg, if (on) Color.WHITE else ui.blue)
+        }
+        fun rgb(s: String): Int? = s.split(",").mapNotNull { it.toIntOrNull() }.takeIf { it.size == 3 }?.let { Color.rgb(it[0], it[1], it[2]) }
+        val fg = rgb(f[10])
+        paint("fg", if (fg != null) Color.WHITE else ui.segBg, fg ?: ui.blue)       // chữ A mang màu đang dùng
+        val bg = rgb(f[11])
+        paint("bg", bg ?: ui.segBg, if (bg != null) Color.BLACK else ui.blue)       // nền nút = màu highlight
+    }
     private fun tv(text: String, sp: Float, color: Int, bold: Boolean) = TextView(this).apply {
         this.text = text; textSize = sp; setTextColor(color); if (bold) setTypeface(null, Typeface.BOLD)
     }
@@ -165,26 +192,26 @@ class MailComposeActivity : Activity() {
         // 2 hàng để thấy đủ nút: hàng 1 = chữ (font, B I U, màu, highlight), hàng 2 = đoạn văn và chèn
         val tools = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(12), 0, px(12), px(2)) }
         val row1 = LinearLayout(this)
-        val row2 = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        val row2 = LinearLayout(this)
         tools.addView(row1); tools.addView(row2)
         fun tool(icon: Int, label: String, act: () -> Unit) = ImageView(this).apply {
             setImageResource(icon); setColorFilter(ui.blue); contentDescription = label
             setPadding(px(10), px(8), px(10), px(8)); background = ui.round(ui.segBg, 12)
-            setOnClickListener { act() }
+            setOnClickListener { bounce(it); act() }
         }
-        fun cmd(c: String) = js("document.execCommand('$c',false,null);focusEd();")
+        fun cmd(c: String) = js("document.execCommand('$c',false,null);focusEd();report();")
         val lp = { LinearLayout.LayoutParams(px(40), px(36)).apply { rightMargin = px(6); bottomMargin = px(6) } }
-        row1.addView(tool(R.drawable.ic_fmt_font, "Font chữ") { fontDialog() }, lp())
-        row1.addView(tool(R.drawable.ic_fmt_bold, "In đậm") { cmd("bold") }, lp())
-        row1.addView(tool(R.drawable.ic_fmt_italic, "In nghiêng") { cmd("italic") }, lp())
-        row1.addView(tool(R.drawable.ic_fmt_underline, "Gạch chân") { cmd("underline") }, lp())
-        row1.addView(tool(R.drawable.ic_fmt_color, "Màu chữ") { colorDialog(false) }, lp())
-        row1.addView(tool(R.drawable.ic_fmt_highlight, "Highlight") { colorDialog(true) }, lp())
-        row2.addView(tool(R.drawable.ic_fmt_left, "Căn trái") { cmd("justifyLeft") }, lp())
-        row2.addView(tool(R.drawable.ic_fmt_center, "Căn giữa") { cmd("justifyCenter") }, lp())
-        row2.addView(tool(R.drawable.ic_fmt_right, "Căn phải") { cmd("justifyRight") }, lp())
-        row2.addView(tool(R.drawable.ic_fmt_bullet, "Danh sách dấu đầu dòng") { cmd("insertUnorderedList") }, lp())
-        row2.addView(tool(R.drawable.ic_fmt_link, "Chèn liên kết") { linkDialog() }, lp())
+        row1.addView(tool(R.drawable.ic_fmt_font, "Font chữ") { fontDialog() }.also { toolBtns["font"] = it }, lp())
+        row1.addView(tool(R.drawable.ic_fmt_bold, "In đậm") { cmd("bold") }.also { toolBtns["b"] = it }, lp())
+        row1.addView(tool(R.drawable.ic_fmt_italic, "In nghiêng") { cmd("italic") }.also { toolBtns["i"] = it }, lp())
+        row1.addView(tool(R.drawable.ic_fmt_underline, "Gạch chân") { cmd("underline") }.also { toolBtns["u"] = it }, lp())
+        row1.addView(tool(R.drawable.ic_fmt_color, "Màu chữ") { colorDialog(false) }.also { toolBtns["fg"] = it }, lp())
+        row1.addView(tool(R.drawable.ic_fmt_highlight, "Highlight") { colorDialog(true) }.also { toolBtns["bg"] = it }, lp())
+        row2.addView(tool(R.drawable.ic_fmt_left, "Căn trái") { cmd("justifyLeft") }.also { toolBtns["left"] = it }, lp())
+        row2.addView(tool(R.drawable.ic_fmt_center, "Căn giữa") { cmd("justifyCenter") }.also { toolBtns["center"] = it }, lp())
+        row2.addView(tool(R.drawable.ic_fmt_right, "Căn phải") { cmd("justifyRight") }.also { toolBtns["right"] = it }, lp())
+        row2.addView(tool(R.drawable.ic_fmt_bullet, "Danh sách dấu đầu dòng") { cmd("insertUnorderedList") }.also { toolBtns["ul"] = it }, lp())
+        row2.addView(tool(R.drawable.ic_fmt_link, "Chèn liên kết") { linkDialog() }.also { toolBtns["link"] = it }, lp())
         row2.addView(tool(R.drawable.ic_fmt_image, "Chèn ảnh") { pick("image/*", 51) }, lp())
         if (!sign) row2.addView(tool(R.drawable.ic_fmt_attach, "Đính kèm tệp") { pick("*/*", 52) }, lp())
         else row2.addView(tv("</>", 14f, ui.blue, true).apply {
@@ -230,6 +257,9 @@ class MailComposeActivity : Activity() {
                 javaScriptEnabled = true   // chỉ cho khung soạn; nội dung đã lọc + CSP có nonce
                 allowFileAccess = false; allowContentAccess = false; blockNetworkLoads = true
                 domStorageEnabled = false; setSupportZoom(false)
+            }
+            webChromeClient = object : android.webkit.WebChromeClient() {
+                override fun onReceivedTitle(v: WebView, title: String?) { showToolState(title.orEmpty()) }
             }
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) = true
@@ -626,7 +656,22 @@ function focusEd(){ed.focus();mark();}
 var lastSel=null;
 document.addEventListener('selectionchange',function(){var s=getSelection();if(s.rangeCount&&ed.contains(s.anchorNode))lastSel=s.getRangeAt(0).cloneRange();});
 function styleCmd(c,v){ed.focus();if(lastSel){var s=getSelection();s.removeAllRanges();s.addRange(lastSel);}
- document.execCommand('styleWithCSS',false,true);document.execCommand(c,false,v);document.execCommand('styleWithCSS',false,false);mark();}
+ document.execCommand('styleWithCSS',false,true);document.execCommand(c,false,v);document.execCommand('styleWithCSS',false,false);mark();report();}
+// báo trạng thái định dạng tại con trỏ cho thanh công cụ (qua tiêu đề trang, không cần cầu nối JS)
+function report(){
+ var s=getSelection();if(!s.rangeCount||!ed.contains(s.anchorNode))return;
+ var f=['S'];
+ ['bold','italic','underline','justifyLeft','justifyCenter','justifyRight','insertUnorderedList'].forEach(function(c){f.push(document.queryCommandState(c)?1:0);});
+ var n=s.anchorNode,a=0;while(n&&n!==ed){if(n.nodeName==='A')a=1;n=n.parentNode;}
+ f.push(a);
+ var fn=String(document.queryCommandValue('fontName')||'').split(',')[0].replace(/["']/g,'').trim().toLowerCase();
+ f.push(fn&&fn!=='segoe ui'?1:0);
+ function col(c,skip){var m=String(document.queryCommandValue(c)||'').match(/[0-9.]+/g);if(!m||m.length<3||(m.length>3&&+m[3]===0))return '';var v=m.slice(0,3).join(',');return v===skip?'':v;}
+ f.push(col('foreColor','27,27,27'));f.push(col('backColor','255,255,255'));
+ document.title=f.join(';');
+}
+document.addEventListener('selectionchange',report);
+ed.addEventListener('input',report);
 var qEl=null;
 function setQuote(s){
  var i=s.indexOf('\u0001');var headHtml=s.slice(0,i),body=s.slice(i+1);
