@@ -1818,6 +1818,8 @@ class MainActivity : Activity() {
         val sub = tv("", 12.5f, ui.gray, false)
         val sub2 = tv("", 12.5f, ui.gray, false)
         val badge = tv("", 13f, Color.WHITE, true)
+        /** Nút phân tích tần suất hoạt động của ứng dụng (biểu đồ cột). */
+        val stats = ImageView(this@MainActivity)
 
         init {
             line.setBackgroundColor(ui.sep)
@@ -1828,6 +1830,11 @@ class MainActivity : Activity() {
             sub.maxLines = 1; sub.ellipsize = TextUtils.TruncateAt.END; sub2.maxLines = 1; sub2.ellipsize = TextUtils.TruncateAt.END
             col.addView(name); col.addView(sub); col.addView(sub2)
             row.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
+            stats.setImageResource(R.drawable.ic_stats); stats.setColorFilter(ui.tabBlue)
+            stats.background = ui.round((((if (ui.dark) 0x33 else 0x1F) shl 24) or (ui.blue and 0xFFFFFF)), 17)
+            stats.setPadding(px(8), px(8), px(8), px(8)); stats.isFocusable = false
+            stats.contentDescription = "Phân tích tần suất hoạt động"
+            row.addView(stats, LinearLayout.LayoutParams(px(34), px(34)).apply { rightMargin = px(10) })
             badge.gravity = Gravity.CENTER; badge.background = ui.round(ui.red, 12)
             badge.setPadding(px(9), px(3), px(9), px(3)); badge.minWidth = px(26)
             row.addView(badge, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = px(10) })
@@ -1914,6 +1921,7 @@ class MainActivity : Activity() {
                     }
                     h.badge.text = if (r.unread > 99) "99+" else r.unread.toString()
                     h.badge.visibility = if (r.unread > 0) View.VISIBLE else View.GONE
+                    h.stats.setOnClickListener { AppStats.show(this@MainActivity, ui, r.pkg, r.app) }
                     h.outer
                 }
                 is Row.More -> {
