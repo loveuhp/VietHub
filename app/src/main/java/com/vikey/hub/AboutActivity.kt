@@ -14,6 +14,8 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
+import android.content.Intent
 import java.io.File
 
 /**
@@ -27,6 +29,10 @@ class AboutActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("hub", MODE_PRIVATE) }
     private var sizeView: TextView? = null
     private var sizeText = "Đang tính…"
+    private val updDefault = "Kiểm tra bản cập nhật"
+    private var updText = updDefault
+    private var updBusy = false
+    private var updLabel: TextView? = null
 
     // Hệ số thu nhỏ: nội dung tự co lại cho vừa trọn màn hình, không phải cuộn
     private var k = 1f
@@ -50,8 +56,8 @@ class AboutActivity : Activity() {
         window.decorView.systemUiVisibility = if (ui.dark) 0 else
             View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
 
-        col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val sv = ScrollView(this).apply { setBackgroundColor(ui.bg); isVerticalScrollBarEnabled = false; addView(col) }
+        col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; clipChildren = false; clipToPadding = false }
+        val sv = ScrollView(this).apply { setBackgroundColor(ui.bg); clipChildren = false; clipToPadding = false; isVerticalScrollBarEnabled = false; addView(col) }
         setContentView(sv)
         build()
         fit(sv, 4)
@@ -80,7 +86,7 @@ class AboutActivity : Activity() {
 
     private fun build() {
         col.removeAllViews()
-        col.setPadding(px(14), px(8), px(14), px(10))
+        col.setPadding(px(14), px(8), px(14), px(22))
 
         // đầu trang: nút quay lại tròn + tiêu đề
         val head = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
@@ -98,7 +104,7 @@ class AboutActivity : Activity() {
 
         // thẻ chính
         val card = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(px(16), px(14), px(16), px(10))
+            orientation = LinearLayout.VERTICAL; setPadding(px(16), px(14), px(16), px(14))
             background = ui.round(ui.cardBg, 24); elevation = px(3).toFloat()
         }
         val ver = try { packageManager.getPackageInfo(packageName, 0).versionName.orEmpty() } catch (e: Exception) { "" }
@@ -126,14 +132,11 @@ class AboutActivity : Activity() {
             background = GradientDrawable().apply {
                 setColor(tint(ui.green, if (ui.dark) 0x22 else 0x1A)); cornerRadius = px(13).toFloat(); setStroke(Math.max(1, px(2)), tint(ui.green, 0x66))
             }
-            setOnClickListener {
-                // Cập nhật được kiểm tra và cài ở màn hình chính: đóng cả Cài đặt để về đó
-                prefs.edit().putBoolean("doUpdateCheck", true).apply()
-                setResult(RESULT_FIRST_USER); finish()
-            }
+            setOnClickListener { checkUpdate() }
         }
         upd.addView(ImageView(this).apply { setImageResource(R.drawable.ic_ab_refresh); setColorFilter(green) }, LinearLayout.LayoutParams(px(16), px(16)).apply { rightMargin = px(6) })
-        upd.addView(tv("Kiểm tra bản cập nhật", 12.5f, green, true))
+        updLabel = tv(updText, 12.5f, green, true)
+        upd.addView(updLabel)
         card.addView(upd, LinearLayout.LayoutParams(WRAP, WRAP).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = px(10) })
 
         card.addView(View(this).apply { setBackgroundColor(ui.sep) }, LinearLayout.LayoutParams(MATCH, 1).apply { topMargin = px(12); bottomMargin = px(2) })
@@ -142,12 +145,12 @@ class AboutActivity : Activity() {
         val keep = prefs.getInt("keepDays", 30)
         val count = NotifStore.snapshot(this).size
         fun info(icon: Int, label: String, value: String, valueColor: Int = ui.tx): TextView {
-            val r = LinearLayout(this).apply { setPadding(0, px(5), 0, px(3)) }
+            val r = LinearLayout(this).apply { setPadding(0, px(7), 0, px(4)) }
             r.addView(ImageView(this).apply { setImageResource(icon); setColorFilter(ui.tabBlue) },
-                LinearLayout.LayoutParams(px(20), px(20)).apply { rightMargin = px(12); topMargin = px(12) })
+                LinearLayout.LayoutParams(px(20), px(20)).apply { rightMargin = px(12); topMargin = px(14) })
             val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            c.addView(tv(label, 11.5f, ui.gray))
-            val v = tv(value, 13f, valueColor, true)
+            c.addView(tv(label, 12f, ui.gray))
+            val v = tv(value, 13.5f, valueColor, true)
             c.addView(v)
             r.addView(c, LinearLayout.LayoutParams(0, WRAP, 1f))
             card.addView(r)
@@ -169,13 +172,51 @@ class AboutActivity : Activity() {
 
         // thẻ bản quyền
         val cr = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(px(16), px(12), px(16), px(12))
+            orientation = LinearLayout.VERTICAL; setPadding(px(16), px(14), px(16), px(14))
             background = ui.round(ui.cardBg, 24); elevation = px(3).toFloat()
         }
         cr.addView(tv("Bản quyền & Tác giả", 15f, ui.tx, true))
         cr.addView(tv("Phát triển bởi HuyArs. VietHub gom thông báo của Zalo, Messenger, Telegram, SMS, email… về một hộp thư duy nhất kiểu BlackBerry Hub, lưu trên máy của bạn, với mục tiêu gọn gàng, nhanh và riêng tư.", 12f, ui.gray)
             .apply { setLineSpacing(0f, 1.1f) }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = px(4) })
         col.addView(cr, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = px(10) })
+    }
+
+    private fun setUpd(t: String) { updText = t; updLabel?.text = t }
+
+    private fun onUi(block: () -> Unit) = runOnUiThread { if (!isDestroyed) block() }
+
+    /** Kiểm tra ngay tại màn này; có bản mới thì tự tải về và cài (Android cài đè rồi khởi động lại VietHub). */
+    private fun checkUpdate() {
+        if (updBusy) return
+        updBusy = true; setUpd("Đang kiểm tra…")
+        val app = applicationContext
+        Thread {
+            try {
+                val info = Updater.latest()
+                Updater.remember(app, info)
+                if (info.build <= Updater.currentBuild(app)) {
+                    onUi { setUpd("Bạn đang dùng bản mới nhất"); updBusy = false; updLabel?.postDelayed({ if (!updBusy) setUpd(updDefault) }, 3000) }
+                    return@Thread
+                }
+                if (!app.packageManager.canRequestPackageInstalls()) {
+                    onUi {
+                        setUpd(updDefault); updBusy = false
+                        Toast.makeText(this, "Có bản v${info.version}. Bật “Cho phép từ nguồn này”, rồi quay lại chạm Kiểm tra bản cập nhật", Toast.LENGTH_LONG).show()
+                        startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:$packageName")))
+                    }
+                    return@Thread
+                }
+                onUi { setUpd("Có bản v${info.version} · đang tải 0%") }
+                val f = Updater.download(app, info) { p -> onUi { setUpd("Đang tải v${info.version} · $p%") } }
+                onUi { setUpd("Đang cài đặt v${info.version}…") }
+                Updater.install(app, f)
+            } catch (e: Exception) {
+                onUi {
+                    Toast.makeText(this, "Lỗi: " + (e.message ?: e.javaClass.simpleName), Toast.LENGTH_LONG).show()
+                    setUpd(updDefault); updBusy = false
+                }
+            }
+        }.start()
     }
 
     private fun dirSize(f: File): Long =

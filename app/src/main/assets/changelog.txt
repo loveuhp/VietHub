@@ -1,5 +1,8 @@
+## Mới trong 1.119
+- Cập nhật mã nguồn từ VietHub-v1_118.zip.
+
 ## Mới trong 1.118
-- Cập nhật mã nguồn từ VietHub-v1_117.zip.
+- Kiểm tra bản cập nhật ngay trong màn Về ứng dụng: có bản mới thì tự tải về và cài, hiện tiến trình ngay trên nút; sửa các thẻ bị lẹm (bóng đổ, khoảng cách dòng).
 
 ## Mới trong 1.117
 - Về ứng dụng & Thiết bị: thu nhỏ chữ, biểu tượng và khoảng cách; nội dung tự co lại cho vừa trọn màn hình, không còn phải cuộn.
