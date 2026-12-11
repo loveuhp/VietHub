@@ -1,2 +1,2 @@
-## Mới trong 1.108
-- Thanh Tab: biểu tượng chuyển động khi bấm hoặc vuốt tới (danh sách chạy dòng, chuông lắc, phong thư mở, ô ứng dụng xoay bung).
+## Mới trong 1.109
+- Cập nhật mã nguồn từ VietHub-v1_108.zip.
