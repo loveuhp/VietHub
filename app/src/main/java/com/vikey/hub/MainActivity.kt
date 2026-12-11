@@ -104,7 +104,17 @@ class MainActivity : Activity() {
     private lateinit var unreadBadge: TextView
     private lateinit var list: ListView
     // ---- máy gập / màn hình rộng: danh sách bên trái, hội thoại bên phải ----
-    private val wide: Boolean get() = resources.configuration.screenWidthDp >= 600
+    private var builtWide = false                   // bố cục đã dựng là 2 khung hay 1 khung
+    private val wide: Boolean get() = builtWide
+    /** Bề rộng thật của cửa sổ (dp). Android 11+ đọc thẳng từ cửa sổ nên đúng ngay khi máy gập vừa mở / gập, không phụ thuộc cấu hình cũ. */
+    private fun winWidthDp(): Float =
+        if (Build.VERSION.SDK_INT >= 30) windowManager.currentWindowMetrics.bounds.width() / resources.displayMetrics.density
+        else resources.configuration.screenWidthDp.toFloat()
+    /** Cửa sổ vừa đổi giữa màn hẹp và màn rộng (gập / mở máy, chia đôi màn hình) mà bố cục chưa đổi theo: dựng lại. */
+    private fun checkFoldChange(): Boolean {
+        if (isFinishing || (winWidthDp() >= 600f) == builtWide) return false
+        recreate(); return true
+    }
     private var detail: FrameLayout? = null          // khung bên phải (chỉ có khi wide)
     private var placeholder: View? = null            // nội dung khung phải khi chưa chọn cuộc trò chuyện
     private var curHost: ConvHost? = null            // cuộc trò chuyện đang mở
@@ -366,6 +376,7 @@ class MainActivity : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         ui = Ui(this); builtDark = ui.dark
+        builtWide = winWidthDp() >= 600f
         pendingRestore = b?.getString("openConv")
         if (wide) window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)   // ô trả lời ở khung phải co lại khi bàn phím mở
         window.statusBarColor = ui.bg
@@ -373,6 +384,10 @@ class MainActivity : Activity() {
         window.decorView.systemUiVisibility = if (ui.dark) 0 else
             View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         setContentView(build())
+        // máy gập: tự đổi giao diện ngay khi cửa sổ đổi rộng / hẹp, kể cả khi hệ thống không tự dựng lại màn hình
+        window.decorView.addOnLayoutChangeListener { _, l, _, r, _, ol, _, orr, _ ->
+            if (r - l != orr - ol) window.decorView.post { checkFoldChange() }
+        }
         try { packageManager.packageInstaller.registerSessionCallback(sessionCb, Handler(Looper.getMainLooper())) } catch (e: Exception) { }
         NotifStore.listen(onChange)
         NotifStore.purge(this)
@@ -418,6 +433,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (Ui(this).dark != builtDark) { recreate(); return }
+        if (checkFoldChange()) return
         Mail.schedule(this)
         Mail.applyPush(this)
         Mail.syncAsync(this)
