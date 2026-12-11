@@ -23,6 +23,7 @@ class TabIcon(private val kind: Int, private val sizePx: Int) : Drawable() {
     private var p = 0f
     private var anim: ValueAnimator? = null
     private var on: Boolean? = null
+    val selected get() = on == true
 
     /** Gọi mỗi lần tô lại thanh Tab; trả về true nếu trạng thái chọn vừa đổi. Lần đầu chỉ đặt hình, không chuyển động. */
     fun select(sel: Boolean): Boolean {
@@ -34,7 +35,6 @@ class TabIcon(private val kind: Int, private val sizePx: Int) : Drawable() {
         if (first || (!sel && kind != 2)) { p = rest; invalidateSelf(); return true }
         anim = ValueAnimator.ofFloat(if (sel) 0f else p, if (sel) 1f else 0f).apply {
             duration = if (sel) 650L else 220L
-            startDelay = if (sel) 90L else 0L          // phóng to trước rồi mới chuyển động
             interpolator = LinearInterpolator()
             addUpdateListener { p = it.animatedValue as Float; invalidateSelf() }
             start()

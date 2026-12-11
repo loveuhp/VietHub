@@ -1,5 +1,9 @@
+## Mới trong 1.111
+- Cập nhật mã nguồn từ VietHub-v1_110.zip.
+
 ## Mới trong 1.110
-- Cập nhật mã nguồn từ VietHub-v1_109.zip.
+- Tab Mail: cuộn xuống thì ẩn nút "Chưa đọc" và "New Mail", cuộn lên hiện lại.
+- Thanh Tab: hoạt cảnh biểu tượng chạy ngay khi nền xanh tới.
 
 ## Mới trong 1.109
 - Thanh công cụ soạn thư / chữ ký: nút đang bật được tô nền xanh, nút màu chữ và highlight hiện màu đang dùng, bấm có hiệu ứng nhún; sửa hàng nút thứ hai bị cắt mép trên.

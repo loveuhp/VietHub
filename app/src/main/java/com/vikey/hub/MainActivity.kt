@@ -528,6 +528,21 @@ class MainActivity : Activity() {
         root.addView(backBar, LinearLayout.LayoutParams(WRAP, WRAP))
 
         list = ListView(this).apply {
+            setOnScrollListener(object : android.widget.AbsListView.OnScrollListener {
+                private var touching = false
+                private var lastPos = 0
+                private var lastTop = 0
+                override fun onScrollStateChanged(v: android.widget.AbsListView, state: Int) {
+                    touching = state != android.widget.AbsListView.OnScrollListener.SCROLL_STATE_IDLE
+                }
+                override fun onScroll(v: android.widget.AbsListView, first: Int, visible: Int, total: Int) {
+                    val top = v.getChildAt(0)?.top ?: 0
+                    val dy = if (first == lastPos) lastTop - top else (first - lastPos) * px(100)   // dương = cuộn xuống
+                    lastPos = first; lastTop = top
+                    if (!touching || filter != "mail") return
+                    if (dy > px(4)) showMailFabs(false) else if (dy < -px(4) || (first == 0 && top >= 0)) showMailFabs(true)
+                }
+            })
             divider = null; dividerHeight = 0
             selector = ColorDrawable(Color.TRANSPARENT)   // hiệu ứng chạm nằm trong nền thẻ (đúng góc bo)
             adapter = this@MainActivity.adapter
@@ -778,6 +793,7 @@ class MainActivity : Activity() {
             indicator.translationX = fc.left + (tc.left - fc.left) * ip
             val s = Math.sin(Math.PI * p).toFloat()
             indicator.scaleX = 1f + 0.22f * s; indicator.scaleY = 1f - 0.08f * s
+            if (fi != ti && ip >= 0.9f) updateTabIcon(ti, true)   // nền xanh vừa tới: chạy luôn, không đợi nảy xong
         } else {
             indicator.translationX = fc.left + (tc.left - fc.left) * p
         }
@@ -788,7 +804,7 @@ class MainActivity : Activity() {
             tabIcons[fi].setColorFilter(cf); tabLabels[fi].setTextColor(cf)
             tabIcons[ti].setColorFilter(ct); tabLabels[ti].setTextColor(ct)
             tabIcons[fi].scaleX = 1.12f - 0.12f * p; tabIcons[fi].scaleY = 1.12f - 0.12f * p
-            tabIcons[ti].scaleX = 1f + 0.12f * p; tabIcons[ti].scaleY = 1f + 0.12f * p
+            if (!(tabIcons[ti].drawable as TabIcon).selected) { tabIcons[ti].scaleX = 1f + 0.12f * p; tabIcons[ti].scaleY = 1f + 0.12f * p }
         }
     }
 
@@ -876,6 +892,31 @@ class MainActivity : Activity() {
         else indicator.translationX = x
     }
 
+    private var mailFabsShown = true
+
+    /** Trượt 2 nút "Chưa đọc" / "New Mail" xuống khuất màn hình hoặc đưa về chỗ cũ. */
+    private fun showMailFabs(show: Boolean) {
+        if (mailFabsShown == show) return
+        mailFabsShown = show
+        for (v in listOf<View>(newMailBtn, unreadMailBtn)) {
+            val away = (v.height + (v.layoutParams as FrameLayout.LayoutParams).bottomMargin + px(30)).toFloat()
+            v.animate().cancel()
+            v.animate().translationY(if (show) 0f else away).alpha(if (show) 1f else 0f).setDuration(200).start()
+        }
+    }
+
+    /** Chỉ chuyển động khi trạng thái chọn vừa đổi (bấm hoặc vuốt tới); làm mới danh sách không chạy lại. */
+    private fun updateTabIcon(i: Int, sel: Boolean) {
+        val ic = tabIcons[i]
+        if (!(ic.drawable as TabIcon).select(sel)) return
+        val end = if (sel) 1.12f else 1f
+        ic.animate().cancel()
+        if (sel && lastTab >= 0) ic.animate().scaleX(1.38f).scaleY(1.38f).setStartDelay(0).setDuration(130).withEndAction {
+            ic.animate().scaleX(end).scaleY(end).setStartDelay(420).setDuration(200).withEndAction(null).start()
+        }.start()
+        else { ic.scaleX = end; ic.scaleY = end }
+    }
+
     private fun styleTabs(unread: Int) {
         unreadBadge.text = if (unread > 99) "99+" else unread.toString()
         unreadBadge.visibility = if (unread > 0) View.VISIBLE else View.GONE
@@ -896,16 +937,7 @@ class MainActivity : Activity() {
                 }
             }
             tabLabels[i].setTypeface(null, if (sel) Typeface.BOLD else Typeface.NORMAL)
-            // chỉ chuyển động khi tab vừa đổi (bấm hoặc vuốt tới), làm mới danh sách không chạy lại
-            val ic = tabIcons[i]
-            if ((ic.drawable as TabIcon).select(sel)) {
-                val end = if (sel) 1.12f else 1f
-                ic.animate().cancel()
-                if (sel && lastTab >= 0) ic.animate().scaleX(1.38f).scaleY(1.38f).setDuration(160).withEndAction {
-                    ic.animate().scaleX(end).scaleY(end).setStartDelay(420).setDuration(200).withEndAction(null).start()
-                }.setStartDelay(0).start()
-                else { ic.scaleX = end; ic.scaleY = end }
-            }
+            updateTabIcon(i, sel)
         }
         if (lastTab != cur) { placeIndicator(lastTab >= 0); lastTab = cur }
     }
@@ -948,6 +980,7 @@ class MainActivity : Activity() {
         searchBox.hint = if (filter == "mail") "Tìm kiếm Mail" else "Tìm thông báo"
         mailUnread = all.count { it.pkg == Mail.PKG && !it.read && !it.out }
         unreadMailBtn.visibility = newMailBtn.visibility
+        if (filter != "mail") showMailFabs(true)   // rời tab Mail: lần sau vào lại thấy đủ nút
         list.setPadding(0, 0, 0, px(if (filter == "mail") 164 else 100))   // chừa chỗ để hai nút nổi không che thư cuối
         val fg = if (ui.dark) (if (mailUnreadOnly) ui.tabBlue else ui.tabGray) else if (mailUnreadOnly) Color.WHITE else 0xFF0A58CA.toInt()
         unreadMailBtn.background = if (ui.dark) ui.tabBarBg().apply { if (mailUnreadOnly) setColor(0xFF1B2C48.toInt()) }
