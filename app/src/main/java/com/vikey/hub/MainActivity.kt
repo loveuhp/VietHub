@@ -123,6 +123,8 @@ class MainActivity : Activity() {
     private var pendingRestore: String? = null
     private var mailReader: MailReader? = null       // thư đang đọc trong khung phải
     private var paneW = 0
+    /** Cỡ chữ khung phải (80–200%), chỉ áp dụng khi màn hình rộng. */
+    private fun paneScale() = if (wide) prefs.getInt("paneText", 100) / 100f else 1f
     private lateinit var empty: TextView
     private lateinit var btnRead: TextView
     // ---- nút cập nhật ở đầu màn hình: Phiên bản mới nhất / Cập nhật / Đang tải % / Đang cài đặt % ----
@@ -1354,7 +1356,7 @@ class MainActivity : Activity() {
             setPadding(0, px(4), 0, px(4))
         }
         val maxW = ((if (wide && paneW > 0) paneW else resources.displayMetrics.widthPixels) * 0.74f).toInt()
-        val t = tv(text, 15f, if (out) Color.WHITE else ui.tx, false).apply {
+        val t = tv(text, 15f * paneScale(), if (out) Color.WHITE else ui.tx, false).apply {
             background = ui.round(if (out) ui.blue else ui.segBg, 16)
             setPadding(px(12), px(8), px(12), px(8)); maxWidth = maxW; setTextIsSelectable(true)
         }
@@ -1546,6 +1548,21 @@ class MainActivity : Activity() {
             }
         }
         fill(c.items)
+        if (inPane) {
+            // A− / A+: chỉnh cỡ chữ tin nhắn ở khung phải (nhớ lại lần sau), đặt trước nút ✕
+            fun step(d: Int) {
+                prefs.edit().putInt("paneText", (prefs.getInt("paneText", 100) + d).coerceIn(80, 200)).apply()
+                val fresh = NotifStore.snapshot(this).filter { it.conv == c.conv }
+                if (fresh.isNotEmpty()) fill(fresh)
+            }
+            fun sz(t: String, d: Int) = tv(t, 15f, ui.blue, true).apply {
+                setPadding(px(10), px(4), px(6), px(4)); setOnClickListener { step(d) }
+                contentDescription = if (d > 0) "Tăng cỡ chữ" else "Giảm cỡ chữ"
+            }
+            val at = maxOf(0, top.childCount - 1)
+            top.addView(sz("A−", -10), at)
+            top.addView(sz("A+", 10), at + 1)
+        }
         val scroll = ScrollView(this)
         card.chat = scroll   // khung chat co giãn theo chỗ còn trống (bàn phím mở thì thu nhỏ), ô nhập và nút luôn hiện
         scroll.addView(chat)

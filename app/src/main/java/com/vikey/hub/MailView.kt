@@ -74,6 +74,18 @@ class MailReader(private val act: Activity, private val id: Long, private val em
     lateinit var view: View
         private set
     private var dead = false
+    private var subjV: TextView? = null
+    // cỡ chữ khung phải (80–200%), dùng chung với khung hội thoại
+    private var textPct = if (embedded) getSharedPreferences("hub", MODE_PRIVATE).getInt("paneText", 100) else 100
+    private fun applyText() {
+        web.settings.textZoom = textPct
+        subjV?.textSize = 19f * textPct / 100f
+    }
+    private fun stepText(d: Int) {
+        textPct = (textPct + d).coerceIn(80, 200)
+        getSharedPreferences("hub", MODE_PRIVATE).edit().putInt("paneText", textPct).apply()
+        applyText()
+    }
     private val gone: Boolean get() = dead || act.isFinishing
     private lateinit var web: WebView
     private lateinit var status: TextView
@@ -124,7 +136,7 @@ class MailReader(private val act: Activity, private val id: Long, private val em
 
         // đầu thư: tiêu đề, người gửi (ảnh chữ cái), ngày giờ, Tới / Cc
         val head = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = ui.round(ui.cardBg, 18); setPadding(px(16), px(14), px(16), px(12)) }
-        head.addView(tv(subject.ifBlank { "(Không có tiêu đề)" }, 19f, ui.tx, true))
+        head.addView(tv(subject.ifBlank { "(Không có tiêu đề)" }, 19f, ui.tx, true).also { subjV = it })
         val who = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, px(12), 0, 0) }
         val avaView = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
@@ -178,6 +190,15 @@ class MailReader(private val act: Activity, private val id: Long, private val em
         layBtn = pill().apply { setOnClickListener { full?.let { pcMode = !pcMode; render(it) } } }
         pills.addView(fmtBtn, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = px(8) })
         pills.addView(layBtn)
+        if (embedded) {
+            // chỉnh cỡ chữ (chỉ ở khung phải của máy gập)
+            fun sizeBtn(t: String, d: Int) = tv(t, 13.5f, ui.blue, true).apply {
+                gravity = Gravity.CENTER; minWidth = px(40); setPadding(px(10), px(7), px(10), px(7)); background = ui.round(ui.segBg, 14)
+                contentDescription = if (d > 0) "Tăng cỡ chữ" else "Giảm cỡ chữ"; setOnClickListener { stepText(d) }
+            }
+            pills.addView(sizeBtn("A−", -10), LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = px(8) })
+            pills.addView(sizeBtn("A+", 10), LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = px(6) })
+        }
         root.addView(pills)
 
         // thanh tệp đính kèm (dưới đầu thư, như Outlook)
@@ -230,6 +251,7 @@ class MailReader(private val act: Activity, private val id: Long, private val em
         outer.addView(root, android.widget.FrameLayout.LayoutParams(MATCH, MATCH))
         outer.addView(bar, android.widget.FrameLayout.LayoutParams(MATCH, ui.floatBarH, Gravity.BOTTOM).apply { setMargins(px(22), 0, px(22), px(12)) })
 
+        applyText()
         Thread {
             val (m, err) = Mail.loadFull(this, uid)
             act.runOnUiThread {
