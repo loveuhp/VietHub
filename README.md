@@ -1,4 +1,4 @@
-# VietHub by HuyArs 1.120 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
+# VietHub by HuyArs 1.121 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
 
 Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đẩy lên GitHub để Actions tự build APK.
 
@@ -19,8 +19,12 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 Lần đầu: mở VietHub -> chạm khung cam -> bật "VietHub" trong "Truy cập thông báo". Nếu Android 13+ chặn
 (cài ngoài CH Play): Cài đặt > Ứng dụng > VietHub > ⋮ > Cho phép cài đặt bị hạn chế.
 
+## Mới trong 1.121
+- Cập nhật mã nguồn từ VietHub-v1_120.zip.
+
 ## Mới trong 1.120
-- Cập nhật mã nguồn từ VietHub-v1_119.zip.
+- Máy gập: khi mở máy (màn hình từ 600dp), VietHub chia 2 khung: danh sách bên trái, cuộc trò chuyện bên phải kèm ô trả lời; dòng đang xem được tô xanh nhạt, nút ✕ để đóng, chưa chọn thì hiện lời nhắc. Gập máy lại thì về giao diện điện thoại như cũ và giữ nguyên cuộc trò chuyện đang mở.
+- Máy gập: Cài đặt, Về ứng dụng, đọc thư và soạn thư giữ nội dung ở giữa màn hình rộng thay vì kéo giãn hết cỡ.
 
 ## Mới trong 1.119
 - Cài đặt > Quyền: thêm phần Sức khỏe ứng dụng gom 5 điều kiện (đọc thông báo, dịch vụ lắng nghe, đăng thông báo, chạy nền, cài cập nhật), mỗi mục báo Ổn / Cần sửa, chạm để mở đúng chỗ sửa; hàng tổng cho biết còn bao nhiêu mục cần xử lý.

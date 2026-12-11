@@ -276,7 +276,7 @@ class MailComposeActivity : Activity() {
         outer.addView(root, android.widget.FrameLayout.LayoutParams(MATCH, MATCH))
         val barLp = android.widget.FrameLayout.LayoutParams(MATCH, ui.floatBarH, Gravity.BOTTOM).apply { setMargins(px(22), 0, px(22), px(12)) }
         outer.addView(bar, barLp)
-        setContentView(outer)
+        setContentView(ui.centered(outer, 760))
         // khi bàn phím mở: thanh nổi sát đáy hơn để nhường chỗ soạn thư
         var compact = false
         outer.viewTreeObserver.addOnGlobalLayoutListener {

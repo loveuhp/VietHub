@@ -201,7 +201,7 @@ class MailViewActivity : Activity() {
         val outer = android.widget.FrameLayout(this).apply { setBackgroundColor(ui.bg); fitsSystemWindows = true }
         outer.addView(root, android.widget.FrameLayout.LayoutParams(MATCH, MATCH))
         outer.addView(bar, android.widget.FrameLayout.LayoutParams(MATCH, ui.floatBarH, Gravity.BOTTOM).apply { setMargins(px(22), 0, px(22), px(12)) })
-        setContentView(outer)
+        setContentView(ui.centered(outer, 760))
 
         Thread {
             val (m, err) = Mail.loadFull(this, uid)

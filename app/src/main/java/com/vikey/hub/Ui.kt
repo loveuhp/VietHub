@@ -81,7 +81,7 @@ class Ui(private val ctx: Context) {
      * Nền thẻ nổi bo 24: pos 0 = thẻ một dòng (bo 4 góc), 1 = dòng đầu (bo trên), 2 = giữa (vuông), 3 = dòng cuối (bo dưới).
      * Có sẵn trạng thái chạm để hiệu ứng bấm không tràn ra khỏi góc bo.
      */
-    fun card(pos: Int): Drawable {
+    fun card(pos: Int, selected: Boolean = false): Drawable {
         val r = px(CARD_R).toFloat()
         val t = if (pos == 0 || pos == 1) r else 0f
         val b = if (pos == 0 || pos == 3) r else 0f
@@ -89,7 +89,25 @@ class Ui(private val ctx: Context) {
         fun shape(c: Int) = GradientDrawable().apply { setColor(c); cornerRadii = radii }
         return StateListDrawable().apply {
             addState(intArrayOf(android.R.attr.state_pressed), shape(press))
-            addState(intArrayOf(), shape(cardBg))
+            addState(intArrayOf(), shape(if (selected) selBg else cardBg))
+        }
+    }
+
+    /** Nền dòng đang được chọn (khung hội thoại bên phải của máy gập đang mở đúng dòng này). */
+    val selBg: Int get() = if (dark) 0xFF16314F.toInt() else 0xFFE1EEFF.toInt()
+
+    /** Cửa sổ đủ rộng cho bố cục 2 khung (máy gập đã mở, máy tính bảng): từ 600dp. */
+    val wide: Boolean get() = ctx.resources.configuration.screenWidthDp >= 600
+
+    /**
+     * Màn phụ (Cài đặt, Về ứng dụng, đọc / soạn thư) trên màn hình rộng: giữ nội dung ở giữa, rộng tối đa maxDp,
+     * hai bên là nền trống, để chữ không bị kéo giãn cả màn hình. Màn hẹp (điện thoại, màn ngoài của máy gập) giữ nguyên.
+     */
+    fun centered(content: android.view.View, maxDp: Int): android.view.View {
+        if (ctx.resources.configuration.screenWidthDp <= maxDp + 40) return content
+        return android.widget.FrameLayout(ctx).apply {
+            setBackgroundColor(bg)
+            addView(content, android.widget.FrameLayout.LayoutParams(px(maxDp), android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.Gravity.CENTER_HORIZONTAL))
         }
     }
 

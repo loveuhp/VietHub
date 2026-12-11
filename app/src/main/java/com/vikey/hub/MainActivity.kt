@@ -103,6 +103,15 @@ class MainActivity : Activity() {
     private val tabLabels = ArrayList<TextView>()
     private lateinit var unreadBadge: TextView
     private lateinit var list: ListView
+    // ---- máy gập / màn hình rộng: danh sách bên trái, hội thoại bên phải ----
+    private val wide: Boolean get() = resources.configuration.screenWidthDp >= 600
+    private var detail: FrameLayout? = null          // khung bên phải (chỉ có khi wide)
+    private var placeholder: View? = null            // nội dung khung phải khi chưa chọn cuộc trò chuyện
+    private var curHost: ConvHost? = null            // cuộc trò chuyện đang mở
+    private var selConv: String? = null              // dòng đang được tô sáng trong danh sách
+    private var openKey: String? = null              // giữ lại khi gập / mở máy (Activity dựng lại)
+    private var pendingRestore: String? = null
+    private var paneW = 0
     private lateinit var empty: TextView
     private lateinit var btnRead: TextView
     // ---- nút cập nhật ở đầu màn hình: Phiên bản mới nhất / Cập nhật / Đang tải % / Đang cài đặt % ----
@@ -350,6 +359,8 @@ class MainActivity : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         ui = Ui(this); builtDark = ui.dark
+        pendingRestore = b?.getString("openConv")
+        if (wide) window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)   // ô trả lời ở khung phải co lại khi bàn phím mở
         window.statusBarColor = ui.bg
         window.navigationBarColor = ui.bg
         window.decorView.systemUiVisibility = if (ui.dark) 0 else
@@ -375,6 +386,11 @@ class MainActivity : Activity() {
             }
         }
         showUpdateButton()
+    }
+
+    override fun onSaveInstanceState(out: Bundle) {
+        super.onSaveInstanceState(out)
+        openKey?.let { out.putString("openConv", it) }
     }
 
     override fun onPause() {
@@ -637,7 +653,31 @@ class MainActivity : Activity() {
             if (leftLp.bottomMargin != m) { leftLp.bottomMargin = m; unreadMailBtn.post { unreadMailBtn.layoutParams = leftLp } }
         }
 
-        return outer
+        if (!wide) return outer
+
+        // Màn hình rộng: [ danh sách (360-440dp) | đường kẻ | khung hội thoại ]
+        val leftDp = (resources.configuration.screenWidthDp * 0.38f).toInt().coerceIn(360, 440)
+        paneW = resources.displayMetrics.widthPixels - px(leftDp) - px(40)
+        val ph = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(px(32), 0, px(32), 0)
+            addView(ImageView(this@MainActivity).apply {
+                setImageDrawable(packageManager.getApplicationIcon(packageName)); alpha = 0.55f
+                background = ui.round(ui.segBg, 18); clipToOutline = true
+            }, LinearLayout.LayoutParams(px(72), px(72)))
+            addView(tv("Chọn một cuộc trò chuyện", 17f, ui.gray, true).apply { gravity = Gravity.CENTER; setPadding(0, px(14), 0, px(4)) })
+            addView(tv("Tin nhắn và ô trả lời sẽ hiện ở khung này", 13f, ui.gray, false).apply { gravity = Gravity.CENTER })
+        }
+        placeholder = ph
+        val det = FrameLayout(this).apply { background = ui.round(ui.cardBg, 24) }
+        det.addView(ph, FrameLayout.LayoutParams(MATCH, MATCH))
+        detail = det
+        val split = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setBackgroundColor(ui.bg) }
+        split.addView(outer, LinearLayout.LayoutParams(px(leftDp), MATCH))
+        split.addView(View(this).apply { setBackgroundColor(ui.sep) }, LinearLayout.LayoutParams(px(1), MATCH).apply { topMargin = px(12); bottomMargin = px(12) })
+        val right = FrameLayout(this)
+        right.addView(det, FrameLayout.LayoutParams(MATCH, MATCH).apply { setMargins(px(10), px(12), px(16), px(14)) })
+        split.addView(right, LinearLayout.LayoutParams(0, MATCH, 1f))
+        return split
     }
 
     /**
@@ -1030,6 +1070,11 @@ class MainActivity : Activity() {
         empty.visibility = if (rows.isEmpty()) View.VISIBLE else View.GONE
         adapter.notifyDataSetChanged()
         styleButtons()
+        pendingRestore?.let { k ->
+            pendingRestore = null
+            val its = all.filter { it.conv == k }.sortedByDescending { it.time }
+            if (its.isNotEmpty()) showConversation(Conversation(its))
+        }
     }
 
     /** Phạm vi của hai nút: đúng những gì đang hiện (theo ứng dụng / bộ lọc / ô tìm kiếm đang chọn), không đụng phần bị ẩn. */
@@ -1242,7 +1287,7 @@ class MainActivity : Activity() {
             gravity = if (out) Gravity.END else Gravity.START
             setPadding(0, px(4), 0, px(4))
         }
-        val maxW = (resources.displayMetrics.widthPixels * 0.74f).toInt()
+        val maxW = ((if (wide && paneW > 0) paneW else resources.displayMetrics.widthPixels) * 0.74f).toInt()
         val t = tv(text, 15f, if (out) Color.WHITE else ui.tx, false).apply {
             background = ui.round(if (out) ui.blue else ui.segBg, 16)
             setPadding(px(12), px(8), px(12), px(8)); maxWidth = maxW; setTextIsSelectable(true)
@@ -1319,7 +1364,9 @@ class MainActivity : Activity() {
      */
     private inner class Card : LinearLayout(this@MainActivity) {
         var chat: View? = null
+        var fill = false   // trong khung phải của máy gập: lấp đầy chiều cao, khung chat co giãn theo trọng số
         override fun onMeasure(wSpec: Int, hSpec: Int) {
+            if (fill) { super.onMeasure(wSpec, hSpec); return }
             val dispH = resources.displayMetrics.heightPixels
             val avail = if (View.MeasureSpec.getMode(hSpec) == View.MeasureSpec.UNSPECIFIED) dispH
                 else minOf(View.MeasureSpec.getSize(hSpec), dispH)
@@ -1353,19 +1400,44 @@ class MainActivity : Activity() {
         d.show()
     }
 
+    /** Chỗ chứa cuộc trò chuyện: hộp thoại trên điện thoại, hoặc khung bên phải khi màn hình rộng (máy gập đã mở). */
+    private inner class ConvHost(val dialog: Dialog?, val conv: String) {
+        private var onDis: (() -> Unit)? = null
+        private var closed = false
+        private fun end() { if (openKey == conv) openKey = null; if (curHost === this) curHost = null }
+        fun setOnDismissListener(f: () -> Unit) {
+            if (dialog != null) dialog.setOnDismissListener { end(); f() } else onDis = f
+        }
+        fun dismiss() {
+            if (dialog != null) { dialog.dismiss(); return }
+            if (closed) return
+            closed = true; end()
+            detail?.let { d -> d.removeAllViews(); placeholder?.let { d.addView(it, FrameLayout.LayoutParams(MATCH, MATCH)) } }
+            if (selConv == conv) { selConv = null; adapter.notifyDataSetChanged() }
+            onDis?.invoke()
+        }
+    }
+
     /** Mở cuộc trò chuyện: mọi tin theo thứ tự thời gian (kèm các tin bạn đã trả lời) + ô trả lời nhanh. */
     private fun showConversation(c: Conversation) {
         NotifStore.markRead(this, c.items.filter { !it.read && it.pkg != Mail.PKG }.map { it.id })
-        val dlg = Dialog(this)
-        dlg.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        val inPane = wide && detail != null   // máy gập đã mở / màn hình rộng: hiện ngay ở khung bên phải, không bật hộp thoại
+        if (inPane) curHost?.dismiss()
+        val dialog = if (inPane) null else Dialog(this).also { it.requestWindowFeature(Window.FEATURE_NO_TITLE) }
+        val dlg = ConvHost(dialog, c.conv)
+        openKey = c.conv
         val card = Card().apply {
-            orientation = LinearLayout.VERTICAL; background = ui.round(ui.cardBg, 20)
+            orientation = LinearLayout.VERTICAL; background = ui.round(ui.cardBg, if (inPane) 24 else 20)
             setPadding(px(20), px(18), px(20), px(12))
+            fill = inPane
         }
         val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         top.addView(ImageView(this).apply { setImageDrawable(Icons.get(this@MainActivity, c.pkg)) }, LinearLayout.LayoutParams(px(32), px(32)))
         top.addView(tv(c.app, 13f, ui.gray, true).apply { setPadding(px(10), 0, 0, 0) }, LinearLayout.LayoutParams(0, WRAP, 1f))
         if (c.pinned) top.addView(tv("📌", 13f, ui.gray, false))
+        if (inPane) top.addView(tv("✕", 18f, ui.gray, true).apply {
+            setPadding(px(14), px(4), px(4), px(4)); contentDescription = "Đóng"; setOnClickListener { dlg.dismiss() }
+        })
         card.addView(top)
         if (c.title.isNotBlank()) card.addView(tv(c.title, 18f, ui.tx, true).apply { setPadding(0, px(12), 0, px(4)) })
 
@@ -1396,7 +1468,7 @@ class MainActivity : Activity() {
         val scroll = ScrollView(this)
         card.chat = scroll   // khung chat co giãn theo chỗ còn trống (bàn phím mở thì thu nhỏ), ô nhập và nút luôn hiện
         scroll.addView(chat)
-        card.addView(scroll, LinearLayout.LayoutParams(MATCH, WRAP))
+        card.addView(scroll, if (inPane) LinearLayout.LayoutParams(MATCH, 0, 1f) else LinearLayout.LayoutParams(MATCH, WRAP))
         scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
 
         if (c.items.any { Help.looksRedacted(it.title, it.text) }) {
@@ -1516,40 +1588,50 @@ class MainActivity : Activity() {
         bar.addView(btn("Xoá", ui.red) { dlg.dismiss(); NotifStore.deleteIds(this, ids) }, LinearLayout.LayoutParams(0, WRAP, 1f))
         card.addView(bar)
 
-        // Cửa sổ phủ kín màn hình, thẻ nằm sát đáy. Khi bàn phím mở, đẩy cả thẻ lên trên bàn phím
-        // (khung chat tự thu nhỏ) để không có gì bị bàn phím đè; chạm vùng trống để đóng.
-        val basePad = px(12)
-        val root = FrameLayout(this).apply {
-            setPadding(basePad, basePad, basePad, basePad)
-            setOnClickListener { dlg.dismiss() }
-        }
-        card.isClickable = true
-        root.addView(card, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
-        dlg.setContentView(root)
-        dlg.window?.apply {
-            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-            setGravity(Gravity.BOTTOM)
-            setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or WindowManager.LayoutParams.SOFT_INPUT_STATE_UNCHANGED)
-            // Phòng khi hệ thống không tự co cửa sổ (Android mới / một số hãng): tự đo phần bàn phím che rồi chừa chỗ.
-            val decor = decorView
-            val frame = android.graphics.Rect()
-            val loc = IntArray(2)
-            var lastPad = -1
-            decor.viewTreeObserver.addOnGlobalLayoutListener {
-                decor.getWindowVisibleDisplayFrame(frame)
-                root.getLocationOnScreen(loc)
-                val overlap = maxOf(0, loc[1] + root.height - frame.bottom)
-                val pad = basePad + overlap
-                if (pad != lastPad) {
-                    val grew = lastPad >= 0 && pad > lastPad
-                    lastPad = pad
-                    root.setPadding(basePad, basePad, basePad, pad)
-                    if (grew) scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }   // bàn phím vừa mở: cuộn tới tin mới nhất
+        if (inPane) {
+            detail!!.let { d ->
+                d.removeAllViews()
+                d.addView(card, FrameLayout.LayoutParams(MATCH, MATCH))
+            }
+            curHost = dlg; selConv = c.conv
+            adapter.notifyDataSetChanged()
+        } else {
+            // Cửa sổ phủ kín màn hình, thẻ nằm sát đáy. Khi bàn phím mở, đẩy cả thẻ lên trên bàn phím
+            // (khung chat tự thu nhỏ) để không có gì bị bàn phím đè; chạm vùng trống để đóng.
+            val basePad = px(12)
+            val root = FrameLayout(this).apply {
+                setPadding(basePad, basePad, basePad, basePad)
+                setOnClickListener { dlg.dismiss() }
+            }
+            card.isClickable = true
+            root.addView(card, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
+            dialog!!.setContentView(root)
+            dialog.window?.apply {
+                setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+                setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                setGravity(Gravity.BOTTOM)
+                setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or WindowManager.LayoutParams.SOFT_INPUT_STATE_UNCHANGED)
+                // Phòng khi hệ thống không tự co cửa sổ (Android mới / một số hãng): tự đo phần bàn phím che rồi chừa chỗ.
+                val decor = decorView
+                val frame = android.graphics.Rect()
+                val loc = IntArray(2)
+                var lastPad = -1
+                decor.viewTreeObserver.addOnGlobalLayoutListener {
+                    decor.getWindowVisibleDisplayFrame(frame)
+                    root.getLocationOnScreen(loc)
+                    val overlap = maxOf(0, loc[1] + root.height - frame.bottom)
+                    val pad = basePad + overlap
+                    if (pad != lastPad) {
+                        val grew = lastPad >= 0 && pad > lastPad
+                        lastPad = pad
+                        root.setPadding(basePad, basePad, basePad, pad)
+                        if (grew) scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }   // bàn phím vừa mở: cuộn tới tin mới nhất
+                    }
                 }
             }
+            dialog.show()
+            curHost = dlg
         }
-        dlg.show()
 
         // Cập nhật theo thời gian thực: tin mới / ảnh mới / khả năng trả lời đổi thì khung hội thoại tự vẽ lại
         var lastSig = ""
@@ -1852,9 +1934,9 @@ class MainActivity : Activity() {
     private fun endsCard(i: Int) = i == rows.size - 1 || startsCard(i + 1)
 
     /** Áp nền thẻ bo (theo vị trí trong thẻ), khe giữa các thẻ và đường kẻ (bỏ ở dòng cuối thẻ). */
-    private fun placeCard(i: Int, gap: View, card: View, sep: View?) {
+    private fun placeCard(i: Int, gap: View, card: View, sep: View?, sel: Boolean = false) {
         val st = startsCard(i); val en = endsCard(i)
-        card.background = ui.card(if (st && en) 0 else if (st) 1 else if (en) 3 else 2)
+        card.background = ui.card(if (st && en) 0 else if (st) 1 else if (en) 3 else 2, sel)
         val h = if (st && i > 0) px(10) else 0
         val lp = gap.layoutParams as? LinearLayout.LayoutParams
         if (lp == null || lp.height != h) gap.layoutParams = LinearLayout.LayoutParams(MATCH, h)
@@ -1933,7 +2015,7 @@ class MainActivity : Activity() {
                 is Row.Conv -> {
                     val c = r.c
                     val h = (cv?.tag as? Holder) ?: Holder(r.grouped)
-                    placeCard(i, h.gap, h.root, h.sep)
+                    placeCard(i, h.gap, h.root, h.sep, wide && selConv == c.conv)
                     val p = c.latest
                     h.dot.visibility = if (c.unread > 0) View.VISIBLE else View.INVISIBLE
                     h.icon.setImageDrawable(Icons.get(this@MainActivity, c.pkg))

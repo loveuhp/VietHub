@@ -58,7 +58,7 @@ class AboutActivity : Activity() {
 
         col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; clipChildren = false; clipToPadding = false }
         val sv = ScrollView(this).apply { setBackgroundColor(ui.bg); clipChildren = false; clipToPadding = false; isVerticalScrollBarEnabled = false; addView(col) }
-        setContentView(sv)
+        setContentView(ui.centered(sv, 640))
         build()
         fit(sv, 4)
 
