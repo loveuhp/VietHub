@@ -1,3 +1,7 @@
+## Mới trong 1.144
+- Soạn thư: khung soạn bo đủ 4 góc (cả hai góc dưới), đáy cách mép màn hình một chút.
+- Menu nổi (nhấn giữ, thư mục, địa chỉ email): hiện / tắt mờ dần nhanh hơn (110 ms hiện, 80 ms tắt).
+
 ## Mới trong 1.143
 - Soạn thư: nút "Thư chuyển tiếp" / "Trích thư gốc" đưa lên đầu thanh công cụ (xanh đặc = bật, xám = tắt); bỏ hàng riêng bên dưới.
 - Soạn thư: sửa lỗi hiện khối xám vuông ở hai góc dưới của thanh Huỷ · Gửi nổi (bóng đổ bị cắt).

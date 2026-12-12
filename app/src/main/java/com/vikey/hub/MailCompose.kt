@@ -289,13 +289,13 @@ class MailComposeActivity : Activity() {
                 }
             }
         }
-        // khung soạn: bo góc 18 như thẻ đầu thư; thư (không phải chữ ký) tràn xuống hết mép dưới, thanh nổi đè lên trên
-        val webBottom = if (sign) px(72) else 0
+        // khung soạn: bo góc 18 như thẻ đầu thư; gần hết mép dưới, thanh nổi đè lên trên
+        val webBottom = if (sign) px(72) else px(6)
         val webLp = LinearLayout.LayoutParams(MATCH, 0, 1f).apply { setMargins(px(12), px(2), px(12), webBottom) }
         web.outlineProvider = object : android.view.ViewOutlineProvider() {
             override fun getOutline(v: View, o: android.graphics.Outline) {
                 val r = px(18)
-                o.setRoundRect(0, 0, v.width, v.height + (if (sign) 0 else r), r.toFloat())   // chỉ bo 2 góc trên khi tràn đáy
+                o.setRoundRect(0, 0, v.width, v.height, r.toFloat())   // bo đủ 4 góc, đáy cách mép 6dp để thấy góc bo dưới
             }
         }
         web.clipToOutline = true
@@ -316,7 +316,7 @@ class MailComposeActivity : Activity() {
             if (kb != compact) {
                 compact = kb
                 barLp.bottomMargin = if (kb) px(6) else px(12); barBox.layoutParams = barLp
-                webLp.bottomMargin = if (sign) (if (kb) px(60) else px(72)) else 0; web.layoutParams = webLp
+                webLp.bottomMargin = if (sign) (if (kb) px(60) else px(72)) else px(6); web.layoutParams = webLp
             }
         }
 
