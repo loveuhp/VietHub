@@ -1,4 +1,4 @@
-# VietHub by HuyArs 1.154 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
+# VietHub by HuyArs 1.155 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
 
 Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đẩy lên GitHub để Actions tự build APK.
 
@@ -20,6 +20,10 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 
 Lần đầu: mở VietHub -> chạm khung cam -> bật "VietHub" trong "Truy cập thông báo". Nếu Android 13+ chặn
 (cài ngoài CH Play): Cài đặt > Ứng dụng > VietHub > ⋮ > Cho phép cài đặt bị hạn chế.
+
+## Mới trong 1.155
+- Chạm vào ô tìm kiếm (Tìm thông báo / Tìm kiếm Mail): thanh Tab và hai nút nổi Chưa đọc / New Mail mờ dần rồi ẩn, danh sách kết quả kéo dài xuống sát bàn phím.
+- Đóng bàn phím (nút Xong, Back hoặc mũi tên xuống) thì thanh Tab và hai nút hiện dần trở lại, chữ đang tìm vẫn giữ nguyên.
 
 ## Mới trong 1.154
 - Ô tìm kiếm ở tab Mail cho kết quả hai mục tách riêng: "Thư" (như trước) và "Tệp đính kèm". Thư không còn bị lẫn vào kết quả chỉ vì tệp bên trong khớp.

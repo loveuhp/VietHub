@@ -63,6 +63,9 @@ class MainActivity : Activity() {
     private lateinit var banner: LinearLayout
     private lateinit var frame: FrameLayout
     private lateinit var searchBox: EditText
+    private var searchMode = false     // đang gõ ở ô tìm kiếm: ẩn thanh Tab và 2 nút nổi
+    private var searchFaded = false    // đã mờ xong và ẩn hẳn
+    private var searchKbSeen = false   // bàn phím đã hiện trong lượt tìm này
     private lateinit var backBar: TextView
     private lateinit var tabBar: LinearLayout
     private lateinit var tabBox: FrameLayout
@@ -563,6 +566,11 @@ class MainActivity : Activity() {
                 override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
             })
         }
+        // chạm vào ô tìm kiếm: mờ dần rồi ẩn thanh Tab + 2 nút nổi; đóng bàn phím thì hiện lại
+        outer.isFocusableInTouchMode = true   // giữ tiêu điểm mặc định, để ô tìm kiếm không tự được chọn
+        search.setOnFocusChangeListener { _, focused -> setSearchMode(focused) }
+        search.setOnClickListener { setSearchMode(true) }
+        outer.viewTreeObserver.addOnGlobalLayoutListener { checkSearchKeyboard() }
         root.addView(search, LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(ui.edge, px(8), ui.edge, px(4)) })
         // thanh Đọc hết / Xoá tất cả luôn cao đúng bằng ô tìm kiếm
         search.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
@@ -590,7 +598,7 @@ class MainActivity : Activity() {
                     val top = v.getChildAt(0)?.top ?: 0
                     val dy = if (first == lastPos) lastTop - top else (first - lastPos) * px(100)   // dương = cuộn xuống
                     lastPos = first; lastTop = top
-                    if (!touching || filter != "mail") return
+                    if (!touching || filter != "mail" || searchMode) return
                     if (dy > px(4)) showMailFabs(false) else if (dy < -px(4) || (first == 0 && top >= 0)) showMailFabs(true)
                 }
             })
@@ -1008,11 +1016,55 @@ class MainActivity : Activity() {
         else indicator.translationX = x
     }
 
+    private fun setSearchMode(on: Boolean) {
+        if (searchMode == on) return
+        searchMode = on; searchFaded = false; searchKbSeen = false
+        for (v in listOf<View>(tabBox, newMailBtn, unreadMailBtn)) v.animate().cancel()
+        if (on) {
+            for (v in listOf<View>(newMailBtn, unreadMailBtn)) v.animate().alpha(0f).setDuration(200).withEndAction(null).start()
+            // đặt việc cuối trước start(): mờ xong mới ẩn hẳn
+            tabBox.animate().alpha(0f).setDuration(200).withEndAction {
+                if (searchMode) {
+                    searchFaded = true
+                    tabBox.visibility = View.INVISIBLE
+                    applySearchChrome()
+                }
+            }.start()
+        } else {
+            mailFabsShown = true
+            tabBox.visibility = View.VISIBLE
+            applySearchChrome()
+            for (v in listOf<View>(tabBox, newMailBtn, unreadMailBtn)) {
+                if (v !== tabBox) v.translationY = 0f
+                v.animate().alpha(1f).setDuration(200).withEndAction(null).start()
+            }
+        }
+    }
+
+    /** Hiển thị 2 nút nổi và khoảng chừa đáy danh sách theo tab hiện tại và trạng thái tìm kiếm. */
+    private fun applySearchChrome() {
+        val mail = filter == "mail"
+        val vis = if (!mail) View.GONE else if (searchFaded) View.INVISIBLE else View.VISIBLE
+        newMailBtn.visibility = vis
+        unreadMailBtn.visibility = vis
+        list.setPadding(0, 0, 0, px(if (searchFaded) 12 else if (mail) 164 else 100))   // chừa chỗ để hai nút nổi không che thư cuối
+    }
+
+    /** Bàn phím vừa đóng (nút Xong, Back, mũi tên xuống) thì thoát chế độ tìm, kể cả khi ô còn chữ. */
+    private fun checkSearchKeyboard() {
+        if (!searchMode) return
+        val v = searchBox.rootView
+        val up = if (Build.VERSION.SDK_INT >= 30) v.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime()) == true
+            else android.graphics.Rect().let { r -> v.getWindowVisibleDisplayFrame(r); v.height - r.bottom > px(150) }
+        if (up) searchKbSeen = true
+        else if (searchKbSeen) { setSearchMode(false); searchBox.clearFocus() }
+    }
+
     private var mailFabsShown = true
 
     /** Trượt 2 nút "Chưa đọc" / "New Mail" xuống khuất màn hình hoặc đưa về chỗ cũ. */
     private fun showMailFabs(show: Boolean) {
-        if (mailFabsShown == show) return
+        if (searchMode || mailFabsShown == show) return
         mailFabsShown = show
         for (v in listOf<View>(newMailBtn, unreadMailBtn)) {
             val away = (v.height + (v.layoutParams as FrameLayout.LayoutParams).bottomMargin + px(30)).toFloat()
@@ -1092,12 +1144,10 @@ class MainActivity : Activity() {
         sub.text = (if (unread > 0) "$unread chưa đọc" else "Đã đọc hết") + "  ·  Tác giả HuyArs"
 
         val byApp = all.groupBy { it.pkg }
-        newMailBtn.visibility = if (filter == "mail") View.VISIBLE else View.GONE
         searchBox.hint = if (filter == "mail") "Tìm kiếm Mail" else "Tìm thông báo"
         mailUnread = all.count { it.pkg == Mail.PKG && !it.read && !it.out }
-        unreadMailBtn.visibility = newMailBtn.visibility
         if (filter != "mail") showMailFabs(true)   // rời tab Mail: lần sau vào lại thấy đủ nút
-        list.setPadding(0, 0, 0, px(if (filter == "mail") 164 else 100))   // chừa chỗ để hai nút nổi không che thư cuối
+        applySearchChrome()
         val fg = if (ui.dark) (if (mailUnreadOnly) ui.tabBlue else ui.tabGray) else if (mailUnreadOnly) Color.WHITE else 0xFF0A58CA.toInt()
         unreadMailBtn.background = if (ui.dark) ui.tabBarBg().apply { if (mailUnreadOnly) setColor(0xFF1B2C48.toInt()) }
             else ui.round(if (mailUnreadOnly) 0xFF0A58CA.toInt() else 0xFFD6EBFF.toInt(), 24)
