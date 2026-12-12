@@ -2,6 +2,7 @@ package com.vikey.hub
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.view.Gravity
@@ -27,22 +28,35 @@ object Folders {
 
     fun find(id: Long) = items.firstOrNull { it.id == id }
 
-    /** Bảng chọn bo góc, nổi khối, thả ngay dưới thẻ Mail. */
-    fun menu(a: Activity, ui: Ui, anchor: View, choices: List<Int>, pick: (Int) -> Unit) {
+    class Choice(val label: String, val icon: Int, val on: Boolean = false, val run: () -> Unit)
+
+    /** Bảng chọn bo góc, nổi khối, có biểu tượng; dùng cho menu thư mục và menu nhấn giữ. */
+    fun popup(a: Activity, ui: Ui, anchor: View, choices: List<Choice>) {
         val d = a.resources.displayMetrics.density
         fun px(v: Int) = (v * d).toInt()
         val box = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; background = ui.round(ui.cardBg, 24); setPadding(px(8), px(8), px(8), px(8)); elevation = px(10).toFloat() }
         val pop = PopupWindow(box, px(280), LinearLayout.LayoutParams.WRAP_CONTENT, true)
-        for (i in choices) box.addView(TextView(a).apply {
-            text = names[i]; textSize = 17f; setTextColor(if (i == current) ui.blue else ui.tx)
+        for (c in choices) box.addView(TextView(a).apply {
+            text = c.label; textSize = 17f; setTextColor(if (c.on) ui.blue else ui.tx)
             gravity = Gravity.CENTER_VERTICAL; setPadding(px(14), px(12), px(14), px(12))
-            if (i == current) background = ui.round(ui.press, 16)
-            setCompoundDrawablesRelativeWithIntrinsicBounds(icons[i], 0, 0, 0); compoundDrawablePadding = px(14)
-            setOnClickListener { pop.dismiss(); pick(i) }
+            if (c.on) background = ui.round(ui.press, 16)
+            val icon = a.getDrawable(c.icon)!!.mutate()
+            icon.setTint(ui.blue); icon.setBounds(0, 0, px(24), px(24))
+            setCompoundDrawablesRelative(icon, null, null, null); compoundDrawablePadding = px(14)
+            setOnClickListener { pop.dismiss(); c.run() }
         })
         pop.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         pop.elevation = px(10).toFloat()
         pop.showAsDropDown(anchor, px(24), -px(8))
+    }
+
+    fun menu(a: Activity, ui: Ui, anchor: View, list: List<Int>, pick: (Int) -> Unit) =
+        popup(a, ui, anchor, list.map { i -> Choice(names[i], icons[i], i == current) { pick(i) } })
+
+    /** Hai dòng Trả lời / Chuyển tiếp cho một thư. */
+    fun replyChoices(a: Activity, id: Long): List<Choice> {
+        fun go(mode: String) = a.startActivity(Intent(a, MailComposeActivity::class.java).putExtra("id", id).putExtra("mode", mode))
+        return listOf(Choice("Trả lời", R.drawable.ic_btn_reply) { go("reply") }, Choice("Chuyển tiếp", R.drawable.ic_btn_forward) { go("fwd") })
     }
 
     /** Chạy việc mạng ở luồng nền; lỗi thì báo. */
@@ -85,8 +99,9 @@ object Folders {
     }
 
     fun move(a: Activity, ui: Ui, anchor: View, it: NotifStore.Item, changed: () -> Unit) {
-        menu(a, ui, anchor, listOf(0, 4, 5).filter { i -> i != current }) { i ->
-            bg(a, { client(a).use { c -> c.move(it.key.removePrefix("mail:"), keys[i]) } }, {}) { load(a, changed) }
+        val moves = listOf(0, 4, 5).filter { i -> i != current }.map { i ->
+            Choice("Chuyển đến " + names[i], icons[i]) { bg(a, { client(a).use { c -> c.move(it.key.removePrefix("mail:"), keys[i]) } }, {}) { load(a, changed) } }
         }
+        popup(a, ui, anchor, replyChoices(a, it.id) + moves)
     }
 }

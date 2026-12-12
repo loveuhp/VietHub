@@ -254,6 +254,7 @@ object PptxView {
                 for ((name, color) in legend) { rect(lx, h - 13, 9.0, 9.0, color); tx(lx + 13, h - 5, name, "start"); lx += 28 + name.length * 6 }
                 return "<svg width=\"100%\" height=\"100%\" viewBox=\"0 0 $w $h\">$g</svg>"
             }
+            var cur: Map<String, Rel> = srel   // bảng liên kết của phần đang vẽ: bản cái, bố cục hoặc slide
             fun draw(nodes: List<N>, tf: Tf, sb: StringBuilder) {
                 for (n in nodes) when (n.name) {
                     "grpSp" -> {
@@ -285,7 +286,8 @@ object PptxView {
                                 if (n.name == "cxnSp") { if (h * tf.sy * k < 6) st.append("border-top:%.1fpx solid %s;height:0;".format(java.util.Locale.US, lw, lc)) else st.append("border-left:%.1fpx solid %s;width:0;".format(java.util.Locale.US, lw, lc)) }
                                 else st.append("border:%.1fpx solid %s;".format(java.util.Locale.US, lw, lc)) }
                         }
-                        when (spPr?.d("prstGeom")?.a?.get("prst")) { "ellipse" -> st.append("border-radius:50%;"); "roundRect" -> st.append("border-radius:14px;") }
+                        when (spPr?.d("prstGeom")?.a?.get("prst")) { "ellipse" -> st.append("border-radius:50%;"); "roundRect" -> st.append("border-radius:14px;"); "homePlate" -> st.append("clip-path:polygon(0 0,88% 0,100% 50%,88% 100%,0 100%);"); "chevron" -> st.append("clip-path:polygon(0 0,75% 0,100% 50%,75% 100%,0 100%,25% 50%);")
+                            "triangle" -> st.append("clip-path:polygon(50% 0,100% 100%,0 100%);"); "rightArrow" -> st.append("clip-path:polygon(0 25%,65% 25%,65% 0,100% 50%,65% 100%,65% 75%,0 75%);") }
                         val tx = n.c("txBody")
                         var inner = ""
                         if (tx != null) {
@@ -312,7 +314,7 @@ object PptxView {
                         val xf = n.d("spPr", "xfrm") ?: continue
                         val x = xf.d("off")?.a?.get("x")?.toDoubleOrNull() ?: 0.0; val y = xf.d("off")?.a?.get("y")?.toDoubleOrNull() ?: 0.0
                         val w = xf.d("ext")?.a?.get("cx")?.toDoubleOrNull() ?: 0.0; val h = xf.d("ext")?.a?.get("cy")?.toDoubleOrNull() ?: 0.0
-                        val e = srel[rid(n.d("blipFill", "blip")) ?: ""]?.target?.let { z.getEntry(it) }
+                        val e = cur[rid(n.d("blipFill", "blip")) ?: ""]?.target?.let { z.getEntry(it) }
                         val ext = e?.name?.substringAfterLast('.')?.lowercase().orEmpty()
                         sb.append("<div class=\"b\" style=\"").append(boxStyle(x, y, w, h, tf, xf.a["rot"])).append("\">")
                         val emf = if (ext == "emf" && e != null && e.size < 8_000_000) Emf.png(z.getInputStream(e).readBytes()) else null
@@ -332,7 +334,7 @@ object PptxView {
                         val x = xf.d("off")?.a?.get("x")?.toDoubleOrNull() ?: 0.0; val y = xf.d("off")?.a?.get("y")?.toDoubleOrNull() ?: 0.0
                         val w = xf.d("ext")?.a?.get("cx")?.toDoubleOrNull() ?: 0.0; val h = xf.d("ext")?.a?.get("cy")?.toDoubleOrNull() ?: 0.0
                         val tbl = n.d("graphic", "graphicData", "tbl")
-                        val dataPath = srel[deep(n, "relIds")?.a?.get("r:dm") ?: ""]?.target
+                        val dataPath = cur[deep(n, "relIds")?.a?.get("r:dm") ?: ""]?.target
                         if (dataPath != null) {
                             val tree = dom(z, dataPath.replace("diagrams/data", "diagrams/drawing"))?.c("spTree")
                             if (tree != null) { draw(flat(tree), Tf(tf.tx + x * tf.sx, tf.ty + y * tf.sy, tf.sx, tf.sy), sb); continue }
@@ -357,10 +359,10 @@ object PptxView {
                             }
                             sb.append("</table>")
                         } else {
-                            val chartPath = srel[deep(n, "chart")?.a?.get("r:id") ?: ""]?.target
+                            val chartPath = cur[deep(n, "chart")?.a?.get("r:id") ?: ""]?.target
                             val svg = chartPath?.let { dom(z, it) }?.let { chartSvg(it, maxOf(120.0, w * tf.sx * k), maxOf(80.0, h * tf.sy * k)) }
                             // đối tượng nhúng (Excel, Visio...): dùng ảnh đại diện lưu kèm
-                            val e = srel[rid(deep(n, "blip")) ?: ""]?.target?.let { z.getEntry(it) }
+                            val e = cur[rid(deep(n, "blip")) ?: ""]?.target?.let { z.getEntry(it) }
                             val ext = e?.name?.substringAfterLast('.')?.lowercase().orEmpty()
                             val emf = if (svg == null && ext == "emf" && e != null && e.size < 8_000_000) Emf.png(z.getInputStream(e).readBytes()) else null
                             if (svg != null) sb.append(svg)
@@ -377,6 +379,13 @@ object PptxView {
                 }
             }
             val body = StringBuilder()
+            // logo, dải tiêu đề, khung trang trí nằm ở bản cái và bố cục: vẽ trước, bỏ các ô giữ chỗ
+            fun deco(tree: N?) = flat(tree).filter { s -> s.k.none { it.d("nvPr", "ph") != null } }
+            if (root.a["showMasterSp"] != "0") {
+                if (layout?.a?.get("showMasterSp") != "0") { cur = mrel; draw(deco(spTree(master)), Tf(0.0, 0.0, 1.0, 1.0), body) }
+                cur = lrel; draw(deco(spTree(layout)), Tf(0.0, 0.0, 1.0, 1.0), body)
+            }
+            cur = srel
             draw(flat(spTree(root)), Tf(0.0, 0.0, 1.0, 1.0), body)
             out.append("<div class=\"sn\">Slide ").append(si + 1).append("</div><div class=\"sl\" style=\"height:").append((cy * k).toInt()).append("px;").append(bg).append("\">").append(body).append("</div>")
             if (out.length > 40_000_000) { out.append("<p class=\"note\">… tệp lớn, chỉ hiện phần đầu.</p>"); break }

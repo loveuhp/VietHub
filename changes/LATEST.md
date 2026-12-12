@@ -1,2 +1,2 @@
-## Mới trong 1.139
-- Cập nhật mã nguồn từ VietHub-v1_138.zip.
+## Mới trong 1.140
+- Xem trước PPTX: hiện logo, dải tiêu đề của mẫu slide; PDF và hình EMF dựng nét hơn khi phóng to.

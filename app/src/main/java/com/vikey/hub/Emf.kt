@@ -19,7 +19,7 @@ object Emf {
         val bx = b.getInt(8).toFloat(); val by = b.getInt(12).toFloat()
         val bw = b.getInt(16) - bx + 1; val bh = b.getInt(20) - by + 1
         if (bw <= 1 || bh <= 1) return null
-        val scale = 2000f / maxOf(bw, bh)
+        val scale = 3200f / maxOf(bw, bh)
         val bmp = Bitmap.createBitmap(maxOf(1, (bw * scale).toInt()), maxOf(1, (bh * scale).toInt()), Bitmap.Config.ARGB_8888)
         val cv = Canvas(bmp)
         var dc = Dc(Obj(1, Color.BLACK), Obj(2, Color.WHITE), Obj(3, size = 12f), Color.BLACK, 0, 0f, 0f, 0f, 0f, 1f, 1f, 0f, 0f, 1f, 1f, 1, Matrix())

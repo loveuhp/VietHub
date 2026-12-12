@@ -93,7 +93,7 @@ object AttachPreview {
                         val r = PdfRenderer(pfd)
                         val pageCount = r.pageCount
                         val total = minOf(pageCount, 80)
-                        val wPx = (act.resources.displayMetrics.widthPixels * 1.5f).toInt().coerceIn(900, 1500)
+                        val wPx = if (total <= 15) 3000 else if (total <= 40) 2400 else 1800   // ít trang thì dựng nét hơn để phóng to vẫn đọc được
                         val html = StringBuilder("<html><head><meta name=\"viewport\" content=\"width=device-width, initial-scale=1, minimum-scale=0.5, maximum-scale=6, user-scalable=yes\"></head><body style=\"margin:0;background:#888\">")
                         try {
                             for (i in 0 until total) {
@@ -105,7 +105,7 @@ object AttachPreview {
                                 bmp.eraseColor(Color.WHITE)
                                 p.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
                                 p.close()
-                                File(dir, "p$i.jpg").outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 82, it) }
+                                File(dir, "p$i.jpg").outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 93, it) }
                                 bmp.recycle()
                                 html.append("<img src=\"p$i.jpg\" style=\"display:block;width:100%;height:auto;margin:0 0 6px\">")
                             }

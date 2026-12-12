@@ -1849,24 +1849,18 @@ class MainActivity : Activity() {
     /** Giữ lâu một cuộc trò chuyện: menu nhanh. */
     private fun showConvMenu(c: Conversation) {
         val appPinned = (prefs.getStringSet("pinnedApps", null) ?: emptySet()).contains(c.pkg)
-        val labels = arrayOf(
-            "Đánh dấu đã đọc",
-            if (c.pinned) "Bỏ ghim" else "Ghim",
-            "Xoá cuộc trò chuyện",
-            if (appPinned) "Bỏ ghim ứng dụng “${c.app}”" else "Ghim ứng dụng “${c.app}”",
-            "Loại trừ ứng dụng “${c.app}”"
-        )
         val ids = c.items.map { it.id }
-        val theme = if (ui.dark) AlertDialog.THEME_DEVICE_DEFAULT_DARK else AlertDialog.THEME_DEVICE_DEFAULT_LIGHT
-        AlertDialog.Builder(this, theme).setItems(labels) { _, which ->
-            when (which) {
-                0 -> NotifStore.markRead(this, ids)
-                1 -> NotifStore.setPinned(this, ids, !c.pinned)
-                2 -> NotifStore.deleteIds(this, ids)
-                3 -> toggleAppPin(c.pkg)
-                4 -> muteApp(c.pkg, c.app)
-            }
-        }.show()
+        val at = rows.indexOfFirst { it is Row.Conv && it.c.conv == c.conv }
+        val anchor: View = list.getChildAt(at + list.headerViewsCount - list.firstVisiblePosition) ?: list
+        val mail = if (c.pkg == Mail.PKG) c.items.firstOrNull { !it.out && it.key.startsWith("mail:") } else null
+        val choices = ArrayList<Folders.Choice>()
+        if (mail != null) choices.addAll(Folders.replyChoices(this, mail.id))
+        choices.add(Folders.Choice("Đánh dấu đã đọc", R.drawable.ic_btn_read) { NotifStore.markRead(this, ids) })
+        choices.add(Folders.Choice(if (c.pinned) "Bỏ ghim" else "Ghim", R.drawable.ic_tab_pin) { NotifStore.setPinned(this, ids, !c.pinned) })
+        choices.add(Folders.Choice("Xoá cuộc trò chuyện", R.drawable.ic_btn_trash) { NotifStore.deleteIds(this, ids) })
+        choices.add(Folders.Choice(if (appPinned) "Bỏ ghim ứng dụng “${c.app}”" else "Ghim ứng dụng “${c.app}”", R.drawable.ic_tab_apps) { toggleAppPin(c.pkg) })
+        choices.add(Folders.Choice("Loại trừ ứng dụng “${c.app}”", R.drawable.ic_btn_cancel) { muteApp(c.pkg, c.app) })
+        Folders.popup(this, ui, anchor, choices)
     }
 
     /** Dòng cuộc trò chuyện. grouped = nằm dưới tên ứng dụng (không lặp biểu tượng / tên app). */
