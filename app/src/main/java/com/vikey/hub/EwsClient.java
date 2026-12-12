@@ -605,6 +605,48 @@ public final class EwsClient implements Closeable {
                 + "<m:Items><t:Message><t:MimeContent CharacterSet=\"UTF-8\">" + b64 + "</t:MimeContent></t:Message></m:Items></m:CreateItem>", false);
     }
 
+    // ------------------------------------------------------------------ cac thu muc khac
+    public static final class Row { public String id = ""; public String subject = ""; public String who = ""; public String date = ""; }
+
+    private static String dist(String id) { return "<t:DistinguishedFolderId Id=\"" + id + "\"/>"; }
+
+    /** key: drafts | sentitems | deleteditems | inbox | archive. Tra ve the XML tro toi thu muc. */
+    public String folder(String key) throws IOException {
+        if (!"archive".equals(key)) return dist(key);
+        for (String name : new String[]{"Archive", "L\u01b0u tr\u1eef"}) {
+            Document d = dom(call("<m:FindFolder Traversal=\"Shallow\"><m:FolderShape><t:BaseShape>IdOnly</t:BaseShape></m:FolderShape>"
+                    + "<m:Restriction><t:IsEqualTo><t:FieldURI FieldURI=\"folder:DisplayName\"/><t:FieldURIOrConstant><t:Constant Value=\"" + name
+                    + "\"/></t:FieldURIOrConstant></t:IsEqualTo></m:Restriction><m:ParentFolderIds>" + dist("msgfolderroot") + "</m:ParentFolderIds></m:FindFolder>", true));
+            for (Element f : byLocal(d, "FolderId")) return "<t:FolderId Id=\"" + esc(f.getAttribute("Id")) + "\"/>";
+        }
+        throw new IOException("H\u1ed9p th\u01b0 ch\u01b0a c\u00f3 th\u01b0 m\u1ee5c L\u01b0u tr\u1eef (Archive).");
+    }
+
+    public List<Row> rows(String key, int max) throws IOException {
+        Document d = dom(call("<m:FindItem Traversal=\"Shallow\"><m:ItemShape><t:BaseShape>IdOnly</t:BaseShape><t:AdditionalProperties>"
+                + "<t:FieldURI FieldURI=\"item:Subject\"/><t:FieldURI FieldURI=\"item:DateTimeReceived\"/><t:FieldURI FieldURI=\"item:DisplayTo\"/><t:FieldURI FieldURI=\"message:From\"/>"
+                + "</t:AdditionalProperties></m:ItemShape><m:IndexedPageItemView MaxEntriesReturned=\"" + max + "\" Offset=\"0\" BasePoint=\"Beginning\"/>"
+                + "<m:SortOrder><t:FieldOrder Order=\"Descending\"><t:FieldURI FieldURI=\"item:DateTimeReceived\"/></t:FieldOrder></m:SortOrder>"
+                + "<m:ParentFolderIds>" + folder(key) + "</m:ParentFolderIds></m:FindItem>", true));
+        List<Row> out = new ArrayList<Row>();
+        for (Element id : byLocal(d, "ItemId")) {
+            Element e = (Element) id.getParentNode();
+            Row r = new Row();
+            r.id = id.getAttribute("Id");
+            r.subject = childText(e, "Subject");
+            r.date = childText(e, "DateTimeReceived");
+            boolean mine = "sentitems".equals(key) || "drafts".equals(key);
+            org.w3c.dom.NodeList names = e.getElementsByTagNameNS("*", "Name");
+            r.who = mine ? "T\u1edbi: " + childText(e, "DisplayTo") : names.getLength() > 0 ? names.item(0).getTextContent() : "";
+            out.add(r);
+        }
+        return out;
+    }
+
+    public void move(String id, String key) throws IOException {
+        call("<m:MoveItem><m:ToFolderId>" + folder(key) + "</m:ToFolderId><m:ItemIds><t:ItemId Id=\"" + esc(id) + "\"/></m:ItemIds></m:MoveItem>", false);
+    }
+
     // ------------------------------------------------------------------ danh ba va lich (chi doc)
     public static final class Contact {
         public String id = "";

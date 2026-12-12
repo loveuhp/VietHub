@@ -315,7 +315,9 @@ object PptxView {
                         val e = srel[rid(n.d("blipFill", "blip")) ?: ""]?.target?.let { z.getEntry(it) }
                         val ext = e?.name?.substringAfterLast('.')?.lowercase().orEmpty()
                         sb.append("<div class=\"b\" style=\"").append(boxStyle(x, y, w, h, tf, xf.a["rot"])).append("\">")
-                        if (e != null && e.size < 8_000_000 && ext in setOf("png", "jpg", "jpeg", "gif", "bmp", "webp")) {
+                        val emf = if (ext == "emf" && e != null && e.size < 8_000_000) Emf.png(z.getInputStream(e).readBytes()) else null
+                        if (emf != null) sb.append("<img style=\"width:100%;height:100%\" src=\"data:image/png;base64," + Base64.encodeToString(emf, Base64.NO_WRAP) + "\">")
+                        else if (e != null && e.size < 8_000_000 && ext in setOf("png", "jpg", "jpeg", "gif", "bmp", "webp")) {
                             val sr = n.d("blipFill", "srcRect")
                             val cl = (sr?.a?.get("l")?.toDoubleOrNull() ?: 0.0) / 100000; val ct = (sr?.a?.get("t")?.toDoubleOrNull() ?: 0.0) / 100000
                             val cr = (sr?.a?.get("r")?.toDoubleOrNull() ?: 0.0) / 100000; val cb = (sr?.a?.get("b")?.toDoubleOrNull() ?: 0.0) / 100000
@@ -360,7 +362,9 @@ object PptxView {
                             // đối tượng nhúng (Excel, Visio...): dùng ảnh đại diện lưu kèm
                             val e = srel[rid(deep(n, "blip")) ?: ""]?.target?.let { z.getEntry(it) }
                             val ext = e?.name?.substringAfterLast('.')?.lowercase().orEmpty()
+                            val emf = if (svg == null && ext == "emf" && e != null && e.size < 8_000_000) Emf.png(z.getInputStream(e).readBytes()) else null
                             if (svg != null) sb.append(svg)
+                            else if (emf != null) sb.append("<img style=\"width:100%;height:100%\" src=\"data:image/png;base64," + Base64.encodeToString(emf, Base64.NO_WRAP) + "\">")
                             else if (e != null && e.size < 8_000_000 && ext in setOf("png", "jpg", "jpeg", "gif", "bmp", "webp"))
                                 sb.append("<img style=\"width:100%;height:100%\" src=\"data:image/" + ext.replace("jpg", "jpeg") + ";base64," + Base64.encodeToString(z.getInputStream(e).readBytes(), Base64.NO_WRAP) + "\">")
                             else {

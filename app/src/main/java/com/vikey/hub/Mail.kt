@@ -504,7 +504,7 @@ object Mail {
         return try {
             if (ews != null) {
                 val data = MailSend.build(ews.email, to, subject, text, p.getOrNull(2).orEmpty().trim())
-                EwsClient(ews).use { it.sendMail(data.toByteArray(Charsets.ISO_8859_1)) }
+                sendQueued(ctx, ews, data.toByteArray(Charsets.ISO_8859_1))
             } else if (c != null) {
                 val data = MailSend.build(c.from, to, subject, text, p.getOrNull(2).orEmpty().trim())
                 Smtp(c.host, c.port, c.sec).use { s -> s.login(c.user, c.pass); s.send(c.from, to, data) }
@@ -583,6 +583,15 @@ object Mail {
     // ---------- tải toàn bộ thư ----------
 
     /** Gửi thư trả lời HTML có ảnh nhúng và tệp đính kèm (từ màn hình soạn thư). Trả về null nếu thành công, ngược lại là lời báo lỗi. */
+    fun outbox(ctx: Context) = File(ctx.filesDir, "hub/outbox").apply { mkdirs() }
+
+    /** Lưu vào "Đang gửi" trước, gửi xong mới xoá: gửi lỗi thì thư còn đó để gửi lại. */
+    fun sendQueued(ctx: Context, cfg: EwsClient.Cfg, mime: ByteArray, file: File = File(outbox(ctx), "${System.currentTimeMillis()}.eml")) {
+        file.writeBytes(mime)
+        EwsClient(cfg).use { it.sendMail(mime) }
+        file.delete()
+    }
+
     fun sendRich(ctx: Context, to: List<String>, cc: List<String>, subject: String, text: String, html: String,
                  inlines: List<MailSend.Part>, atts: List<MailSend.Part>, inReplyTo: String): String? {
         val ews = ewsCfg(ctx)
@@ -591,7 +600,7 @@ object Mail {
         return try {
             if (ews != null) {
                 val data = MailSend.buildMime(ews.email, to, cc, subject, text, html, inlines, atts, inReplyTo)
-                EwsClient(ews).use { it.sendMail(data.toByteArray(Charsets.ISO_8859_1)) }
+                sendQueued(ctx, ews, data.toByteArray(Charsets.ISO_8859_1))
             } else if (c != null) {
                 val data = MailSend.buildMime(c.from, to, cc, subject, text, html, inlines, atts, inReplyTo)
                 Smtp(c.host, c.port, c.sec).use { s -> s.login(c.user, c.pass); s.send(c.from, to + cc, data) }

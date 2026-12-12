@@ -1269,7 +1269,7 @@ class MainActivity : Activity() {
         val out = ArrayList<Row>()
         for (g in groups) {
             val pkg = g[0].pkg
-            val isCol = !searching && pkg in collapsed
+            val isCol = !searching && pkg in collapsed && !(pkg == Mail.PKG && Mail.isEws(this))
             out.add(Row.Head(pkg, g[0].app, g.size, g.sumOf { it.unread }, isCol, pkg in pinnedApps))
             if (isCol) continue
             val all = searching || oneApp || pkg in expanded
@@ -1290,7 +1290,10 @@ class MainActivity : Activity() {
             }
             is Row.More -> { if (!expanded.remove(r.pkg)) expanded.add(r.pkg); refresh() }
             is Row.App -> changeTab("pkg:" + r.pkg, 1)
-            is Row.Head -> {
+            is Row.Head -> if (r.pkg == Mail.PKG && Mail.isEws(this)) {
+                AlertDialog.Builder(this).setTitle("Thư mục")
+                    .setItems(Folders.names) { _, i -> if (i > 0) startActivity(Intent(this, FolderActivity::class.java).putExtra("i", i)) }.show()
+            } else {
                 val set = HashSet(prefs.getStringSet("collapsed", emptySet()) ?: emptySet())
                 if (!set.remove(r.pkg)) set.add(r.pkg)
                 prefs.edit().putStringSet("collapsed", set).apply()
@@ -2078,7 +2081,7 @@ class MainActivity : Activity() {
                     val h = (cv?.tag as? HeadHolder) ?: HeadHolder()
                     placeCard(i, h.gap, h.root, null)
                     h.icon.setImageDrawable(Icons.get(this@MainActivity, r.pkg))
-                    h.name.text = if (r.pinned) "📌 ${r.app}" else r.app
+                    h.name.text = (if (r.pinned) "📌 ${r.app}" else r.app) + (if (r.pkg == Mail.PKG && Mail.isEws(this@MainActivity)) " - " + Folders.names[0] else "")
                     if (r.pkg == Mail.PKG) {
                         val l1 = mailSub1()
                         h.sub.text = l1; h.sub.visibility = if (l1.isBlank()) View.GONE else View.VISIBLE
