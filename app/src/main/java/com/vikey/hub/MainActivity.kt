@@ -1485,21 +1485,15 @@ class MainActivity : Activity() {
             }.setNegativeButton("Huỷ", null).show()
     }
 
-    /** Giữ lâu tên ứng dụng: thao tác cho cả nhóm. */
+    /** Giữ lâu tên ứng dụng: thao tác cho cả nhóm (cùng kiểu menu nhấn giữ cuộc trò chuyện). */
     private fun showGroupMenu(h: Row.Head) {
-        val labels = arrayOf(
-            if (h.pinned) "Bỏ ghim ứng dụng" else "Ghim ứng dụng lên đầu",
-            "Đánh dấu đã đọc hết", "Xoá thông báo của “${h.app}” (giữ mục đã ghim)",
-            "Loại trừ ứng dụng (ngừng nhận thông báo)")
-        val theme = if (ui.dark) AlertDialog.THEME_DEVICE_DEFAULT_DARK else AlertDialog.THEME_DEVICE_DEFAULT_LIGHT
-        AlertDialog.Builder(this, theme).setTitle(h.app).setItems(labels) { _, which ->
-            when (which) {
-                0 -> toggleAppPin(h.pkg)
-                1 -> NotifStore.readAll(this, h.pkg)
-                2 -> NotifStore.deleteApp(this, h.pkg)
-                3 -> muteApp(h.pkg, h.app)
-            }
-        }.show()
+        val at = rows.indexOfFirst { (it is Row.Head && it.pkg == h.pkg) || (it is Row.App && it.pkg == h.pkg) }
+        val anchor: View = list.getChildAt(at + list.headerViewsCount - list.firstVisiblePosition) ?: list
+        Folders.popup(this, ui, anchor, listOf(
+            Folders.Choice(if (h.pinned) "Bỏ ghim ứng dụng" else "Ghim ứng dụng", R.drawable.ic_tab_pin) { toggleAppPin(h.pkg) },
+            Folders.Choice("Đánh dấu đã đọc", R.drawable.ic_btn_read) { NotifStore.readAll(this, h.pkg) },
+            Folders.Choice("Xoá thông báo (giữ mục ghim)", R.drawable.ic_btn_trash) { NotifStore.deleteApp(this, h.pkg) },
+            Folders.Choice("Loại trừ ứng dụng", R.drawable.ic_btn_cancel) { muteApp(h.pkg, h.app) }))
     }
 
     /** Một bong bóng tin nhắn: tin đến nằm trái, tin do bạn gửi nằm phải (màu xanh). */
