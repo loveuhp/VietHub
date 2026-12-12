@@ -201,11 +201,11 @@ class MailComposeActivity : Activity() {
         val cr = field("Cc:", "cách nhau bằng dấu phẩy", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS or InputType.TYPE_TEXT_FLAG_MULTI_LINE, true)
         ccRow = cr.first; ccEt = cr.second; ccRow.visibility = View.GONE
         head.addView(ccRow)
-        if (!sign) root.addView(head, LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(px(12), px(2), px(12), px(6)) })
+        if (!sign) root.addView(head, LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(px(4), px(2), px(4), px(6)) })
 
         // thanh công cụ: định dạng, chèn ảnh, đính kèm, bật/tắt trích thư gốc
         // MỘT hàng duy nhất, vuốt ngang để xem hết nút (toolScroll bên dưới) cho đỡ tốn chỗ soạn thư
-        val tools = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(12), 0, px(12), 0) }
+        val tools = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(4), 0, px(4), 0) }
         val row1 = LinearLayout(this)
         val row2 = row1
         tools.addView(row1)
@@ -266,7 +266,7 @@ class MailComposeActivity : Activity() {
         } else root.addView(toolScroll)
 
         // thanh tệp đính kèm
-        attRow = LinearLayout(this).apply { setPadding(px(12), px(2), px(12), px(6)) }
+        attRow = LinearLayout(this).apply { setPadding(px(4), px(2), px(4), px(6)) }
         attScroll = HorizontalScrollView(this).apply { addView(attRow); visibility = View.GONE; isHorizontalScrollBarEnabled = false }
         root.addView(attScroll)
 

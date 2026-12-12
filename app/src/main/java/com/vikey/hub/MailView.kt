@@ -126,7 +126,7 @@ class MailReader(private val act: Activity, private val id: Long, private val em
         plainMode = Mail.viewPlain(this)
         pcMode = Mail.viewPc(this)
 
-        val hm = if (embedded) 0 else px(12)   // lề ngang: ở khung phải của máy gập để khung ngoài lo lề, cho hai mép đều nhau
+        val hm = if (embedded) 0 else px(4)   // lề ngang: ở khung phải của máy gập để khung ngoài lo lề, cho hai mép đều nhau
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, px(if (embedded) 4 else 10), 0, 0) }
 
         // thanh nút nổi ở đáy như thanh Tab: Quay lại · Trả lời · Chuyển tiếp
