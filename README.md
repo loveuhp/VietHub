@@ -1,4 +1,4 @@
-# VietHub by HuyArs 1.158 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
+# VietHub by HuyArs 1.159 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
 
 Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đẩy lên GitHub để Actions tự build APK.
 
@@ -20,6 +20,10 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 
 Lần đầu: mở VietHub -> chạm khung cam -> bật "VietHub" trong "Truy cập thông báo". Nếu Android 13+ chặn
 (cài ngoài CH Play): Cài đặt > Ứng dụng > VietHub > ⋮ > Cho phép cài đặt bị hạn chế.
+
+## Mới trong 1.159
+- Tin chưa đọc ở mọi tab: tên in đậm, giờ màu xanh đậm, chấm xanh ở góc trên phải avatar hoặc biểu tượng (thay chấm ở cột bên trái). Tab Ứng dụng: ứng dụng có tin chưa đọc in đậm tên và có chấm trên biểu tượng.
+- Nội dung danh sách được đẩy sát lề trái hơn, thẳng hàng với biểu tượng ở tiêu đề nhóm.
 
 ## Mới trong 1.158
 - Đọc trong VietHub (mở cuộc trò chuyện hoặc đánh dấu đã đọc) thì thông báo gốc của ứng dụng trên thanh thông báo cũng mất. Tắt được ở Cài đặt > Tin nhắn. Chiều ngược lại (gạt hoặc đọc ở ứng dụng gốc thì VietHub đánh dấu đã đọc) giữ nguyên.

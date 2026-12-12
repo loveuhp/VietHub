@@ -2000,6 +2000,13 @@ class MainActivity : Activity() {
         Folders.popup(this, ui, anchor, choices)
     }
 
+    /** Chấm báo chưa đọc trên avatar / biểu tượng, viền cùng màu nền thẻ. */
+    private fun markUnread(dot: View, on: Boolean, selected: Boolean = false) {
+        dot.background = ui.circle(ui.blue).apply { setStroke(px(2), if (selected) ui.selBg else ui.cardBg) }
+        dot.contentDescription = "Chưa đọc"
+        dot.visibility = if (on) View.VISIBLE else View.GONE
+    }
+
     /** Dòng cuộc trò chuyện. grouped = nằm dưới tên ứng dụng (không lặp biểu tượng / tên app). */
     private inner class Holder(val grouped: Boolean) {
         val outer = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
@@ -2007,6 +2014,7 @@ class MainActivity : Activity() {
         val root = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
         val sep = View(this@MainActivity).apply { setBackgroundColor(ui.sep) }
         val dot = View(this@MainActivity)
+        val avaBox = FrameLayout(this@MainActivity)
         val icon = ImageView(this@MainActivity)
         val name = tv("", 12.5f, ui.gray, true)
         val time = tv("", 12f, ui.gray, false)
@@ -2031,19 +2039,14 @@ class MainActivity : Activity() {
         }
 
         init {
-            // nội dung sát lề trái: chấm chưa đọc nằm trong cột hẹp, chữ bắt đầu ngay sau đó
-            row.setPadding(px(8), px(9), px(14), px(9))
-            dot.background = ui.circle(ui.blue)
-            if (grouped) {
-                val gutter = FrameLayout(this@MainActivity)
-                gutter.addView(dot, FrameLayout.LayoutParams(px(8), px(8), Gravity.CENTER_HORIZONTAL or Gravity.TOP).apply { topMargin = px(7) })
-                row.addView(gutter, LinearLayout.LayoutParams(px(18), WRAP))
-                row.addView(ava, LinearLayout.LayoutParams(px(40), px(40)).apply { rightMargin = px(10); gravity = Gravity.CENTER_VERTICAL })
-            } else {
-                row.addView(dot, LinearLayout.LayoutParams(px(8), px(8)).apply { topMargin = px(16); rightMargin = px(4) })
-                row.addView(icon, LinearLayout.LayoutParams(px(40), px(40)).apply { rightMargin = px(10) })
-                row.addView(ava, LinearLayout.LayoutParams(px(40), px(40)).apply { rightMargin = px(10) })
-            }
+            // nội dung sát lề trái; chấm chưa đọc nằm ở góc trên phải avatar / biểu tượng
+            row.setPadding(px(12), px(9), px(14), px(9))
+            if (!grouped) avaBox.addView(icon, FrameLayout.LayoutParams(px(40), px(40)))
+            avaBox.addView(ava, FrameLayout.LayoutParams(px(40), px(40)))
+            avaBox.addView(dot, FrameLayout.LayoutParams(px(12), px(12), Gravity.TOP or Gravity.END))
+            row.addView(avaBox, LinearLayout.LayoutParams(px(40), px(40)).apply {
+                rightMargin = px(10); if (grouped) gravity = Gravity.CENTER_VERTICAL
+            })
             val col = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
             val l1 = LinearLayout(this@MainActivity).apply { gravity = Gravity.CENTER_VERTICAL }
             name.maxLines = 1; name.ellipsize = TextUtils.TruncateAt.END
@@ -2065,7 +2068,7 @@ class MainActivity : Activity() {
             row.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
             row.addView(thumb, LinearLayout.LayoutParams(px(52), px(52)).apply { leftMargin = px(10); gravity = Gravity.CENTER_VERTICAL })
             root.addView(row)
-            root.addView(sep, LinearLayout.LayoutParams(MATCH, 1).apply { leftMargin = px(if (grouped) 26 else 70) })
+            root.addView(sep, LinearLayout.LayoutParams(MATCH, 1).apply { leftMargin = px(if (grouped) 12 else 62) })
             outer.addView(gap, LinearLayout.LayoutParams(MATCH, 0))
             outer.addView(root, LinearLayout.LayoutParams(MATCH, WRAP))
             outer.tag = this
@@ -2076,7 +2079,7 @@ class MainActivity : Activity() {
     private fun bindMail(h: Holder, c: Conversation) {
         val isMail = c.pkg == Mail.PKG
         val padV = px(if (isMail) 13 else 9)
-        h.row.setPadding(px(8), padV, px(14), padV)
+        h.row.setPadding(px(12), padV, px(14), padV)
         for (v in listOf(h.subject, h.body)) (v.layoutParams as LinearLayout.LayoutParams).let {
             val top = if (isMail) px(3) else 0
             if (it.topMargin != top) { it.topMargin = top; v.layoutParams = it }
@@ -2163,8 +2166,8 @@ class MainActivity : Activity() {
         val mail = tv("", 12f, ui.gray, false)
         init {
             line.setBackgroundColor(ui.sep)
-            val row = LinearLayout(this@MainActivity).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(px(16), px(11), px(16), px(11)) }
-            row.addView(icon, LinearLayout.LayoutParams(px(40), px(40)).apply { rightMargin = px(14) })
+            val row = LinearLayout(this@MainActivity).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(px(12), px(11), px(16), px(11)) }
+            row.addView(icon, LinearLayout.LayoutParams(px(40), px(40)).apply { rightMargin = px(10) })
             val col = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
             name.maxLines = 1; name.ellipsize = TextUtils.TruncateAt.MIDDLE
             snip.maxLines = 2; snip.ellipsize = TextUtils.TruncateAt.END
@@ -2172,7 +2175,7 @@ class MainActivity : Activity() {
             col.addView(name); col.addView(snip); col.addView(mail)
             row.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
             root.addView(row)
-            root.addView(line, LinearLayout.LayoutParams(MATCH, 1).apply { leftMargin = px(70) })
+            root.addView(line, LinearLayout.LayoutParams(MATCH, 1).apply { leftMargin = px(62) })
             outer.addView(gap, LinearLayout.LayoutParams(MATCH, 0))
             outer.addView(root, LinearLayout.LayoutParams(MATCH, WRAP))
             outer.tag = this
@@ -2186,6 +2189,7 @@ class MainActivity : Activity() {
         val root = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
         val line = View(this@MainActivity)
         val icon = ImageView(this@MainActivity)
+        val dot = View(this@MainActivity)
         val name = tv("", 17f, ui.tx, true)
         val sub = tv("", 12.5f, ui.gray, false)
         val sub2 = tv("", 12.5f, ui.gray, false)
@@ -2195,8 +2199,11 @@ class MainActivity : Activity() {
 
         init {
             line.setBackgroundColor(ui.sep)
-            val row = LinearLayout(this@MainActivity).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(px(16), px(12), px(16), px(12)) }
-            row.addView(icon, LinearLayout.LayoutParams(px(46), px(46)).apply { rightMargin = px(14) })
+            val row = LinearLayout(this@MainActivity).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(px(12), px(12), px(16), px(12)) }
+            val box = FrameLayout(this@MainActivity)
+            box.addView(icon, FrameLayout.LayoutParams(px(46), px(46)))
+            box.addView(dot, FrameLayout.LayoutParams(px(12), px(12), Gravity.TOP or Gravity.END))
+            row.addView(box, LinearLayout.LayoutParams(px(46), px(46)).apply { rightMargin = px(12) })
             val col = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
             name.maxLines = 1; name.ellipsize = TextUtils.TruncateAt.END
             sub.maxLines = 1; sub.ellipsize = TextUtils.TruncateAt.END; sub2.maxLines = 1; sub2.ellipsize = TextUtils.TruncateAt.END
@@ -2212,7 +2219,7 @@ class MainActivity : Activity() {
             row.addView(stats, LinearLayout.LayoutParams(px(34), px(34)).apply { rightMargin = px(10) })
             row.addView(tv("›", 20f, ui.gray, false))
             root.addView(row)
-            root.addView(line, LinearLayout.LayoutParams(MATCH, 1).apply { leftMargin = px(76) })
+            root.addView(line, LinearLayout.LayoutParams(MATCH, 1).apply { leftMargin = px(70) })
             outer.addView(gap, LinearLayout.LayoutParams(MATCH, 0))
             outer.addView(root, LinearLayout.LayoutParams(MATCH, WRAP))
             outer.tag = this
@@ -2238,7 +2245,7 @@ class MainActivity : Activity() {
         val outer = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
         val gap = View(this@MainActivity)
         val card = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
-        val text = tv("", 14f, ui.blue, true).apply { setPadding(px(26), px(10), px(16), px(14)) }
+        val text = tv("", 14f, ui.blue, true).apply { setPadding(px(12), px(10), px(16), px(14)) }
         init {
             outer.addView(gap, LinearLayout.LayoutParams(MATCH, 0))
             card.addView(text, LinearLayout.LayoutParams(MATCH, WRAP))
@@ -2285,6 +2292,8 @@ class MainActivity : Activity() {
                     placeCard(i, h.gap, h.root, h.line)
                     h.icon.setImageDrawable(Icons.get(this@MainActivity, r.pkg))
                     h.name.text = if (r.pinned) "📌 ${r.app}" else r.app
+                    h.name.setTypeface(null, if (r.unread > 0) Typeface.BOLD else Typeface.NORMAL)
+                    markUnread(h.dot, r.unread > 0)
                     val cnt = if (r.unread > 0) "${r.total} mục  ·  ${r.unread} chưa đọc" else "${r.total} mục"
                     if (r.pkg == Mail.PKG) {
                         val l1 = mailSub1()
@@ -2324,7 +2333,7 @@ class MainActivity : Activity() {
                     val h = (cv?.tag as? Holder) ?: Holder(r.grouped)
                     placeCard(i, h.gap, h.root, h.sep, wide && selConv == c.conv)
                     val p = c.latest
-                    h.dot.visibility = if (c.unread > 0) View.VISIBLE else View.INVISIBLE
+                    markUnread(h.dot, c.unread > 0, wide && selConv == c.conv)
                     h.icon.setImageDrawable(Icons.get(this@MainActivity, c.pkg))
                     // avatar tròn 40dp cho mọi ứng dụng: avatar thật nếu thông báo có kèm; không thì hình người chung (ứng dụng nhắn tin)
                     // hoặc biểu tượng ứng dụng (ứng dụng khác). Dòng riêng thay biểu tượng ứng dụng, dòng gom nhóm thêm cạnh chấm chưa đọc.
@@ -2352,10 +2361,12 @@ class MainActivity : Activity() {
                         }
                     } else h.ava.setImageDrawable(null)
                     h.ava.visibility = if (showAva) View.VISIBLE else View.GONE
+                    // tắt avatar thì dòng gom nhóm không còn gì để gắn chấm (vẫn có chữ đậm + giờ xanh)
+                    h.avaBox.visibility = if (showAva || !r.grouped) View.VISIBLE else View.GONE
                     if (!r.grouped) h.icon.visibility = if (showAva) View.GONE else View.VISIBLE
                     run {
                         val lp = h.sep.layoutParams as LinearLayout.LayoutParams
-                        val want = px((if (r.grouped) 26 else 70) + (if (r.grouped && showAva) 50 else 0))
+                        val want = px(if (!r.grouped || showAva) 62 else 12)
                         if (lp.leftMargin != want) { lp.leftMargin = want; h.sep.layoutParams = lp }
                     }
                     if (c.pkg == Mail.PKG) {
@@ -2373,6 +2384,8 @@ class MainActivity : Activity() {
                         h.name.text = if (c.pinned) "📌 ${c.app}" else c.app
                     }
                     h.time.text = Fmt.time(p.time)
+                    h.time.setTextColor(if (c.unread > 0) ui.blue else ui.gray)
+                    h.time.setTypeface(null, if (c.unread > 0) Typeface.BOLD else Typeface.NORMAL)
                     // biểu tượng trả lời 3D đứng trước giờ nếu trả lời trực tiếp được
                     h.time.setCompoundDrawablesWithIntrinsicBounds(if (ReplyHub.canReply(c.replyKey, c.conv)) R.drawable.ic_reply_3d else 0, 0, 0, 0)
                     h.time.compoundDrawablePadding = px(5)
