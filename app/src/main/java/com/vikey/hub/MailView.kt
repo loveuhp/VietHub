@@ -260,7 +260,7 @@ class MailReader(private val act: Activity, private val id: Long, private val em
             clipToOutline = true
             addView(web, android.widget.FrameLayout.LayoutParams(MATCH, MATCH))
         }
-        root.addView(webFrame, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { setMargins(hm, px(2), hm, px(if (embedded) 0 else 72)) })   // khung phải: nội dung tràn xuống mép dưới, thanh nút nổi đè lên, cuối thư chừa chỗ bằng dải trống
+        root.addView(webFrame, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { setMargins(hm, px(2), hm, px(6)) })   // khung bo đủ 4 góc, tràn gần hết mép dưới (cách 6dp), thanh nút nổi đè lên; cuối thư chừa chỗ bằng dải trống
         val outer = android.widget.FrameLayout(this).apply { if (embedded) background = ui.round(ui.bg, 24) else setBackgroundColor(ui.bg); fitsSystemWindows = !embedded }
         outer.addView(root, android.widget.FrameLayout.LayoutParams(MATCH, MATCH))
         outer.addView(bar, android.widget.FrameLayout.LayoutParams(MATCH, ui.floatBarH, Gravity.BOTTOM).apply { setMargins(px(22), 0, px(22), px(12)) })
@@ -382,7 +382,7 @@ class MailReader(private val act: Activity, private val id: Long, private val em
             "body{font-family:" + font + ";font-size:" + fs + ";word-wrap:break-word;margin:" + (if (pc) "16px 20px" else "12px") + ";color:#1b1b1b;background:#fff}" +
             "img{max-width:100%;height:auto}table{max-width:100%}" +
             "pre{white-space:pre-wrap;font-family:" + font + ";font-size:" + fs + ";margin:0}" +
-            "</style></head><body>" + body + (if (embedded) "<div style=\"height:76px\"></div>" else "") + "</body></html>"
+            "</style></head><body>" + body + "<div style=\"height:76px\"></div>" + "</body></html>"
     }
 
     /** Bản chữ thuần của thư: phần text/plain nếu có, không thì lấy chữ từ bản HTML. */

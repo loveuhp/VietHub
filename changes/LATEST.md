@@ -1,3 +1,2 @@
-## Mới trong 1.144
-- Soạn thư: khung soạn bo đủ 4 góc (cả hai góc dưới), đáy cách mép màn hình một chút.
-- Menu nổi (nhấn giữ, thư mục, địa chỉ email): hiện / tắt mờ dần nhanh hơn (110 ms hiện, 80 ms tắt).
+## Mới trong 1.145
+- Xem thư: khung nội dung thư bo đủ 4 góc và tràn xuống gần hết mép dưới (cách 6dp), thanh Quay lại · Trả lời · Chuyển tiếp nổi đè lên trên; cuối thư chừa dải trống để chữ không bị che.
