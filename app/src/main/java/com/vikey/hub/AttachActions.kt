@@ -1,9 +1,9 @@
 package com.vikey.hub
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
+import android.view.View
 import android.webkit.MimeTypeMap
 import android.widget.Toast
 
@@ -37,9 +37,10 @@ object AttachActions {
         catch (e: Exception) { Toast.makeText(ctx, "Không có ứng dụng nào nhận được tệp này", Toast.LENGTH_SHORT).show() }
     }
 
-    fun shareMenu(act: Activity, ui: Ui, f: Mail.MailFile) {
-        val theme = if (ui.dark) AlertDialog.THEME_DEVICE_DEFAULT_DARK else AlertDialog.THEME_DEVICE_DEFAULT_LIGHT
-        AlertDialog.Builder(act, theme).setTitle("Gửi " + f.name)
-            .setItems(arrayOf("Zalo", "Messenger", "Ứng dụng khác…")) { _, w -> share(act, f, when (w) { 0 -> ZALO; 1 -> MESSENGER; else -> null }) }.show()
+    fun shareMenu(act: Activity, ui: Ui, anchor: View, f: Mail.MailFile) {
+        Folders.popup(act, ui, anchor, listOf(
+            Folders.Choice("Gửi qua Zalo", R.drawable.ic_btn_send) { share(act, f, ZALO) },
+            Folders.Choice("Gửi qua Messenger", R.drawable.ic_btn_send) { share(act, f, MESSENGER) },
+            Folders.Choice("Ứng dụng khác…", R.drawable.ic_menu_share) { share(act, f, null) }))
     }
 }

@@ -341,41 +341,15 @@ class MailReader(private val act: Activity, private val id: Long, private val em
     /** Chạm một địa chỉ email: menu nhỏ ngay tại chỗ chạm với Sao chép / Gửi thư mới. */
     private fun emailMenu(addr: String) {
         if (addr.isBlank()) return
-        val card = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(px(8), px(8), px(8), px(8))
-            // cùng kiểu menu thư mục / nhấn giữ: bo 24, đệm 8, viền sáng khi nền tối, đổ bóng 10
-            background = ui.round(ui.cardBg, 24).apply { if (ui.dark) setStroke(Math.max(1, px(1)), 0x55FFFFFF) }
-            elevation = px(10).toFloat()
-        }
-        val pad = px(16)   // chừa chỗ cho bóng đổ nằm trong cửa sổ popup
-        val holder = android.widget.FrameLayout(this).apply { clipChildren = false; clipToPadding = false; setPadding(pad, pad, pad, pad); addView(card) }
-        var pop: android.widget.PopupWindow? = null
-        fun row(label: String, f: () -> Unit) = tv(label, 16f, ui.tx, false).apply {
-            setPadding(px(14), px(12), px(14), px(12)); minWidth = px(200)
-            setOnClickListener { pop?.dismiss(); f() }
-        }
-        card.addView(row("Sao chép email") {
-            (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager)
-                .setPrimaryClip(android.content.ClipData.newPlainText("email", addr))
-            Toast.makeText(this, "Đã sao chép", Toast.LENGTH_SHORT).show()
-        })
-        card.addView(row("Gửi thư mới") {
-            startActivity(Intent(this, MailComposeActivity::class.java).putExtra("mode", "new").putExtra("to", addr))
-        })
-        val p = android.widget.PopupWindow(holder, WRAP, WRAP, true)
-        pop = p
-        p.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
-        p.isOutsideTouchable = true
-        p.animationStyle = R.style.PopFade
-        holder.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
-        val dm = resources.displayMetrics
-        val w = holder.measuredWidth
-        val h = holder.measuredHeight
-        val m = ui.edge
-        val x = (touchX - w / 2f).toInt().coerceIn(0, maxOf(0, dm.widthPixels - w))
-        var y = touchY.toInt() + px(6)
-        if (y + h > dm.heightPixels - m) y = (touchY - h - px(6)).toInt().coerceAtLeast(0)
-        p.showAtLocation(act.window.decorView, Gravity.TOP or Gravity.START, x, y)
+        Folders.popup(act, ui, act.window.decorView, listOf(
+            Folders.Choice("Sao chép email", R.drawable.ic_menu_copy) {
+                (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager)
+                    .setPrimaryClip(android.content.ClipData.newPlainText("email", addr))
+                Toast.makeText(this, "Đã sao chép", Toast.LENGTH_SHORT).show()
+            },
+            Folders.Choice("Gửi thư mới", R.drawable.ic_btn_new_mail) {
+                startActivity(Intent(this, MailComposeActivity::class.java).putExtra("mode", "new").putExtra("to", addr))
+            }), android.graphics.PointF(touchX, touchY))
     }
 
     /** Khi chưa tải được bản đầy đủ thì vẫn cho đọc bản chữ đã lưu. */
@@ -441,19 +415,18 @@ class MailReader(private val act: Activity, private val id: Long, private val em
                 setCompoundDrawablesRelativeWithIntrinsicBounds(FileIcons.drawable(f.name, f.type, px(22)), null, null, null)
                 compoundDrawablePadding = px(8)
                 // chạm = xem trước (không xem trước được thì mở bằng ứng dụng ngoài); giữ = menu Mở / Lưu
-                setOnClickListener { if (AttachPreview.supported(f)) AttachPreview.show(act, f, { open(f) }, { save(f) }, { shareMenu(f) }) else open(f) }
+                setOnClickListener { if (AttachPreview.supported(f)) AttachPreview.show(act, f, { open(f) }, { save(f) }, { shareMenu(f, it) }) else open(f) }
                 setOnLongClickListener {
                     // giữ = menu: Xem trước · Gửi Zalo · Gửi Messenger · Chia sẻ… · Mở bằng ứng dụng khác · Lưu vào máy (gửi thẳng, khỏi lưu về máy rồi mở lại)
                     val canPrev = AttachPreview.supported(f)
-                    val acts = ArrayList<Pair<String, () -> Unit>>()
-                    if (canPrev) acts.add("Xem trước" to { AttachPreview.show(act, f, { open(f) }, { save(f) }, { shareMenu(f) }) })
-                    acts.add("Gửi qua Zalo" to { share(f, AttachActions.ZALO) })
-                    acts.add("Gửi qua Messenger" to { share(f, AttachActions.MESSENGER) })
-                    acts.add("Chia sẻ…" to { share(f, null) })
-                    acts.add("Mở bằng ứng dụng khác" to { open(f) })
-                    acts.add("Lưu vào máy…" to { save(f) })
-                    AlertDialog.Builder(act, theme()).setTitle(f.name)
-                        .setItems(acts.map { it.first }.toTypedArray()) { _, which -> acts[which].second() }.show()
+                    val acts = ArrayList<Folders.Choice>()
+                    if (canPrev) acts.add(Folders.Choice("Xem trước", R.drawable.ic_menu_view) { AttachPreview.show(act, f, { open(f) }, { save(f) }, { shareMenu(f, it) }) })
+                    acts.add(Folders.Choice("Gửi qua Zalo", R.drawable.ic_btn_send) { share(f, AttachActions.ZALO) })
+                    acts.add(Folders.Choice("Gửi qua Messenger", R.drawable.ic_btn_send) { share(f, AttachActions.MESSENGER) })
+                    acts.add(Folders.Choice("Chia sẻ…", R.drawable.ic_menu_share) { share(f, null) })
+                    acts.add(Folders.Choice("Mở bằng ứng dụng khác", R.drawable.ic_menu_open) { open(f) })
+                    acts.add(Folders.Choice("Lưu vào máy…", R.drawable.ic_menu_save) { save(f) })
+                    Folders.popup(act, ui, this, acts)
                     true
                 }
             }
@@ -494,7 +467,7 @@ class MailReader(private val act: Activity, private val id: Long, private val em
     private fun open(f: Mail.MailFile) = AttachActions.open(this, f)
 
     private fun share(f: Mail.MailFile, pkg: String?) = AttachActions.share(this, f, pkg)
-    private fun shareMenu(f: Mail.MailFile) = AttachActions.shareMenu(act, ui, f)
+    private fun shareMenu(f: Mail.MailFile, anchor: View) = AttachActions.shareMenu(act, ui, anchor, f)
 
     private fun save(f: Mail.MailFile) {
         saveFile = f.file

@@ -31,7 +31,7 @@ object Folders {
     class Choice(val label: String, val icon: Int, val on: Boolean = false, val run: () -> Unit)
 
     /** Bảng chọn bo góc, nổi khối, có biểu tượng; dùng cho menu thư mục và menu nhấn giữ. */
-    fun popup(a: Activity, ui: Ui, anchor: View, choices: List<Choice>) {
+    fun popup(a: Activity, ui: Ui, anchor: View, choices: List<Choice>, at: android.graphics.PointF? = null) {
         val d = a.resources.displayMetrics.density
         fun px(v: Int) = (v * d).toInt()
         val box = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; background = ui.round(ui.cardBg, 24); setPadding(px(8), px(8), px(8), px(8)); elevation = px(10).toFloat() }
@@ -66,6 +66,12 @@ object Folders {
         }
         y = y.coerceIn(fr.top + gap, maxOf(fr.top + gap, fr.bottom - h - gap))
         val x = (loc[0] + px(24)).coerceIn(gap, maxOf(gap, fr.right - px(280) - gap))
+        if (at != null) {   // mở ngay tại chỗ vừa chạm (địa chỉ email trong thư), thiếu chỗ thì bung lên
+            val ax = (at.x.toInt() - px(140)).coerceIn(gap, maxOf(gap, fr.right - px(280) - gap))
+            val ay = if (at.y + gap + h <= fr.bottom - gap) at.y.toInt() + gap else maxOf(fr.top + gap, at.y.toInt() - h - gap)
+            pop.showAtLocation(root, Gravity.TOP or Gravity.START, ax, ay)
+            return
+        }
         pop.showAtLocation(root, Gravity.TOP or Gravity.START, x, y)
     }
 

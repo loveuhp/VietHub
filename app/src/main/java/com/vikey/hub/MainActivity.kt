@@ -1399,21 +1399,21 @@ class MainActivity : Activity() {
 
     /** Chạm một tệp trong kết quả: xem trước ngay (không xem trước được thì mở bằng ứng dụng khác). */
     private fun openAttachHit(h: AttachIndex.Hit) = withAttach(h) { f ->
-        if (AttachPreview.supported(f)) AttachPreview.show(this, f, { AttachActions.open(this, f) }, null, { AttachActions.shareMenu(this, ui, f) })
+        if (AttachPreview.supported(f)) AttachPreview.show(this, f, { AttachActions.open(this, f) }, null, { AttachActions.shareMenu(this, ui, it, f) })
         else AttachActions.open(this, f)
     }
 
     /** Giữ một tệp: Xem trước · Gửi Zalo · Gửi Messenger · Chia sẻ… · Mở bằng ứng dụng khác · Mở thư. */
     private fun attachHitMenu(h: AttachIndex.Hit) {
-        val acts = listOf<Pair<String, () -> Unit>>(
-            "Xem trước" to { openAttachHit(h) },
-            "Gửi qua Zalo" to { withAttach(h) { AttachActions.share(this, it, AttachActions.ZALO) } },
-            "Gửi qua Messenger" to { withAttach(h) { AttachActions.share(this, it, AttachActions.MESSENGER) } },
-            "Chia sẻ…" to { withAttach(h) { AttachActions.share(this, it, null) } },
-            "Mở bằng ứng dụng khác" to { withAttach(h) { AttachActions.open(this, it) } },
-            "Mở thư chứa tệp" to { openThread(h.item) })
-        AlertDialog.Builder(this, if (ui.dark) AlertDialog.THEME_DEVICE_DEFAULT_DARK else AlertDialog.THEME_DEVICE_DEFAULT_LIGHT)
-            .setTitle(h.name).setItems(acts.map { it.first }.toTypedArray()) { _, w -> acts[w].second() }.show()
+        val at = rows.indexOfFirst { it is Row.File && it.h === h }
+        val anchor: View = list.getChildAt(at + list.headerViewsCount - list.firstVisiblePosition) ?: list
+        Folders.popup(this, ui, anchor, listOf(
+            Folders.Choice("Xem trước", R.drawable.ic_menu_view) { openAttachHit(h) },
+            Folders.Choice("Gửi qua Zalo", R.drawable.ic_btn_send) { withAttach(h) { AttachActions.share(this, it, AttachActions.ZALO) } },
+            Folders.Choice("Gửi qua Messenger", R.drawable.ic_btn_send) { withAttach(h) { AttachActions.share(this, it, AttachActions.MESSENGER) } },
+            Folders.Choice("Chia sẻ…", R.drawable.ic_menu_share) { withAttach(h) { AttachActions.share(this, it, null) } },
+            Folders.Choice("Mở bằng ứng dụng khác", R.drawable.ic_menu_open) { withAttach(h) { AttachActions.open(this, it) } },
+            Folders.Choice("Mở thư chứa tệp", R.drawable.ic_tab_mail) { openThread(h.item) }))
     }
 
     private fun onRowClick(r: Row) {
