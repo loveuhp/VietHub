@@ -35,6 +35,32 @@ class HubListener : NotificationListenerService() {
             return ZaloDiary.retitle(pkg, title, text)
         }
 
+        /**
+         * Gỡ khỏi thanh thông báo các thông báo gốc của những tin vừa đọc trong VietHub.
+         * Bỏ qua thông báo còn ứng với tin chưa đọc; thông báo tóm tắt nhóm chỉ gỡ khi cả nhóm đã được gỡ.
+         */
+        fun dismiss(keys: Set<String>, convs: Set<String>, unreadKeys: Set<String>, unreadConvs: Set<String>) {
+            val svc = instance ?: return
+            Thread {
+                try {
+                    val all = svc.activeNotifications?.filter { it.packageName != svc.packageName } ?: return@Thread
+                    val (summaries, children) = all.partition { (it.notification?.flags ?: 0) and Notification.FLAG_GROUP_SUMMARY != 0 }
+                    val gone = children.filter { sbn ->
+                        val conv = NotifStore.convId(sbn.packageName, convTitle(sbn.packageName, sbn.notification).trim(), sbn.key)
+                        sbn.isClearable && (sbn.key in keys || conv in convs) && sbn.key !in unreadKeys && conv !in unreadConvs
+                    }
+                    val goneKeys = gone.map { it.key }.toSet()
+                    goneKeys.forEach { svc.cancelNotification(it) }
+                    for (s in summaries) {
+                        val kids = children.filter { it.groupKey == s.groupKey }
+                        // nhóm chỉ còn mỗi dòng tóm tắt: gỡ nốt
+                        val emptied = if (kids.isEmpty()) s.key in keys && s.key !in unreadKeys else kids.all { it.key in goneKeys }
+                        if (emptied && s.isClearable) svc.cancelNotification(s.key)
+                    }
+                } catch (e: Exception) { }
+            }.start()
+        }
+
         /** Nội dung chính của một thông báo (cùng cách lấy với handle) để đối chiếu. */
         fun noteText(n: Notification): String {
             val ex = n.extras ?: return ""

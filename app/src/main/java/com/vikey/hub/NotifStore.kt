@@ -380,9 +380,19 @@ object NotifStore {
     @Synchronized fun markRead(ctx: Context, ids: Collection<Long>) {
         load(ctx)
         val set = ids.toSet()
-        var ch = false
-        for (n in items) if (n.id in set && !n.read) { n.read = true; ch = true }
-        if (ch) changed(ctx)
+        val done = items.filter { it.id in set && !it.read }
+        done.forEach { it.read = true }
+        if (done.isNotEmpty()) { changed(ctx); clearOriginals(ctx, done) }
+    }
+
+    /**
+     * Vừa đọc trong VietHub: gỡ luôn thông báo gốc trên thanh thông báo. Cuộc trò chuyện / thông báo còn tin chưa đọc thì giữ lại.
+     */
+    private fun clearOriginals(ctx: Context, done: List<Item>) {
+        if (!ctx.getSharedPreferences("hub", Context.MODE_PRIVATE).getBoolean("clearOrig", true)) return
+        val unread = items.filter { !it.read && !it.out }
+        HubListener.dismiss(done.map { it.key }.toSet(), done.map { it.conv }.toSet(),
+            unread.map { it.key }.toSet(), unread.map { it.conv }.toSet())
     }
 
     @Synchronized fun setPinned(ctx: Context, ids: Collection<Long>, pinned: Boolean) {
@@ -407,7 +417,7 @@ object NotifStore {
     @Synchronized fun setRead(ctx: Context, id: Long, read: Boolean) {
         load(ctx)
         val n = items.firstOrNull { it.id == id } ?: return
-        if (n.read != read) { n.read = read; changed(ctx) }
+        if (n.read != read) { n.read = read; changed(ctx); if (read) clearOriginals(ctx, listOf(n)) }
     }
 
     /** Thông báo gốc bị gạt khỏi thanh trạng thái: coi như đã đọc. */
@@ -420,9 +430,9 @@ object NotifStore {
 
     @Synchronized fun readAll(ctx: Context, pkg: String?) {
         load(ctx)
-        var ch = false
-        for (n in items) if (!n.read && (pkg == null || n.pkg == pkg)) { n.read = true; ch = true }
-        if (ch) changed(ctx)
+        val done = items.filter { !it.read && (pkg == null || it.pkg == pkg) }
+        done.forEach { it.read = true }
+        if (done.isNotEmpty()) { changed(ctx); clearOriginals(ctx, done) }
     }
 
     @Synchronized fun togglePin(ctx: Context, id: Long) {

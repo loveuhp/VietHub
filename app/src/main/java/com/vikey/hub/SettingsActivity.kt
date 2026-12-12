@@ -494,6 +494,7 @@ class SettingsActivity : Activity() {
             tv(if (AiSummary.enabled(this)) "Đang bật" else "Tắt", 15f, if (AiSummary.enabled(this)) ui.orange else ui.gray, true)) { showAiSetup() })
         content.addView(header("Tin nhắn"))
         addCard(
+            sw("Đọc trong VietHub = gỡ thông báo gốc", "Mở đọc hoặc đánh dấu đã đọc trong VietHub thì thông báo của ứng dụng đó trên thanh trạng thái cũng mất.", "clearOrig", true),
             sw("Gạt thông báo gốc = đã đọc", "Khi bạn gạt thông báo khỏi thanh trạng thái, bản trong VietHub cũng thành đã đọc.", "swipeRead", true),
             sw("Đồng bộ đã đọc theo thời gian thực", "Tin đã đọc ở laptop, ứng dụng chính chủ hay đồng hồ (thông báo gốc tự biến mất) cũng thành đã đọc trong VietHub, với mọi ứng dụng.", "syncRead", true),
             sw("Giữ tin bị thu hồi", "Khi người gửi thu hồi một tin (Zalo, Messenger...), VietHub vẫn giữ nội dung đã nhận và ghi chú “đã thu hồi”. Tắt thì tin đó bị xoá khỏi VietHub.", "recallKeep", true),
