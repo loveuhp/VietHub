@@ -16,7 +16,10 @@ class Ui(private val ctx: Context) {
     private val d = ctx.resources.displayMetrics.density
     fun px(v: Int) = (v * d).toInt()
 
-    companion object { const val CARD_R = 24 }
+    companion object { const val CARD_R = 24; const val EDGE = 10 }
+
+    /** MỘT mức lề ngang duy nhất (10dp) cho mọi khối nội dung: danh sách, đầu thư, thanh công cụ, tệp đính kèm, khung thư, khung phải của máy gập. */
+    val edge: Int get() = px(EDGE)
 
     /** 0 theo hệ thống, 1 luôn sáng, 2 luôn tối. */
     val dark: Boolean get() = when (prefs.getInt("appTheme", 0)) {

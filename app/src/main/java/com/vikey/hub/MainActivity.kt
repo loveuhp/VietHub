@@ -536,7 +536,7 @@ class MainActivity : Activity() {
         }
         bar.addView(cellRead, LinearLayout.LayoutParams(0, MATCH, 1f).apply { rightMargin = px(4) })
         bar.addView(cellDel, LinearLayout.LayoutParams(0, MATCH, 1f))
-        root.addView(bar, LinearLayout.LayoutParams(MATCH, px(46)).apply { setMargins(px(16), px(8), px(16), px(4)) })
+        root.addView(bar, LinearLayout.LayoutParams(MATCH, px(46)).apply { setMargins(ui.edge, px(8), ui.edge, px(4)) })
         actionBar = bar
 
         banner = LinearLayout(this).apply {
@@ -547,7 +547,7 @@ class MainActivity : Activity() {
                 "Cài đặt > Ứng dụng > VietHub > ⋮ > Cho phép cài đặt bị hạn chế.", 12f, Color.WHITE, false))
             setOnClickListener { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
         }
-        root.addView(banner, LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(px(16), px(8), px(16), px(4)) })
+        root.addView(banner, LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(ui.edge, px(8), ui.edge, px(4)) })
 
         val search = EditText(this).apply {
             searchBox = this; hint = "Tìm thông báo"; textSize = 15f; setTextColor(ui.tx); setHintTextColor(ui.gray)
@@ -558,7 +558,7 @@ class MainActivity : Activity() {
                 override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
             })
         }
-        root.addView(search, LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(px(16), px(8), px(16), px(4)) })
+        root.addView(search, LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(ui.edge, px(8), ui.edge, px(4)) })
         // thanh Đọc hết / Xoá tất cả luôn cao đúng bằng ô tìm kiếm
         search.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
             val ab = actionBar
@@ -606,7 +606,7 @@ class MainActivity : Activity() {
         frame.addView(pullHint, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.TOP))
         frame.addView(list, FrameLayout.LayoutParams(MATCH, MATCH))
         frame.addView(empty, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.CENTER))
-        root.addView(frame, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { setMargins(px(16), px(6), px(16), px(0)) })
+        root.addView(frame, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { setMargins(ui.edge, px(6), ui.edge, px(0)) })
         outer.addView(root, FrameLayout.LayoutParams(MATCH, MATCH))
 
         // Thanh tab nổi ở đáy: Tất cả / Chưa đọc / Ghim / Ứng dụng
@@ -741,7 +741,7 @@ class MainActivity : Activity() {
         }
         split.addView(grip, LinearLayout.LayoutParams(px(22), MATCH).apply { leftMargin = -px(12) })   // chồng lên lề phải của danh sách: hai khung sát nhau hơn
         val right = FrameLayout(this)
-        right.addView(det, FrameLayout.LayoutParams(MATCH, MATCH).apply { setMargins(0, px(12), px(16), 0) })   // tràn xuống mép dưới như khung danh sách
+        right.addView(det, FrameLayout.LayoutParams(MATCH, MATCH).apply { setMargins(0, px(12), ui.edge, ui.edge) })   // lề phải và đáy bằng đúng mức lề chung
         split.addView(right, LinearLayout.LayoutParams(0, MATCH, 1f))
         return split
     }

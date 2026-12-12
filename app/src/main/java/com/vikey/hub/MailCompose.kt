@@ -201,11 +201,11 @@ class MailComposeActivity : Activity() {
         val cr = field("Cc:", "cách nhau bằng dấu phẩy", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS or InputType.TYPE_TEXT_FLAG_MULTI_LINE, true)
         ccRow = cr.first; ccEt = cr.second; ccRow.visibility = View.GONE
         head.addView(ccRow)
-        if (!sign) root.addView(head, LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(px(4), px(2), px(4), px(6)) })
+        if (!sign) root.addView(head, LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(ui.edge, px(2), ui.edge, px(6)) })
 
         // thanh công cụ: định dạng, chèn ảnh, đính kèm, bật/tắt trích thư gốc
         // MỘT hàng duy nhất, vuốt ngang để xem hết nút (toolScroll bên dưới) cho đỡ tốn chỗ soạn thư
-        val tools = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(4), 0, px(4), 0) }
+        val tools = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(ui.edge, 0, ui.edge, 0) }
         val row1 = LinearLayout(this)
         val row2 = row1
         tools.addView(row1)
@@ -243,7 +243,7 @@ class MailComposeActivity : Activity() {
             val sp = getSharedPreferences("hub", MODE_PRIVATE)
             plainMode = sp.getBoolean("sigPlain", false)
             plain0 = sp.getString("sigText", "").orEmpty()
-            val opts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(12), 0, px(12), px(8)) }
+            val opts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(ui.edge, 0, ui.edge, px(8)) }
             fun show() { toolScroll.visibility = if (plainMode) View.GONE else View.VISIBLE; web.visibility = toolScroll.visibility; plainEt.visibility = if (plainMode) View.VISIBLE else View.GONE }
             fun option(label: () -> String, act: () -> Unit) {
                 val v = pill(label()); v.setOnClickListener { act(); v.text = label() }
@@ -261,12 +261,12 @@ class MailComposeActivity : Activity() {
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
             }
             root.addView(toolScroll)
-            root.addView(plainEt, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { setMargins(px(12), 0, px(12), px(72)) })
+            root.addView(plainEt, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { setMargins(ui.edge, 0, ui.edge, px(72)) })
             root.post { show() }
         } else root.addView(toolScroll)
 
         // thanh tệp đính kèm
-        attRow = LinearLayout(this).apply { setPadding(px(4), px(2), px(4), px(6)) }
+        attRow = LinearLayout(this).apply { setPadding(ui.edge, px(2), ui.edge, px(6)) }
         attScroll = HorizontalScrollView(this).apply { addView(attRow); visibility = View.GONE; isHorizontalScrollBarEnabled = false }
         root.addView(attScroll)
 
@@ -290,8 +290,8 @@ class MailComposeActivity : Activity() {
             }
         }
         // khung soạn: bo góc 18 như thẻ đầu thư; gần hết mép dưới, thanh nổi đè lên trên
-        val webBottom = if (sign) px(72) else 0
-        val webSide = if (sign) px(12) else 0   // thư: khung tràn sát hai mép và mép dưới (vẫn bo góc); chữ ký giữ lề cũ
+        val webBottom = if (sign) px(72) else ui.edge
+        val webSide = ui.edge   // cùng một mức lề với đầu thư, thanh công cụ, tệp đính kèm
         val webLp = LinearLayout.LayoutParams(MATCH, 0, 1f).apply { setMargins(webSide, px(2), webSide, webBottom) }
         web.outlineProvider = object : android.view.ViewOutlineProvider() {
             override fun getOutline(v: View, o: android.graphics.Outline) {
@@ -318,7 +318,7 @@ class MailComposeActivity : Activity() {
                 compact = kb
                 barLp.bottomMargin = if (kb) px(6) else px(12)
                 bar.layoutParams = barLp; prog.layoutParams = android.widget.FrameLayout.LayoutParams(barLp)
-                webLp.bottomMargin = if (sign) (if (kb) px(60) else px(72)) else 0; web.layoutParams = webLp
+                webLp.bottomMargin = if (sign) (if (kb) px(60) else px(72)) else ui.edge; web.layoutParams = webLp
             }
         }
 
