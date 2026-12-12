@@ -290,8 +290,9 @@ class MailComposeActivity : Activity() {
             }
         }
         // khung soạn: bo góc 18 như thẻ đầu thư; gần hết mép dưới, thanh nổi đè lên trên
-        val webBottom = if (sign) px(72) else px(12)   // 12dp đủ 4 cạnh (trên / trái / phải / dưới) đều nhau
-        val webLp = LinearLayout.LayoutParams(MATCH, 0, 1f).apply { setMargins(px(12), px(2), px(12), webBottom) }
+        val webBottom = if (sign) px(72) else 0
+        val webSide = if (sign) px(12) else 0   // thư: khung tràn sát hai mép và mép dưới (vẫn bo góc); chữ ký giữ lề cũ
+        val webLp = LinearLayout.LayoutParams(MATCH, 0, 1f).apply { setMargins(webSide, px(2), webSide, webBottom) }
         web.outlineProvider = object : android.view.ViewOutlineProvider() {
             override fun getOutline(v: View, o: android.graphics.Outline) {
                 val r = px(18)
@@ -302,8 +303,7 @@ class MailComposeActivity : Activity() {
         root.addView(web, webLp)
         val outer = android.widget.FrameLayout(this).apply { setBackgroundColor(ui.bg); fitsSystemWindows = true }
         outer.addView(root, android.widget.FrameLayout.LayoutParams(MATCH, MATCH))
-        // thanh nổi nằm lọt trong khung soạn, cách mép khung 10dp mỗi bên và phía dưới
-        val barBottom = if (sign) px(12) else px(22)
+        val barBottom = px(12)
         val barLp = android.widget.FrameLayout.LayoutParams(MATCH, ui.floatBarH, Gravity.BOTTOM).apply { setMargins(px(22), 0, px(22), barBottom) }
         // đặt thẳng vào outer (không bọc thêm lớp nào) để bóng đổ không bị cắt thành khối xám vuông ở hai góc dưới
         outer.addView(bar, barLp)
@@ -316,9 +316,9 @@ class MailComposeActivity : Activity() {
             val kb = outer.rootView.height - r.bottom > px(160)
             if (kb != compact) {
                 compact = kb
-                barLp.bottomMargin = if (sign) (if (kb) px(6) else px(12)) else (if (kb) px(16) else px(22))
+                barLp.bottomMargin = if (kb) px(6) else px(12)
                 bar.layoutParams = barLp; prog.layoutParams = android.widget.FrameLayout.LayoutParams(barLp)
-                webLp.bottomMargin = if (sign) (if (kb) px(60) else px(72)) else px(12); web.layoutParams = webLp
+                webLp.bottomMargin = if (sign) (if (kb) px(60) else px(72)) else 0; web.layoutParams = webLp
             }
         }
 
