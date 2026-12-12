@@ -47,6 +47,7 @@ object Folders {
         })
         pop.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         pop.elevation = px(10).toFloat()
+        pop.animationStyle = R.style.PopFade        // hiện / tắt mờ dần
         // Bung xuống nếu đủ chỗ, thiếu thì bung LÊN (thư nằm sát thanh Tab dưới cùng không bị che / cắt mất mục).
         val root = anchor.rootView
         val fr = android.graphics.Rect(); root.getWindowVisibleDisplayFrame(fr)

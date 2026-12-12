@@ -1,4 +1,4 @@
-# VietHub by HuyArs 1.142 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
+# VietHub by HuyArs 1.143 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
 
 Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đẩy lên GitHub để Actions tự build APK.
 
@@ -18,6 +18,11 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 
 Lần đầu: mở VietHub -> chạm khung cam -> bật "VietHub" trong "Truy cập thông báo". Nếu Android 13+ chặn
 (cài ngoài CH Play): Cài đặt > Ứng dụng > VietHub > ⋮ > Cho phép cài đặt bị hạn chế.
+
+## Mới trong 1.143
+- Soạn thư: nút "Thư chuyển tiếp" / "Trích thư gốc" đưa lên đầu thanh công cụ (xanh đặc = bật, xám = tắt); bỏ hàng riêng bên dưới.
+- Soạn thư: sửa lỗi hiện khối xám vuông ở hai góc dưới của thanh Huỷ · Gửi nổi (bóng đổ bị cắt).
+- Menu nhấn giữ, menu thư mục và menu địa chỉ email hiện / tắt bằng hiệu ứng mờ dần.
 
 ## Mới trong 1.142
 - Soạn thư: khung soạn bo góc 18 đồng bộ với thẻ đầu thư và hàng Trích thư gốc / Thư chuyển tiếp; khung tràn xuống hết mép dưới, thanh Huỷ · Gửi nổi đè lên trên.

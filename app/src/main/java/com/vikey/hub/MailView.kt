@@ -355,6 +355,7 @@ class MailReader(private val act: Activity, private val id: Long, private val em
         pop = p
         p.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
         p.isOutsideTouchable = true
+        p.animationStyle = R.style.PopFade
         holder.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
         val dm = resources.displayMetrics
         val w = holder.measuredWidth
