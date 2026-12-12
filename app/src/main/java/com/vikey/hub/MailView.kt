@@ -206,12 +206,12 @@ class MailReader(private val act: Activity, private val id: Long, private val em
                 gravity = Gravity.CENTER; minWidth = px(34); setPadding(px(8), px(5), px(8), px(5)); background = ui.round(ui.segBg, 14)
                 contentDescription = if (d > 0) "Tăng cỡ chữ" else "Giảm cỡ chữ"; setOnClickListener { stepText(d) }
             }
-            pills.addView(sizeBtn("A−", -5), LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = px(6) })
+            pills.addView(sizeBtn("A−", -10), LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = px(6) })
             // % cỡ chữ hiện tại, nằm giữa A− và A+
             val pv = tv("$textPct%", 12f, ui.gray, true).apply { gravity = Gravity.CENTER; minWidth = px(40); maxLines = 1 }
             pctV = pv
             pills.addView(pv, LinearLayout.LayoutParams(WRAP, WRAP))
-            pills.addView(sizeBtn("A+", 5), LinearLayout.LayoutParams(WRAP, WRAP))
+            pills.addView(sizeBtn("A+", 10), LinearLayout.LayoutParams(WRAP, WRAP))
         }
         if (embedded) root.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(pills) }) else root.addView(pills)
 
@@ -427,16 +427,9 @@ class MailReader(private val act: Activity, private val id: Long, private val em
                 // biểu tượng đúng định dạng tệp: Excel xanh lá, Word xanh dương, PDF đỏ...
                 setCompoundDrawablesRelativeWithIntrinsicBounds(FileIcons.drawable(f.name, f.type, px(22)), null, null, null)
                 compoundDrawablePadding = px(8)
-                // chạm = xem trước (không xem trước được thì mở bằng ứng dụng ngoài); giữ = menu Mở / Lưu
-                setOnClickListener { if (AttachPreview.supported(f)) AttachPreview.show(act, f, { open(f) }, { save(f) }) else open(f) }
-                setOnLongClickListener {
-                    val canPrev = AttachPreview.supported(f)
+                setOnClickListener {
                     AlertDialog.Builder(act, theme()).setTitle(f.name)
-                        .setItems(if (canPrev) arrayOf("Xem trước", "Mở bằng ứng dụng khác", "Lưu vào máy…") else arrayOf("Mở bằng ứng dụng khác", "Lưu vào máy…")) { _, which ->
-                            val w = if (canPrev) which else which + 1
-                            when (w) { 0 -> AttachPreview.show(act, f, { open(f) }, { save(f) }); 1 -> open(f); else -> save(f) }
-                        }.show()
-                    true
+                        .setItems(arrayOf("Mở", "Lưu vào máy…")) { _, which -> if (which == 0) open(f) else save(f) }.show()
                 }
             }
             attRow.addView(chip, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = px(8) })
@@ -478,6 +471,10 @@ class MailReader(private val act: Activity, private val id: Long, private val em
     }
 
     private fun open(f: Mail.MailFile) {
+        if (f.name.substringAfterLast('.', "").lowercase() in listOf("pptx", "pptm", "ppsx", "potx")) {
+            startActivity(Intent(act, PptxViewActivity::class.java).putExtra("path", f.file.absolutePath).putExtra("name", f.name))
+            return
+        }
         try {
             startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(MailFiles.uri(this, f.file), mime(f)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
         } catch (e: Exception) { Toast.makeText(this, "Không có ứng dụng nào mở được tệp này. Hãy bấm Lưu.", Toast.LENGTH_LONG).show() }

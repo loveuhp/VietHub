@@ -1,4 +1,4 @@
-# VietHub by HuyArs 1.134 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
+# VietHub by HuyArs 1.135 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
 
 Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đẩy lên GitHub để Actions tự build APK.
 
@@ -19,28 +19,11 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 Lần đầu: mở VietHub -> chạm khung cam -> bật "VietHub" trong "Truy cập thông báo". Nếu Android 13+ chặn
 (cài ngoài CH Play): Cài đặt > Ứng dụng > VietHub > ⋮ > Cho phép cài đặt bị hạn chế.
 
-## Mới trong 1.134
-- Xem nhanh PowerPoint (.pptx) dựng lại từng slide đúng bố cục: khung chữ đặt đúng vị trí và cỡ (kể cả chữ kế thừa từ bản cái), chữ đậm / nghiêng / màu / căn lề, hình ảnh (có cắt), bảng, hình khối có màu nền và viền, nhóm đối tượng, màu hoặc ảnh nền. Sửa lỗi tệp slide toàn hình ảnh chỉ hiện khung trống "Slide 1…12".
-
-## Mới trong 1.133
-- Sửa lỗi xem nhanh PDF báo "Document already closed".
-- Xem nhanh Excel (.xlsx) giữ định dạng của tệp: độ rộng cột, chiều cao dòng, ô gộp, chữ đậm / nghiêng / gạch chân / màu / cỡ chữ, màu nền, viền, căn lề, xuống dòng trong ô, định dạng số (dấu phân cách nghìn, số thập phân, %, tiền) và ngày; chữ dài tràn sang ô trống bên phải như Excel; bỏ qua dòng / cột ẩn.
-
-## Mới trong 1.132
-- Sửa lỗi xem nhanh Excel (.xlsx) cho tệp do phần mềm khác xuất ra (thẻ XML có tiền tố riêng hoặc thiếu bảng liên kết trang tính): đọc thẻ không phụ thuộc tiền tố, tự dò các trang tính trong gói nếu danh sách trang tính hỏng; tệp không đọc được trang nào sẽ báo rõ.
-- Xem nhanh PDF: chụm hai ngón để phóng to / thu nhỏ và kéo để di chuyển (dựng trang thành ảnh, hiện tiến độ "Đang dựng trang i/n", tối đa 80 trang).
-
-## Mới trong 1.131
-- Tệp đính kèm: chạm là xem trước ngay (tệp không xem trước được thì mở bằng ứng dụng ngoài); giữ lâu mới hiện menu Xem trước / Mở bằng ứng dụng khác / Lưu vào máy. Trong màn xem trước có sẵn nút Mở và Lưu ở thanh trên.
-- Xem trước Word / Excel / PowerPoint đời cũ (.doc, .xls, .ppt) ngoài .docx / .xlsx / .pptx; nhận diện loại tệp theo nội dung nên tên tệp thiếu đuôi hoặc sai đuôi vẫn xem được. Excel hiện đúng số dòng thật của tệp.
-- Xem trước lỗi thì hiện rõ nguyên nhân thay vì báo chung chung.
-
-## Mới trong 1.130
-- Xem trước tệp đính kèm trong ứng dụng thêm Word (.docx), Excel (.xlsx) và PowerPoint (.pptx): Word hiện chữ, tiêu đề, bảng, ảnh; Excel hiện giá trị ô theo từng trang tính (ngày hiện đúng dạng, tối đa 1500 dòng / 40 cột); PowerPoint hiện chữ và bảng từng slide. Là bản xem nhanh, không giữ đúng bố cục gốc; tệp cũ .doc / .xls / .ppt vẫn mở bằng ứng dụng ngoài.
+## Mới trong 1.135
+- Cập nhật mã nguồn từ VietHub-v1_129.zip.
 
 ## Mới trong 1.129
-- A− / A+ đổi cỡ chữ mỗi lần 5% (80%–200%), ở cả thư và hội thoại.
-- Chạm tệp đính kèm trong thư: thêm "Xem trước" ngay trong ứng dụng cho ảnh, PDF và tệp văn bản (txt, csv, json...); Word / Excel... vẫn mở bằng ứng dụng ngoài.
+- Xem tệp PowerPoint (.pptx) ngay trong VietHub: hiện slide, bảng, hình, biểu đồ và sơ đồ SmartArt.
 
 ## Mới trong 1.128
 - Máy gập, khung đọc thư bên phải: đầu thư gọn hơn (tiêu đề cỡ nhỏ tối đa 2 dòng, tên người gửi và ngày giờ chung một dòng, ảnh đại diện 34dp, đệm và dòng Tới / Cc sát hơn, các nút Dạng / Bố cục / A− / A+ thu nhỏ), nội dung thư tràn xuống mép dưới màn hình (thanh Đóng · Trả lời · Chuyển tiếp nổi đè lên, cuối thư chừa dải trống để cuộn tới hết).
@@ -51,7 +34,7 @@ Lần đầu: mở VietHub -> chạm khung cam -> bật "VietHub" trong "Truy c�
 - Máy gập: thu hẹp khoảng cách giữa danh sách và khung phải; lề ngoài cùng của khung phải bằng lề trái của danh sách (16dp), thư và hội thoại căn lề giống nhau.
 
 ## Mới trong 1.126
-- Máy gập: chỉnh cỡ chữ khung bên phải bằng nút A− / A+ (80%–200%): ở cuộc trò chuyện đặt cạnh nút ✕, ở thư đặt cạnh nút Dạng / Bố cục; cỡ chữ dùng chung và được nhớ lần sau.
+- Máy gập: chỉnh cỡ chữ khung bên phải bằng nút A− / A+ (80%–200%, mỗi lần 10%): ở cuộc trò chuyện đặt cạnh nút ✕, ở thư đặt cạnh nút Dạng / Bố cục; cỡ chữ dùng chung và được nhớ lần sau.
 
 ## Mới trong 1.125
 - Máy gập: tự đổi sang giao diện 2 khung ngay khi mở máy (và về 1 khung khi gập lại), đo bề rộng thật của cửa sổ thay vì chờ hệ thống báo; khai báo ứng dụng co giãn được và không bị ép khung tỉ lệ cũ trên màn hình gập.

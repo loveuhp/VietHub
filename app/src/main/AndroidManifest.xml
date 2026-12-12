@@ -45,6 +45,8 @@
             android:excludeFromRecents="true" android:noHistory="true" android:taskAffinity=""/>
         <activity android:name=".SettingsActivity" android:exported="false"/>
         <activity android:name=".AboutActivity" android:exported="false"/>
+        <activity android:name=".PptxViewActivity" android:exported="false" android:theme="@android:style/Theme.Material.Light"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"/>
         <activity android:name=".MailViewActivity" android:exported="false"/>
         <activity android:name=".MailComposeActivity" android:exported="false" android:windowSoftInputMode="adjustResize"/>
         <provider

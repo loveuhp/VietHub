@@ -1,0 +1,68 @@
+<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{margin:0;padding:8px;background:#777;font-family:sans-serif}.s{position:relative;overflow:hidden;background:#fff;margin:0 auto 10px}.s div,.s img,.s svg,.s table{position:absolute;box-sizing:border-box}p{margin:0;line-height:1.15;white-space:pre-wrap}table{border-collapse:collapse;table-layout:fixed}td{border:1px solid #999;padding:2px 5px;vertical-align:top;overflow:hidden}</style>
+<body><script>
+function render(F){
+const X=p=>F[p]?new DOMParser().parseFromString(F[p],'application/xml'):null,
+K=(e,n)=>e?[...e.children].filter(c=>!n||c.localName==n):[],k=(e,...n)=>n.reduce((a,b)=>K(a,b)[0],e),
+D=(e,n)=>e?[...e.getElementsByTagNameNS('*',n)]:[],A=(e,n)=>e&&e.getAttribute(n),px=v=>(+v||0)/12700;
+function rels(p){const d=p.slice(0,p.lastIndexOf('/')),r={};D(X(d+'/_rels/'+p.slice(d.length+1)+'.rels'),'Relationship').forEach(e=>{let t=A(e,'Target');let o=t[0]=='/'?[]:d.split('/');t.split('/').forEach(s=>s=='..'?o.pop():s&&o.push(s));r[A(e,'Id')]={p:o.join('/'),t:A(e,'Type').split('/').pop()}});return r}
+const byType=(r,t)=>(Object.values(r).find(x=>x.t==t)||{}).p;
+const T={};K(D(X(Object.keys(F).find(p=>/theme\/theme1\.xml$/.test(p))),'clrScheme')[0]).forEach(c=>{const v=c.children[0];T[c.localName]='#'+(A(v,'lastClr')||A(v,'val'))});
+Object.assign(T,{tx1:T.dk1,bg1:T.lt1,tx2:T.dk2,bg2:T.lt2});
+function color(f){const c=K(f)[0];if(!c)return;let h=c.localName=='srgbClr'?'#'+A(c,'val'):c.localName=='schemeClr'?T[A(c,'val')]:c.localName=='sysClr'?'#'+A(c,'lastClr'):{black:'#000000',white:'#ffffff'}[A(c,'val')];if(!h)return;
+const m=A(k(c,'lumMod'),'val'),o=A(k(c,'lumOff'),'val'),t=A(k(c,'tint'),'val'),s=A(k(c,'shade'),'val');
+return '#'+[1,3,5].map(i=>{let v=parseInt(h.substr(i,2),16);if(m)v*=m/1e5;if(o)v+=255*o/1e5;if(t)v=255-(255-v)*t/1e5;if(s)v*=s/1e5;return Math.round(Math.min(255,v)).toString(16).padStart(2,'0')}).join('')}
+const fill=e=>color(k(e,'solidFill'))||color(D(k(e,'gradFill'),'gs')[0]);
+const el=(par,tag,css)=>{const e=document.createElement(tag);e.style.cssText=css||'';par.appendChild(e);return e};
+const box=x=>{const o=k(x,'off'),e=k(x,'ext');return o&&e?{x:px(A(o,'x')),y:px(A(o,'y')),w:px(A(e,'cx')),h:px(A(e,'cy'))}:null};
+const pos=b=>`left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px;`;
+const ph=s=>D(s,'ph')[0];
+const find=(doc,p)=>p&&D(doc,'sp').find(s=>{const q=ph(s);return q&&(A(p,'idx')?A(q,'idx')==A(p,'idx'):(A(q,'type')||'body').replace('ctrTitle','title')==(A(p,'type')||'body').replace('ctrTitle','title'))});
+function text(div,tb,size,col){K(tb,'p').forEach(p=>{const pr=k(p,'pPr'),P=el(div,'p','text-align:'+({ctr:'center',r:'right',just:'justify'}[A(pr,'algn')]||'left'));P.style.paddingLeft=px(A(pr,'marL'))+'px';
+const first=k(p,'r','rPr');P.style.fontSize=(A(first,'sz')/100||size)+'px';
+const bu=k(pr,'buChar');if(bu&&k(p,'r'))el(P,'span').textContent=A(bu,'char')+' ';
+K(p).forEach(r=>{if(r.localName=='br')return el(P,'br');if(!/^(r|fld)$/.test(r.localName))return;const q=k(r,'rPr'),s=el(P,'span');s.textContent=(k(r,'t')||{}).textContent||'';
+s.style.cssText=`font-size:${A(q,'sz')/100||size}px;color:${fill(q)||col||T.dk1};font-weight:${A(q,'b')=='1'?700:400};font-style:${A(q,'i')=='1'?'italic':'normal'};text-decoration:${A(q,'u')&&A(q,'u')!='none'?'underline':'none'}`});
+if(!P.textContent)P.innerHTML+='<br>'})}
+function chart(S,b,path){const c=X(path),W=b.w,H=b.h,pal=[1,2,3,4,5,6].map(i=>T['accent'+i]),esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const plot=D(c,'plotArea')[0],series=[];K(plot).filter(g=>/Chart$/.test(g.localName)).forEach(g=>K(g,'ser').forEach(s=>{const vals=n=>{const a=[];D(k(s,n),'pt').forEach(p=>a[+A(p,'idx')]=D(p,'v')[0].textContent);return a};
+series.push({type:g.localName,dir:A(k(g,'barDir'),'val'),name:D(k(s,'tx'),'v')[0]?.textContent||'',cat:vals('cat'),val:Array.from(vals('val'),v=>+v||0),col:fill(k(s,'spPr'))||pal[series.length%6]})}));
+const cats=series[0]?.cat||[],n=series[0]?.val.length||0;let g='';const tx=(x,y,t,a='middle')=>g+=`<text x="${x}" y="${y}" text-anchor="${a}" font-size="10" fill="#333">${esc(t)}</text>`;
+const title=D(k(D(c,'chart')[0],'title'),'t').map(t=>t.textContent).join('');if(title)tx(W/2,14,title);
+const pie=/pie|doughnut/.test(series[0]?.type);
+if(pie){const v=series[0].val,sum=v.reduce((a,b)=>a+b,0)||1,cx=W/2,cy=H/2,r=Math.min(W,H)*.32;let a=-Math.PI/2;v.forEach((x,i)=>{const e=a+x/sum*6.2831,pt=q=>(cx+r*Math.cos(q))+' '+(cy+r*Math.sin(q));g+=`<path fill="${pal[i%6]}" d="M${cx} ${cy}L${pt(a)}A${r} ${r} 0 ${e-a>Math.PI?1:0} 1 ${pt(Math.min(e,a+6.282))}Z"/>`;const m=(a+e)/2;tx(cx+r*1.25*Math.cos(m),cy+r*1.25*Math.sin(m),(cats[i]||'')+' '+x);a=e})}
+else if(n){const all=series.flatMap(s=>s.val),max=Math.max(...all,0)||1,min=Math.min(...all,0),hor=series[0].dir=='bar',L=hor?70:20,top=24,pw=W-L-10,ph=H-top-32,sc=v=>(v-min)/(max-min),bars=series.filter(s=>s.type.startsWith('bar')),slot=(hor?ph:pw)/n,bw=slot*.7/(bars.length||1);
+series.forEach(s=>{const bi=bars.indexOf(s);let pts='';s.val.forEach((v,i)=>{if(bi>=0){const o=i*slot+slot*.15+bi*bw,a=sc(0),z=sc(v),lo=Math.min(a,z),len=Math.abs(z-a);g+=hor?`<rect fill="${s.col}" x="${L+lo*pw}" y="${top+o}" width="${len*pw}" height="${bw}"/>`:`<rect fill="${s.col}" x="${L+o}" y="${top+ph*(1-lo-len)}" width="${bw}" height="${len*ph}"/>`;hor?tx(L+(lo+len)*pw+2,top+o+bw/2+3,v,'start'):tx(L+o+bw/2,top+ph*(1-lo-len)-2,v)}else{const x=L+(i+.5)*pw/n,y=top+ph*(1-sc(v));pts+=x+','+y+' ';tx(x,y-4,v)}});if(pts)g+=`<polyline fill="none" stroke="${s.col}" stroke-width="2" points="${pts}"/>`});
+cats.forEach((t,i)=>hor?tx(L-3,top+(i+.5)*slot+3,t,'end'):tx(L+(i+.5)*slot,top+ph+12,t))}
+if(!pie){let x=10;series.forEach(s=>{g+=`<rect x="${x}" y="${H-11}" width="8" height="8" fill="${s.col}"/>`;tx(x+11,H-3,s.name,'start');x+=25+s.name.length*5.5})}
+S.insertAdjacentHTML('beforeend',`<svg style="${pos(b)}" viewBox="0 0 ${W} ${H}">${g}</svg>`)}
+function tree(S,root,R,L,M,deco){K(root).forEach(s=>{let n=s.localName;
+if(n=='AlternateContent'){const c=k(s,'Fallback')||k(s,'Choice');return tree(S,c,R,L,M,deco)}
+if(!/^(sp|cxnSp|pic|grpSp|graphicFrame)$/.test(n))return;const p=ph(s);if(deco&&p)return;
+const pr=k(s,'spPr')||k(s,'grpSpPr'),xf=k(pr,'xfrm')||k(s,'xfrm');let b=box(xf)||box(k(find(L,p),'spPr','xfrm'))||box(k(find(M,p),'spPr','xfrm'));
+if(n=='grpSp'){const G=el(S,'div',b?'left:0;top:0':'');if(b){const o=k(xf,'chOff'),e=k(xf,'chExt'),sx=b.w/px(A(e,'cx'))||1,sy=b.h/px(A(e,'cy'))||1;G.style.cssText=`left:0;top:0;transform-origin:0 0;transform:translate(${b.x-px(A(o,'x'))*sx}px,${b.y-px(A(o,'y'))*sy}px) scale(${sx},${sy})`}return tree(G,s,R,L,M,deco)}
+if(!b)return;
+if(n=='pic'){const r=R[A(D(s,'blip')[0],'r:embed')];if(r&&F[r.p])el(S,'img',pos(b)).src=F[r.p];return}
+if(n=='graphicFrame'){const tbl=D(s,'tbl')[0],ch=D(s,'chart')[0],dg=D(s,'relIds')[0];
+if(tbl){const t=el(S,'table',pos(b)+'height:auto;');const cg=el(t,'colgroup');D(tbl,'gridCol').forEach(c=>el(cg,'col','width:'+px(A(c,'w'))+'px'));
+K(tbl,'tr').forEach((tr,i)=>{const row=el(t,'tr','height:'+px(A(tr,'h'))+'px');K(tr,'tc').forEach(c=>{if(A(c,'hMerge')||A(c,'vMerge'))return;const td=el(row,'td');td.colSpan=A(c,'gridSpan')||1;td.rowSpan=A(c,'rowSpan')||1;td.style.background=fill(k(c,'tcPr'))||(i?'#fff':'#eee');text(td,k(c,'txBody'),14)})})}
+else if(ch&&R[A(ch,'r:id')])chart(S,b,R[A(ch,'r:id')].p);
+else if(dg){const dm=R[A(dg,'r:dm')],id=dm&&(dm.p.match(/(\d+)\.xml$/)||[])[1],dp=dm&&dm.p.replace(/data\d*\.xml$/,'drawing'+id+'.xml'),d=X(dp);
+if(d){const G=el(S,'div',pos(b));tree(G,D(d,'spTree')[0],rels(dp),null,null)}else el(S,'div',pos(b)).textContent=D(X(dm&&dm.p),'t').map(t=>t.textContent).join(' • ')}
+else{const img=D(s,'blip')[0],r=img&&R[A(img,'r:embed')];const o=el(S,r?'img':'div',pos(b));r?o.src=F[r.p]:o.textContent='[Đối tượng nhúng: hãy mở bằng PowerPoint]'}return}
+if(n=='sp'&&s.prefix=='dsp'){}
+const geo=A(k(pr,'prstGeom'),'prst'),ln=k(pr,'ln'),lc=fill(ln),d=el(S,'div',pos(b));
+const bg=fill(pr)||(!k(pr,'noFill')&&color(k(s,'style','fillRef')));if(bg)d.style.background=bg;
+if(n=='cxnSp'){d.style.cssText=pos(b);const f=(A(xf,'flipH')=='1')!=(A(xf,'flipV')=='1');d.innerHTML=`<svg width="${b.w+2}" height="${b.h+2}" style="overflow:visible"><line x1="0" y1="${f?b.h:0}" x2="${b.w}" y2="${f?0:b.h}" stroke="${lc||color(k(s,'style','lnRef'))||'#555'}"/></svg>`;return}
+if(lc)d.style.border=`${Math.max(px(A(ln,'w')),.75)}px solid ${lc}`;if(geo=='ellipse')d.style.borderRadius='50%';if(geo=='roundRect')d.style.borderRadius='8px';
+const tb=k(s,'txBody');if(tb){const bp=k(tb,'bodyPr'),t=A(p,'type'),an=A(bp,'anchor')||(s.prefix=='dsp'?'ctr':'t');d.style.display='flex';d.style.flexDirection='column';d.style.justifyContent={ctr:'center',b:'flex-end'}[an]||'flex-start';d.style.padding='3.6px 7.2px';
+const inner=el(d,'div');inner.style.position='static';text(inner,tb,/itle/.test(t)?32:s.prefix=='dsp'?12:18,color(k(s,'style','fontRef')))}})}
+const pres=X('ppt/presentation.xml'),sz=D(pres,'sldSz')[0],W=px(A(sz,'cx')),H=px(A(sz,'cy')),PR=rels('ppt/presentation.xml');
+D(pres,'sldId').forEach(id=>{const path=PR[A(id,'r:id')].p,sl=X(path),R=rels(path),lp=byType(R,'slideLayout'),LR=rels(lp),mp=byType(LR,'slideMaster'),L=X(lp),M=X(mp);
+const wrap=el(document.body,'div'),S=el(wrap,'div',`width:${W}px;height:${H}px;transform-origin:0 0`);S.className='s';S.style.margin=0;
+for(const [d,r] of [[sl,R],[L,LR],[M,rels(mp)]]){const bp=D(d,'bgPr')[0];if(!bp)continue;const c=fill(bp),i=r[A(D(bp,'blip')[0],'r:embed')];if(c)S.style.background=c;if(i)S.style.background=`url(${F[i.p]}) 0/100% 100%`;break}
+if(A(sl.documentElement,'showMasterSp')!='0'){tree(S,D(M,'spTree')[0],rels(mp),null,null,1);tree(S,D(L,'spTree')[0],LR,null,null,1)}
+tree(S,D(sl,'spTree')[0],R,L,M);
+const fit=()=>{const z=(innerWidth-16)/W;S.style.transform=`scale(${z})`;wrap.style.cssText=`width:${W*z}px;height:${H*z}px;overflow:hidden;margin:0 auto 10px`};fit();addEventListener('resize',fit)})}
+if(window.Android)setTimeout(()=>{try{render(JSON.parse(Android.data()))}catch(e){document.body.textContent='Không đọc được tệp này: '+e.message}},0);
+</script>
