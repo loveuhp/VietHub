@@ -290,7 +290,7 @@ class MailComposeActivity : Activity() {
             }
         }
         // khung soạn: bo góc 18 như thẻ đầu thư; gần hết mép dưới, thanh nổi đè lên trên
-        val webBottom = if (sign) px(72) else px(6)
+        val webBottom = if (sign) px(72) else px(12)   // 12dp đủ 4 cạnh (trên / trái / phải / dưới) đều nhau
         val webLp = LinearLayout.LayoutParams(MATCH, 0, 1f).apply { setMargins(px(12), px(2), px(12), webBottom) }
         web.outlineProvider = object : android.view.ViewOutlineProvider() {
             override fun getOutline(v: View, o: android.graphics.Outline) {
@@ -302,11 +302,12 @@ class MailComposeActivity : Activity() {
         root.addView(web, webLp)
         val outer = android.widget.FrameLayout(this).apply { setBackgroundColor(ui.bg); fitsSystemWindows = true }
         outer.addView(root, android.widget.FrameLayout.LayoutParams(MATCH, MATCH))
-        val barLp = android.widget.FrameLayout.LayoutParams(MATCH, ui.floatBarH, Gravity.BOTTOM).apply { setMargins(px(22), 0, px(22), px(12)) }
-        val barBox = android.widget.FrameLayout(this).apply { clipChildren = false; clipToPadding = false }   // không cắt bóng đổ của thanh nổi (trước đây hiện khối xám vuông ở 2 góc dưới)
-        barBox.addView(bar, android.widget.FrameLayout.LayoutParams(MATCH, MATCH))
-        barBox.addView(prog, android.widget.FrameLayout.LayoutParams(MATCH, MATCH))
-        outer.addView(barBox, barLp)
+        // thanh nổi nằm lọt trong khung soạn, cách mép khung 10dp mỗi bên và phía dưới
+        val barBottom = if (sign) px(12) else px(22)
+        val barLp = android.widget.FrameLayout.LayoutParams(MATCH, ui.floatBarH, Gravity.BOTTOM).apply { setMargins(px(22), 0, px(22), barBottom) }
+        // đặt thẳng vào outer (không bọc thêm lớp nào) để bóng đổ không bị cắt thành khối xám vuông ở hai góc dưới
+        outer.addView(bar, barLp)
+        outer.addView(prog, android.widget.FrameLayout.LayoutParams(barLp))
         setContentView(ui.centered(outer, 760))
         // khi bàn phím mở: thanh nổi sát đáy hơn để nhường chỗ soạn thư
         var compact = false
@@ -315,8 +316,9 @@ class MailComposeActivity : Activity() {
             val kb = outer.rootView.height - r.bottom > px(160)
             if (kb != compact) {
                 compact = kb
-                barLp.bottomMargin = if (kb) px(6) else px(12); barBox.layoutParams = barLp
-                webLp.bottomMargin = if (sign) (if (kb) px(60) else px(72)) else px(6); web.layoutParams = webLp
+                barLp.bottomMargin = if (sign) (if (kb) px(6) else px(12)) else (if (kb) px(16) else px(22))
+                bar.layoutParams = barLp; prog.layoutParams = android.widget.FrameLayout.LayoutParams(barLp)
+                webLp.bottomMargin = if (sign) (if (kb) px(60) else px(72)) else px(12); web.layoutParams = webLp
             }
         }
 
