@@ -47,7 +47,25 @@ object Folders {
         })
         pop.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         pop.elevation = px(10).toFloat()
-        pop.showAsDropDown(anchor, px(24), -px(8))
+        // Bung xuống nếu đủ chỗ, thiếu thì bung LÊN (thư nằm sát thanh Tab dưới cùng không bị che / cắt mất mục).
+        val root = anchor.rootView
+        val fr = android.graphics.Rect(); root.getWindowVisibleDisplayFrame(fr)
+        val loc = IntArray(2); anchor.getLocationOnScreen(loc)
+        box.measure(View.MeasureSpec.makeMeasureSpec(px(280), View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+        val h = box.measuredHeight
+        val gap = px(8)
+        val bottomLimit = fr.bottom - px(84)                    // chừa thanh Tab nổi ở đáy
+        val roomBelow = bottomLimit - (loc[1] + anchor.height)
+        val roomAbove = loc[1] - fr.top
+        val tall = anchor.height > (fr.bottom - fr.top) / 2     // anchor là cả danh sách (không phải một dòng)
+        var y = when {
+            tall -> loc[1] + gap
+            h + gap <= roomBelow || roomBelow >= roomAbove -> loc[1] + anchor.height - gap          // xuống
+            else -> loc[1] - h + gap                                                                  // lên
+        }
+        y = y.coerceIn(fr.top + gap, maxOf(fr.top + gap, fr.bottom - h - gap))
+        val x = (loc[0] + px(24)).coerceIn(gap, maxOf(gap, fr.right - px(280) - gap))
+        pop.showAtLocation(root, Gravity.TOP or Gravity.START, x, y)
     }
 
     fun menu(a: Activity, ui: Ui, anchor: View, list: List<Int>, pick: (Int) -> Unit) =

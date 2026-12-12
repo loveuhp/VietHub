@@ -217,8 +217,8 @@ class MailComposeActivity : Activity() {
         else row2.addView(tv("</>", 14f, ui.blue, true).apply {
             gravity = Gravity.CENTER; background = ui.round(ui.segBg, 12); contentDescription = "Mã HTML"; setOnClickListener { sourceDialog() }
         }, lp())
-        quoteBtn = pill((if (fwd) "Thư chuyển tiếp" else "Trích thư gốc") + ": Bật").apply { setOnClickListener { toggleQuote() } }
-        if (!sign && !isNew) row2.addView(quoteBtn, LinearLayout.LayoutParams(WRAP, WRAP).apply { bottomMargin = px(6) })
+        // trạng thái Bật/Tắt của phần trích thư gốc: nằm ở hàng riêng ngay trên khung soạn nên luôn thấy đủ, không bị tràn khỏi hàng công cụ
+        quoteBtn = tv("Bật", 13.5f, Color.WHITE, true).apply { setPadding(px(14), px(6), px(14), px(6)); background = ui.round(ui.blue, 14) }
         val toolScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(tools) }
         if (sign) {
             val sp = getSharedPreferences("hub", MODE_PRIVATE)
@@ -250,6 +250,18 @@ class MailComposeActivity : Activity() {
         attRow = LinearLayout(this).apply { setPadding(px(12), px(2), px(12), px(6)) }
         attScroll = HorizontalScrollView(this).apply { addView(attRow); visibility = View.GONE; isHorizontalScrollBarEnabled = false }
         root.addView(attScroll)
+
+        if (!sign && !isNew) {
+            val qRow = LinearLayout(this).apply {
+                gravity = Gravity.CENTER_VERTICAL; setPadding(px(14), px(6), px(8), px(6)); background = ui.round(ui.cardBg, 14)
+                setOnClickListener { bounce(it); toggleQuote() }
+            }
+            qRow.addView(ImageView(this).apply { setImageResource(if (fwd) R.drawable.ic_btn_forward else R.drawable.ic_btn_reply); setColorFilter(ui.blue) },
+                LinearLayout.LayoutParams(px(22), px(22)).apply { rightMargin = px(10) })
+            qRow.addView(tv(if (fwd) "Thư chuyển tiếp" else "Trích thư gốc", 15f, ui.tx, true), LinearLayout.LayoutParams(0, WRAP, 1f))
+            qRow.addView(quoteBtn)
+            root.addView(qRow, LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(px(12), px(2), px(12), px(4)) })
+        }
 
         web = WebView(this).apply {
             setBackgroundColor(Color.WHITE)
@@ -409,7 +421,9 @@ class MailComposeActivity : Activity() {
 
     private fun toggleQuote() {
         quoteOn = !quoteOn
-        quoteBtn.text = (if (fwd) "Thư chuyển tiếp: " else "Trích thư gốc: ") + (if (quoteOn) "Bật" else "Tắt")
+        quoteBtn.text = if (quoteOn) "Bật" else "Tắt"
+        quoteBtn.setTextColor(if (quoteOn) Color.WHITE else ui.gray)
+        quoteBtn.background = ui.round(if (quoteOn) ui.blue else ui.segBg, 14)
         js("showQuote($quoteOn);")
     }
 
