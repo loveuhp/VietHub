@@ -21,7 +21,7 @@ import java.util.zip.ZipFile
  */
 object OfficeHtml {
     private const val MAX_ENTRY = 40_000_000L
-    private fun esc(s: String) = TextUtils.htmlEncode(s)
+    internal fun esc(s: String) = TextUtils.htmlEncode(s)
 
     fun kind(name: String): String? = when (name.substringAfterLast('.', "").lowercase()) {
         "docx", "docm", "doc", "dot", "dotx" -> "docx"; "xlsx", "xlsm", "xls", "xlt", "xltx" -> "xlsx"; "pptx", "pptm", "ppt", "pps", "ppsx" -> "pptx"; else -> null
@@ -68,20 +68,20 @@ object OfficeHtml {
                 "</style></head><body>" + body + "</body></html>"
     }
 
-    private fun parser(z: ZipFile, path: String): XmlPullParser? {
+    internal fun parser(z: ZipFile, path: String): XmlPullParser? {
         val e = z.getEntry(path) ?: return null
         if (e.size > MAX_ENTRY) return null
         return Xml.newPullParser().also { it.setInput(z.getInputStream(e), "UTF-8") }
     }
 
     /** Tên thẻ / thuộc tính bỏ tiền tố (x:sheet -> sheet): một số phần mềm xuất Excel ghi thẻ có tiền tố riêng. */
-    private fun ln(p: XmlPullParser) = (p.name ?: "").substringAfterLast(':')
-    private fun at(p: XmlPullParser, local: String): String? {
+    internal fun ln(p: XmlPullParser) = if (p.eventType == XmlPullParser.START_TAG || p.eventType == XmlPullParser.END_TAG) (p.name ?: "").substringAfterLast(':') else ""
+    internal fun at(p: XmlPullParser, local: String): String? {
         for (i in 0 until p.attributeCount) if (p.getAttributeName(i).substringAfterLast(':') == local) return p.getAttributeValue(i)
         return null
     }
 
-    private fun rels(z: ZipFile, path: String): Map<String, String> {
+    internal fun rels(z: ZipFile, path: String): Map<String, String> {
         val m = HashMap<String, String>()
         val p = parser(z, path) ?: return m
         while (p.next() != XmlPullParser.END_DOCUMENT) {
@@ -93,7 +93,7 @@ object OfficeHtml {
         return m
     }
 
-    private fun resolve(base: String, target: String): String {
+    internal fun resolve(base: String, target: String): String {
         if (target.startsWith("/")) return target.removePrefix("/")
         val parts = ArrayList(base.split("/"))
         for (t in target.split("/")) when (t) { ".." -> if (parts.isNotEmpty()) parts.removeAt(parts.size - 1); "." -> {}; else -> parts.add(t) }
@@ -193,7 +193,7 @@ object OfficeHtml {
     }
 
     // ---------------- Excel ----------------
-    private fun colIndex(ref: String): Int {
+    internal fun colIndex(ref: String): Int {
         var n = 0
         for (ch in ref) { if (ch in 'A'..'Z') n = n * 26 + (ch - 'A' + 1) else if (ch in 'a'..'z') n = n * 26 + (ch - 'a' + 1) else break }
         return n - 1
@@ -207,95 +207,7 @@ object OfficeHtml {
         f.format(Date(Math.round(d * 86400000.0) - 2209161600000L))
     } catch (e: Exception) { v }
 
-    private fun xlsx(z: ZipFile): String {
-        // chuỗi dùng chung
-        val shared = ArrayList<String>()
-        parser(z, "xl/sharedStrings.xml")?.let { p ->
-            val sb = StringBuilder(); var inSi = false; var inT = false; var inPh = 0
-            while (p.next() != XmlPullParser.END_DOCUMENT) {
-                when (p.eventType) {
-                    XmlPullParser.START_TAG -> when (ln(p)) { "si" -> { inSi = true; sb.setLength(0) }; "rPh" -> inPh++; "t" -> inT = true }
-                    XmlPullParser.TEXT -> if (inSi && inT && inPh == 0) sb.append(p.text)
-                    XmlPullParser.END_TAG -> when (ln(p)) { "t" -> inT = false; "rPh" -> inPh--; "si" -> { inSi = false; shared.add(sb.toString()) } }
-                }
-            }
-        }
-        // kiểu ô nào là ngày
-        val dateXf = ArrayList<Boolean>()
-        parser(z, "xl/styles.xml")?.let { p ->
-            val custom = HashMap<Int, String>(); var inXfs = false
-            while (p.next() != XmlPullParser.END_DOCUMENT) {
-                if (p.eventType == XmlPullParser.START_TAG) when (ln(p)) {
-                    "numFmt" -> custom[at(p, "numFmtId")?.toIntOrNull() ?: -1] = at(p, "formatCode").orEmpty()
-                    "cellXfs" -> inXfs = true
-                    "xf" -> if (inXfs) {
-                        val id = at(p, "numFmtId")?.toIntOrNull() ?: 0
-                        val code = custom[id]?.lowercase()?.replace(Regex("\"[^\"]*\"|\\[[^\\]]*\\]"), "")
-                        dateXf.add(id in 14..22 || id in 45..47 || (code != null && Regex("[dmyh]").containsMatchIn(code) && !code.contains("0") && !code.contains("#")))
-                    }
-                } else if (p.eventType == XmlPullParser.END_TAG && ln(p) == "cellXfs") inXfs = false
-            }
-        }
-        // danh sách trang tính
-        val wrel = rels(z, "xl/_rels/workbook.xml.rels")
-        val sheets = ArrayList<Pair<String, String>>()
-        parser(z, "xl/workbook.xml")?.let { p ->
-            while (p.next() != XmlPullParser.END_DOCUMENT) if (p.eventType == XmlPullParser.START_TAG && ln(p) == "sheet") {
-                val t = wrel[at(p, "id") ?: ""] ?: continue
-                sheets.add((at(p, "name") ?: "Sheet") to resolve("xl", t))
-            }
-        }
-        if (sheets.isEmpty()) {
-            // không đọc được danh sách trang tính: lấy thẳng các tệp trang tính trong gói
-            z.entries().asSequence().map { it.name }.filter { Regex("xl/worksheets/sheet\\d+\\.xml").matches(it) }
-                .sortedBy { it.filter { c -> c.isDigit() }.toInt() }.forEachIndexed { i, n -> sheets.add("Trang " + (i + 1) to n) }
-        }
-        val out = StringBuilder()
-        var shown = 0
-        for ((idx, sh) in sheets.withIndex()) {
-            val sname = sh.first
-            val path = if (z.getEntry(sh.second) != null) sh.second else "xl/worksheets/sheet" + (idx + 1) + ".xml"
-            if (shown >= 20) { out.append("<p class=\"note\">… còn thêm trang tính, chỉ hiện 20 trang đầu.</p>"); break }
-            val p = parser(z, path) ?: continue
-            shown++
-            val grid = TreeMap<Int, TreeMap<Int, Pair<String, Boolean>>>()
-            var rowIdx = 0; var rowAuto = 0
-            var ref = ""; var t = ""; var s = -1; var v = ""; var inV = false; var inIs = false; var inIsT = false; val isTxt = StringBuilder()
-            while (p.next() != XmlPullParser.END_DOCUMENT) {
-                when (p.eventType) {
-                    XmlPullParser.START_TAG -> when (ln(p)) {
-                        "row" -> { rowIdx = (at(p, "r")?.toIntOrNull() ?: (rowAuto + 1)) - 1; rowAuto = rowIdx + 1 }
-                        "c" -> { ref = at(p, "r").orEmpty(); t = at(p, "t").orEmpty(); s = at(p, "s")?.toIntOrNull() ?: -1; v = ""; isTxt.setLength(0) }
-                        "v" -> inV = true
-                        "is" -> inIs = true
-                        "t" -> if (inIs) inIsT = true
-                    }
-                    XmlPullParser.TEXT -> if (inV) v += p.text else if (inIsT) isTxt.append(p.text)
-                    XmlPullParser.END_TAG -> when (ln(p)) {
-                        "v" -> inV = false
-                        "t" -> inIsT = false
-                        "is" -> inIs = false
-                        "c" -> {
-                            val isNum: Boolean
-                            val txt = when (t) {
-                                "s" -> { isNum = false; shared.getOrNull(v.trim().toIntOrNull() ?: -1).orEmpty() }
-                                "inlineStr" -> { isNum = false; isTxt.toString() }
-                                "b" -> { isNum = false; if (v.trim() == "1") "TRUE" else "FALSE" }
-                                "str", "e" -> { isNum = false; v }
-                                else -> if (v.isBlank()) { isNum = false; "" } else if (dateXf.getOrNull(s) == true) { isNum = false; dateStr(v.trim()) } else { isNum = true; num(v.trim()) }
-                            }
-                            val ci = colIndex(ref)
-                            if (txt.isNotEmpty() && ci in 0..39 && rowIdx < 1500) grid.getOrPut(rowIdx) { TreeMap() }[ci] = txt to isNum
-                        }
-                    }
-                }
-            }
-            renderGrid(out, sname, grid)
-        }
-        if (shown == 0) out.append("<p>(Không đọc được trang tính nào trong tệp)</p>")
-        out.append("<p class=\"note\">Bản xem nhanh: hiện giá trị ô, không có công thức, định dạng màu hay biểu đồ.</p>")
-        return out.toString()
-    }
+    private fun xlsx(z: ZipFile): String = XlsxView.render(z)
 
     // ---------------- PowerPoint ----------------
     private fun pptx(z: ZipFile): String {

@@ -1,4 +1,4 @@
-# VietHub by HuyArs 1.132 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
+# VietHub by HuyArs 1.133 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
 
 Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đẩy lên GitHub để Actions tự build APK.
 
@@ -18,6 +18,10 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 
 Lần đầu: mở VietHub -> chạm khung cam -> bật "VietHub" trong "Truy cập thông báo". Nếu Android 13+ chặn
 (cài ngoài CH Play): Cài đặt > Ứng dụng > VietHub > ⋮ > Cho phép cài đặt bị hạn chế.
+
+## Mới trong 1.133
+- Sửa lỗi xem nhanh PDF báo "Document already closed".
+- Xem nhanh Excel (.xlsx) giữ định dạng của tệp: độ rộng cột, chiều cao dòng, ô gộp, chữ đậm / nghiêng / gạch chân / màu / cỡ chữ, màu nền, viền, căn lề, xuống dòng trong ô, định dạng số (dấu phân cách nghìn, số thập phân, %, tiền) và ngày; chữ dài tràn sang ô trống bên phải như Excel; bỏ qua dòng / cột ẩn.
 
 ## Mới trong 1.132
 - Sửa lỗi xem nhanh Excel (.xlsx) cho tệp do phần mềm khác xuất ra (thẻ XML có tiền tố riêng hoặc thiếu bảng liên kết trang tính): đọc thẻ không phụ thuộc tiền tố, tự dò các trang tính trong gói nếu danh sách trang tính hỏng; tệp không đọc được trang nào sẽ báo rõ.

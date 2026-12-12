@@ -91,7 +91,8 @@ object AttachPreview {
                         dlg.setOnDismissListener { dir.deleteRecursively() }
                         val pfd = ParcelFileDescriptor.open(f.file, ParcelFileDescriptor.MODE_READ_ONLY)
                         val r = PdfRenderer(pfd)
-                        val total = minOf(r.pageCount, 80)
+                        val pageCount = r.pageCount
+                        val total = minOf(pageCount, 80)
                         val wPx = (act.resources.displayMetrics.widthPixels * 1.5f).toInt().coerceIn(900, 1500)
                         val html = StringBuilder("<html><head><meta name=\"viewport\" content=\"width=device-width, initial-scale=1, minimum-scale=0.5, maximum-scale=6, user-scalable=yes\"></head><body style=\"margin:0;background:#888\">")
                         try {
@@ -109,7 +110,7 @@ object AttachPreview {
                                 html.append("<img src=\"p$i.jpg\" style=\"display:block;width:100%;height:auto;margin:0 0 6px\">")
                             }
                         } finally { try { r.close(); pfd.close() } catch (e: Exception) { } }
-                        if (r.pageCount > total) html.append("<p style=\"color:#fff;text-align:center\">… chỉ hiện 80 trang đầu</p>")
+                        if (pageCount > total) html.append("<p style=\"color:#fff;text-align:center\">… chỉ hiện 80 trang đầu</p>")
                         html.append("</body></html>")
                         File(dir, "index.html").writeText(html.toString())
                         act.runOnUiThread {
