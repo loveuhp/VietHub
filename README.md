@@ -1,9 +1,9 @@
-# VietHub by HuyArs 1.153 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
+# VietHub by HuyArs 1.154 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
 
 Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đẩy lên GitHub để Actions tự build APK.
 
 - Gom mọi thông báo (Zalo, Messenger, Telegram, SMS, email...) vào một danh sách duy nhất, lưu trên máy, không gửi đi đâu (trừ Tóm tắt bằng AI: mặc định tắt, chỉ gửi nội dung bạn bấm Tóm tắt khi đã tự bật và nhập khoá API).
-- Tìm Mail theo cả chữ trong tệp đính kèm (Excel, PowerPoint, Word, văn bản): gõ tên khách hay mã xe là ra thư.
+- Tìm Mail cho kết quả hai mục: "Thư" và "Tệp đính kèm" (tìm theo tên tệp và chữ bên trong Excel, PowerPoint, Word, PDF, văn bản): gõ tên khách hay mã xe là ra đúng tệp, chạm để xem trước, giữ để gửi Zalo / Messenger.
 - Chia sẻ nhanh tệp đính kèm: giữ tệp, chọn Gửi qua Zalo / Messenger / Chia sẻ…
 - Chỉ gom các ứng dụng cơ bản: Cuộc gọi, Tin nhắn, Facebook, TikTok, Zalo, Messenger, Telegram và các ứng dụng email (tạm thời chưa cho bật thêm ứng dụng khác).
 - Cập nhật OTA ngay trong app (Cài đặt > Cập nhật), lấy bản mới từ GitHub Releases của loveuhp/VietHub.
@@ -20,6 +20,12 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 
 Lần đầu: mở VietHub -> chạm khung cam -> bật "VietHub" trong "Truy cập thông báo". Nếu Android 13+ chặn
 (cài ngoài CH Play): Cài đặt > Ứng dụng > VietHub > ⋮ > Cho phép cài đặt bị hạn chế.
+
+## Mới trong 1.154
+- Ô tìm kiếm ở tab Mail cho kết quả hai mục tách riêng: "Thư" (như trước) và "Tệp đính kèm". Thư không còn bị lẫn vào kết quả chỉ vì tệp bên trong khớp.
+- Mục "Tệp đính kèm": mỗi tệp một dòng gồm biểu tượng đúng loại tệp, tên tệp, đoạn chữ quanh chỗ khớp (không dấu) và thư chứa tệp. Chạm để xem trước ngay; giữ để Xem trước, Gửi qua Zalo, Gửi qua Messenger, Chia sẻ…, Mở bằng ứng dụng khác hoặc Mở thư chứa tệp. Hiện 5 tệp đầu, còn lại bấm Xem thêm.
+- Tìm được cả theo tên tệp (gõ "bang gia" ra bang-gia.xlsx), không chỉ chữ bên trong.
+- Chỉ mục chuyển sang lưu theo từng tệp và lập thêm cho PDF (đọc chữ trong PDF ở mức cố gắng: PDF scan chỉ có ảnh, PDF đặt mật khẩu hoặc dùng phông lạ thì không ra chữ). Lần đầu mở bản này app tự lập lại chỉ mục ngầm một lần.
 
 ## Mới trong 1.153
 - Tìm theo nội dung tệp đính kèm: ở tab Mail gõ tên khách hoặc mã xe là ra thư có tệp xlsx, pptx, docx (và xls, ppt, doc, txt, csv) chứa chữ đó. Không phân biệt hoa thường và dấu tiếng Việt. Chỉ tìm trong thư đã tải đầy đủ về máy (đã mở xem hoặc bật tự tải thư đầy đủ); chỉ mục nằm trên máy, mỗi thư tối đa 150 KB chữ. Cài đặt > Tin nhắn > "Tìm theo nội dung tệp đính kèm" để lập lại chỉ mục.

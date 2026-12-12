@@ -447,8 +447,8 @@ class MailReader(private val act: Activity, private val id: Long, private val em
                     val canPrev = AttachPreview.supported(f)
                     val acts = ArrayList<Pair<String, () -> Unit>>()
                     if (canPrev) acts.add("Xem trước" to { AttachPreview.show(act, f, { open(f) }, { save(f) }, { shareMenu(f) }) })
-                    acts.add("Gửi qua Zalo" to { share(f, "com.zing.zalo") })
-                    acts.add("Gửi qua Messenger" to { share(f, "com.facebook.orca") })
+                    acts.add("Gửi qua Zalo" to { share(f, AttachActions.ZALO) })
+                    acts.add("Gửi qua Messenger" to { share(f, AttachActions.MESSENGER) })
                     acts.add("Chia sẻ…" to { share(f, null) })
                     acts.add("Mở bằng ứng dụng khác" to { open(f) })
                     acts.add("Lưu vào máy…" to { save(f) })
@@ -489,37 +489,12 @@ class MailReader(private val act: Activity, private val id: Long, private val em
 
     private fun size(n: Long) = if (n >= 1_000_000) "%.1f MB".format(n / 1_000_000.0) else "${maxOf(1L, n / 1000)} KB"
 
-    private fun mime(f: Mail.MailFile): String {
-        if (f.type.isNotBlank() && f.type != "application/octet-stream") return f.type
-        val ext = f.name.substringAfterLast('.', "").lowercase()
-        return MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "application/octet-stream"
-    }
+    private fun mime(f: Mail.MailFile): String = AttachActions.mime(f)
 
-    private fun open(f: Mail.MailFile) {
-        try {
-            startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(MailFiles.uri(this, f.file), mime(f)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
-        } catch (e: Exception) { Toast.makeText(this, "Không có ứng dụng nào mở được tệp này. Hãy bấm Lưu.", Toast.LENGTH_LONG).show() }
-    }
+    private fun open(f: Mail.MailFile) = AttachActions.open(this, f)
 
-    /** Gửi thẳng tệp đính kèm sang ứng dụng khác (Zalo, Messenger...) qua nút chia sẻ của Android; không cần lưu về máy rồi mở lại. */
-    private fun share(f: Mail.MailFile, pkg: String?) {
-        val send = Intent(Intent.ACTION_SEND).setType(mime(f)).putExtra(Intent.EXTRA_STREAM, MailFiles.uri(this, f.file))
-            .putExtra(Intent.EXTRA_SUBJECT, f.name).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        if (pkg != null) {
-            try { startActivity(Intent(send).setPackage(pkg)); return } catch (e: Exception) {
-                Toast.makeText(this, "Không mở được ứng dụng này (chưa cài?). Hãy chọn ứng dụng khác.", Toast.LENGTH_SHORT).show()
-            }
-        }
-        try { startActivity(Intent.createChooser(send, "Gửi tệp qua").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
-        catch (e: Exception) { Toast.makeText(this, "Không có ứng dụng nào nhận được tệp này", Toast.LENGTH_SHORT).show() }
-    }
-
-    /** Hộp chọn nơi gửi, dùng cho nút Gửi trong khung xem trước. */
-    private fun shareMenu(f: Mail.MailFile) {
-        val names = arrayOf("Zalo", "Messenger", "Ứng dụng khác…")
-        AlertDialog.Builder(act, theme()).setTitle("Gửi " + f.name)
-            .setItems(names) { _, w -> share(f, when (w) { 0 -> "com.zing.zalo"; 1 -> "com.facebook.orca"; else -> null }) }.show()
-    }
+    private fun share(f: Mail.MailFile, pkg: String?) = AttachActions.share(this, f, pkg)
+    private fun shareMenu(f: Mail.MailFile) = AttachActions.shareMenu(act, ui, f)
 
     private fun save(f: Mail.MailFile) {
         saveFile = f.file

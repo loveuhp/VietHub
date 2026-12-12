@@ -338,6 +338,10 @@ class MainActivity : Activity() {
         class Conv(val c: Conversation, val grouped: Boolean) : Row()
         class More(val pkg: String, val hidden: Int, val expanded: Boolean) : Row()
         class App(val pkg: String, val app: String, val total: Int, val unread: Int, val pinned: Boolean) : Row()
+        /** Tiêu đề mục kết quả tìm kiếm ("Thư", "Tệp đính kèm"). */
+        class Section(val title: String, val count: Int) : Row()
+        /** Một tệp đính kèm khớp từ khoá. */
+        class File(val h: AttachIndex.Hit) : Row()
     }
     /** Một cuộc trò chuyện = mọi tin (đến và do bạn gửi) của cùng một đối tượng trong cùng ứng dụng, mới nhất ở đầu. */
     private class Conversation(val items: List<NotifStore.Item>) {
@@ -1110,8 +1114,9 @@ class MainActivity : Activity() {
                 filter.startsWith("pkg:") -> n.pkg == filter.substring(4)
                 else -> n.pkg != Mail.PKG      // Tất cả và Ứng dụng: thư đã có tab Mail riêng nên không đẩy sang đây
             }
-            okFilter && (q.isEmpty() || Fmt.fold(n.title + " " + n.text + " " + n.app).contains(q) || AttachIndex.matches(this, n, q))   // thư: tìm cả trong chữ của tệp đính kèm
+            okFilter && (q.isEmpty() || Fmt.fold(n.title + " " + n.text + " " + n.app).contains(q))
         }.sortedByDescending { it.pinned }
+        requestFileHits(q)
         buildRows()
         actionBar?.visibility = if (filter == "mail" && Folders.current > 0) View.GONE else View.VISIBLE   // tránh "Xoá tất cả" nhầm thư Hộp thư đến
 
@@ -1241,15 +1246,51 @@ class MainActivity : Activity() {
         return g.filter { it in pick }
     }
 
-    /** Xếp danh sách: mỗi ứng dụng một nhóm (tên app nổi bật), bên dưới là các cuộc trò chuyện, mới nhất ở trên cùng. */
+    // ---- kết quả tìm tệp đính kèm (mục riêng, dưới mục Thư) ----
+    private var fileHits: List<AttachIndex.Hit> = emptyList()
+    private var fileQ = ""
+    private var fileGen = 0
+
+    /** Tính kết quả tệp đính kèm ở luồng nền khi đang tìm ở tab Mail; xong thì dựng lại danh sách. */
+    private fun requestFileHits(q: String) {
+        if (filter != "mail" || q.isEmpty()) { if (fileHits.isNotEmpty() || fileQ.isNotEmpty()) { fileHits = emptyList(); fileQ = ""; fileGen++ }; return }
+        if (q == fileQ) return
+        val gen = ++fileGen
+        val src = if (Folders.current > 0 && Mail.isEws(this)) Folders.items.toList() else snap.filter { it.pkg == Mail.PKG && !it.out }
+        val app = applicationContext
+        Thread {
+            val hits = try { AttachIndex.search(app, src, q) } catch (e: Exception) { emptyList() }
+            runOnUiThread { if (gen == fileGen && !isFinishing && filter == "mail") { fileHits = hits; fileQ = q; refresh() } }
+        }.start()
+    }
+
+    /** Dựng danh sách; khi đang tìm ở tab Mail và có tệp khớp thì tách hai mục: "Thư" và "Tệp đính kèm" (tối đa 5 tệp, còn lại bấm Xem thêm). */
     private fun buildRows() {
+        buildRowsBase()
+        val q = Fmt.fold(query)
+        if (filter != "mail" || q.isEmpty() || q != fileQ || fileHits.isEmpty()) return
+        val out = ArrayList<Row>()
+        val mailRows = rows
+        if (mailRows.isNotEmpty()) {
+            val n = mailRows.count { it is Row.Conv }
+            out.add(Row.Section("Thư", n)); out.addAll(mailRows)
+        }
+        out.add(Row.Section("Tệp đính kèm", fileHits.size))
+        val open = "attach" in expanded
+        for (h in if (open) fileHits else fileHits.take(5)) out.add(Row.File(h))
+        if (fileHits.size > 5) out.add(Row.More("attach", fileHits.size - 5, open))
+        rows = out
+    }
+
+    /** Xếp danh sách: mỗi ứng dụng một nhóm (tên app nổi bật), bên dưới là các cuộc trò chuyện, mới nhất ở trên cùng. */
+    private fun buildRowsBase() {
         val ids = HashSet<Long>(); for (n in shown) ids.add(n.id)
         val convs = snap.groupBy { it.conv }.values
             .map { Conversation(it.sortedByDescending { n -> n.time }) }
             .filter { c -> c.items.any { it.id in ids } }
         if (filter == "mail" && Folders.current > 0 && Mail.isEws(this)) {
             val q = Fmt.fold(query)
-            val found = Folders.items.filter { q.isEmpty() || Fmt.fold(it.title + " " + it.text).contains(q) || AttachIndex.matches(this, it, q) }
+            val found = Folders.items.filter { q.isEmpty() || Fmt.fold(it.title + " " + it.text).contains(q) }
             rows = listOf<Row>(Row.Head(Mail.PKG, Mail.APP, found.size, 0, false, false)) + found.map { Row.Conv(Conversation(listOf(it)), true) }
             return
         }
@@ -1288,6 +1329,43 @@ class MainActivity : Activity() {
         rows = out
     }
 
+    /** Tải thư (nếu chưa có) rồi lấy đúng tệp đính kèm theo tên; chạy ở luồng nền, trả kết quả ở luồng giao diện. */
+    private fun withAttach(h: AttachIndex.Hit, then: (Mail.MailFile) -> Unit) {
+        toast("Đang mở tệp…")
+        Thread {
+            val (m, err) = Mail.loadFull(applicationContext, h.uid)
+            val f = m?.files?.firstOrNull { !it.inline && it.name == h.name }
+            runOnUiThread {
+                if (isFinishing) return@runOnUiThread
+                if (f == null) toast(err ?: "Không tìm thấy tệp trong thư (có thể thư đã bị xoá khỏi máy chủ).") else then(f)
+            }
+        }.start()
+    }
+
+    private fun openThread(item: NotifStore.Item) {
+        if (wide && detail != null) showMail(item, Conversation(listOf(item)))
+        else startActivity(Intent(this, MailViewActivity::class.java).putExtra("id", item.id))
+    }
+
+    /** Chạm một tệp trong kết quả: xem trước ngay (không xem trước được thì mở bằng ứng dụng khác). */
+    private fun openAttachHit(h: AttachIndex.Hit) = withAttach(h) { f ->
+        if (AttachPreview.supported(f)) AttachPreview.show(this, f, { AttachActions.open(this, f) }, null, { AttachActions.shareMenu(this, ui, f) })
+        else AttachActions.open(this, f)
+    }
+
+    /** Giữ một tệp: Xem trước · Gửi Zalo · Gửi Messenger · Chia sẻ… · Mở bằng ứng dụng khác · Mở thư. */
+    private fun attachHitMenu(h: AttachIndex.Hit) {
+        val acts = listOf<Pair<String, () -> Unit>>(
+            "Xem trước" to { openAttachHit(h) },
+            "Gửi qua Zalo" to { withAttach(h) { AttachActions.share(this, it, AttachActions.ZALO) } },
+            "Gửi qua Messenger" to { withAttach(h) { AttachActions.share(this, it, AttachActions.MESSENGER) } },
+            "Chia sẻ…" to { withAttach(h) { AttachActions.share(this, it, null) } },
+            "Mở bằng ứng dụng khác" to { withAttach(h) { AttachActions.open(this, it) } },
+            "Mở thư chứa tệp" to { openThread(h.item) })
+        AlertDialog.Builder(this, if (ui.dark) AlertDialog.THEME_DEVICE_DEFAULT_DARK else AlertDialog.THEME_DEVICE_DEFAULT_LIGHT)
+            .setTitle(h.name).setItems(acts.map { it.first }.toTypedArray()) { _, w -> acts[w].second() }.show()
+    }
+
     private fun onRowClick(r: Row) {
         when (r) {
             is Row.Conv -> {
@@ -1299,6 +1377,8 @@ class MainActivity : Activity() {
                 else if (mail != null) startActivity(Intent(this, MailViewActivity::class.java).putExtra("id", mail.id)) else showConversation(r.c)
             }
             is Row.More -> { if (!expanded.remove(r.pkg)) expanded.add(r.pkg); refresh() }
+            is Row.Section -> {}
+            is Row.File -> openAttachHit(r.h)
             is Row.App -> changeTab("pkg:" + r.pkg, 1)
             is Row.Head -> if (r.pkg == Mail.PKG && Mail.isEws(this)) {
                 val anchor: View = list.getChildAt(rows.indexOf(r) + list.headerViewsCount - list.firstVisiblePosition) ?: list
@@ -1326,6 +1406,8 @@ class MainActivity : Activity() {
             }
             is Row.Head -> showGroupMenu(r)
             is Row.More -> {}
+            is Row.Section -> {}
+            is Row.File -> attachHitMenu(r.h)
             is Row.App -> showGroupMenu(Row.Head(r.pkg, r.app, r.total, r.unread, false, r.pinned))
         }
     }
@@ -2018,6 +2100,41 @@ class MainActivity : Activity() {
         }
     }
 
+    /** Tiêu đề mục kết quả tìm kiếm: chữ nhỏ viết hoa, nằm ngoài thẻ. */
+    private inner class SectionHolder {
+        val outer = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
+        val text = tv("", 12.5f, ui.gray, true).apply { setPadding(px(26), px(14), px(16), px(0)) }
+        init { outer.addView(text, LinearLayout.LayoutParams(MATCH, WRAP)); outer.tag = this }
+    }
+
+    /** Một tệp đính kèm khớp: biểu tượng đúng loại tệp, tên tệp, đoạn chữ quanh chỗ khớp, thư chứa tệp. */
+    private inner class FileHolder {
+        val outer = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
+        val gap = View(this@MainActivity)
+        val root = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
+        val line = View(this@MainActivity)
+        val icon = ImageView(this@MainActivity)
+        val name = tv("", 15.5f, ui.tx, true)
+        val snip = tv("", 13f, ui.tx, false)
+        val mail = tv("", 12f, ui.gray, false)
+        init {
+            line.setBackgroundColor(ui.sep)
+            val row = LinearLayout(this@MainActivity).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(px(16), px(11), px(16), px(11)) }
+            row.addView(icon, LinearLayout.LayoutParams(px(40), px(40)).apply { rightMargin = px(14) })
+            val col = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
+            name.maxLines = 1; name.ellipsize = TextUtils.TruncateAt.MIDDLE
+            snip.maxLines = 2; snip.ellipsize = TextUtils.TruncateAt.END
+            mail.maxLines = 1; mail.ellipsize = TextUtils.TruncateAt.END
+            col.addView(name); col.addView(snip); col.addView(mail)
+            row.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
+            root.addView(row)
+            root.addView(line, LinearLayout.LayoutParams(MATCH, 1).apply { leftMargin = px(70) })
+            outer.addView(gap, LinearLayout.LayoutParams(MATCH, 0))
+            outer.addView(root, LinearLayout.LayoutParams(MATCH, WRAP))
+            outer.tag = this
+        }
+    }
+
     /** Dòng ứng dụng trong tab Ứng dụng: logo app, tên, số mục, huy hiệu số tin chưa đọc. */
     private inner class AppHolder {
         val outer = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL }
@@ -2059,7 +2176,7 @@ class MainActivity : Activity() {
     }
 
     /** Dòng i mở đầu một thẻ: tiêu đề nhóm, dòng đầu tiên; các dòng tiếp theo (cuộc trò chuyện, "Xem thêm", ứng dụng) cùng thẻ với dòng trước. */
-    private fun startsCard(i: Int) = i == 0 || rows[i] is Row.Head
+    private fun startsCard(i: Int) = i == 0 || rows[i] is Row.Head || rows[i] is Row.Section || rows[i - 1] is Row.Section
     private fun endsCard(i: Int) = i == rows.size - 1 || startsCard(i + 1)
 
     /** Áp nền thẻ bo (theo vị trí trong thẻ), khe giữa các thẻ và đường kẻ (bỏ ở dòng cuối thẻ). */
@@ -2090,12 +2207,14 @@ class MainActivity : Activity() {
         override fun getCount() = rows.size
         override fun getItem(i: Int): Any = rows[i]
         override fun getItemId(i: Int) = i.toLong()
-        override fun getViewTypeCount() = 5
+        override fun getViewTypeCount() = 7
         override fun getItemViewType(i: Int) = when (val r = rows[i]) {
             is Row.Head -> 0
             is Row.Conv -> if (r.grouped) 1 else 3
             is Row.More -> 2
             is Row.App -> 4
+            is Row.Section -> 5
+            is Row.File -> 6
         }
 
         override fun getView(i: Int, cv: View?, parent: ViewGroup?): View {
@@ -2133,6 +2252,21 @@ class MainActivity : Activity() {
                     h.badge.text = if (r.unread > 99) "99+" else r.unread.toString()
                     h.badge.visibility = if (r.unread > 0) View.VISIBLE else View.GONE
                     h.stats.setOnClickListener { AppStats.show(this@MainActivity, ui, r.pkg, r.app) }
+                    h.outer
+                }
+                is Row.Section -> {
+                    val h = (cv?.tag as? SectionHolder) ?: SectionHolder()
+                    h.text.text = r.title.uppercase() + "  ·  " + r.count
+                    h.outer
+                }
+                is Row.File -> {
+                    val h = (cv?.tag as? FileHolder) ?: FileHolder()
+                    placeCard(i, h.gap, h.root, h.line)
+                    h.icon.setImageDrawable(FileIcons.drawable(r.h.name, "", px(40)))
+                    h.name.text = r.h.name
+                    h.snip.text = r.h.snippet
+                    h.snip.visibility = if (r.h.snippet.isBlank()) View.GONE else View.VISIBLE
+                    h.mail.text = "Thư: " + (r.h.item.meta.split("\n").getOrNull(1).orEmpty().ifBlank { r.h.item.text.substringBefore(" — ") }.ifBlank { "(Không có tiêu đề)" }) + "  ·  " + r.h.item.title.take(40) + "  ·  " + Fmt.time(r.h.item.time)
                     h.outer
                 }
                 is Row.More -> {

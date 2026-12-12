@@ -481,7 +481,7 @@ class SettingsActivity : Activity() {
             startActivity(android.content.Intent(this, MailComposeActivity::class.java).putExtra("mode", "sign"))
         }
         val idxRow = row("Tìm theo nội dung tệp đính kèm",
-            "Gõ tên khách hay mã xe ở ô tìm Mail là ra thư có tệp Excel, PowerPoint, Word chứa chữ đó. Chỉ tìm trong thư đã tải đầy đủ về máy. Chạm để lập lại chỉ mục.",
+            "Gõ tên khách hay mã xe ở ô tìm Mail: kết quả chia hai mục, Thư và Tệp đính kèm (Excel, PowerPoint, Word, PDF, văn bản). Chỉ tìm trong thư đã tải đầy đủ về máy. Chạm để lập lại chỉ mục.",
             tv("Đã bật", 15f, ui.green, true)) {
             AttachIndex.clear(this)
             AttachIndex.backfill(this)
