@@ -11,6 +11,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
+import java.io.File
 import android.webkit.WebView
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -85,31 +86,45 @@ object AttachPreview {
                         act.runOnUiThread { web("<html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"></head><body style=\"margin:12px\"><pre style=\"white-space:pre-wrap;word-wrap:break-word;font-size:14px\">" + android.text.TextUtils.htmlEncode(t) + "</pre></body></html>") }
                     }
                     isPdf(f) -> {
+                        // dựng từng trang thành ảnh JPEG trong thư mục tạm rồi cho WebView hiển thị: chụm hai ngón để phóng to, kéo để di chuyển
+                        val dir = File(act.cacheDir, "pdfprev").apply { deleteRecursively(); mkdirs() }
+                        dlg.setOnDismissListener { dir.deleteRecursively() }
                         val pfd = ParcelFileDescriptor.open(f.file, ParcelFileDescriptor.MODE_READ_ONLY)
                         val r = PdfRenderer(pfd)
-                        val col = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL; setPadding(ui.px(8), ui.px(4), ui.px(8), ui.px(24)) }
-                        val sv = ScrollView(act).apply { addView(col) }
-                        act.runOnUiThread {
-                            msg.visibility = View.GONE
-                            body.addView(sv, android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-                            dlg.setOnDismissListener { try { r.close(); pfd.close() } catch (e: Exception) { } }
-                        }
-                        val wPx = (act.resources.displayMetrics.widthPixels * 1.6f).toInt().coerceAtMost(2000)
-                        for (i in 0 until minOf(r.pageCount, 60)) {
-                            if (!dlg.isShowing) break
-                            val bmp: Bitmap
-                            synchronized(r) {
+                        val total = minOf(r.pageCount, 80)
+                        val wPx = (act.resources.displayMetrics.widthPixels * 1.5f).toInt().coerceIn(900, 1500)
+                        val html = StringBuilder("<html><head><meta name=\"viewport\" content=\"width=device-width, initial-scale=1, minimum-scale=0.5, maximum-scale=6, user-scalable=yes\"></head><body style=\"margin:0;background:#888\">")
+                        try {
+                            for (i in 0 until total) {
+                                if (!dlg.isShowing) return@Thread
+                                act.runOnUiThread { msg.text = "Đang dựng trang " + (i + 1) + "/" + total + "…" }
                                 val p = r.openPage(i)
-                                val h = (wPx.toFloat() * p.height / p.width).toInt()
-                                bmp = Bitmap.createBitmap(wPx, h, Bitmap.Config.ARGB_8888)
+                                val h = (wPx.toFloat() * p.height / p.width).toInt().coerceAtLeast(1)
+                                val bmp = Bitmap.createBitmap(wPx, h, Bitmap.Config.ARGB_8888)
                                 bmp.eraseColor(Color.WHITE)
                                 p.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
                                 p.close()
+                                File(dir, "p$i.jpg").outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 82, it) }
+                                bmp.recycle()
+                                html.append("<img src=\"p$i.jpg\" style=\"display:block;width:100%;height:auto;margin:0 0 6px\">")
                             }
-                            act.runOnUiThread {
-                                col.addView(ImageView(act).apply { setImageBitmap(bmp); adjustViewBounds = true; setBackgroundColor(Color.WHITE) },
-                                    LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = ui.px(8) })
+                        } finally { try { r.close(); pfd.close() } catch (e: Exception) { } }
+                        if (r.pageCount > total) html.append("<p style=\"color:#fff;text-align:center\">… chỉ hiện 80 trang đầu</p>")
+                        html.append("</body></html>")
+                        File(dir, "index.html").writeText(html.toString())
+                        act.runOnUiThread {
+                            if (!dlg.isShowing) return@runOnUiThread
+                            val w = WebView(act).apply {
+                                setBackgroundColor(0xFF888888.toInt())
+                                with(settings) {
+                                    javaScriptEnabled = false; allowFileAccess = true; allowContentAccess = false; blockNetworkLoads = true
+                                    setSupportZoom(true); builtInZoomControls = true; displayZoomControls = false
+                                    useWideViewPort = true; loadWithOverviewMode = true
+                                }
+                                loadUrl("file://" + File(dir, "index.html").absolutePath)
                             }
+                            msg.visibility = View.GONE
+                            body.addView(w, android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
                         }
                     }
                     else -> act.runOnUiThread { fail("Không xem trước được định dạng này.") }

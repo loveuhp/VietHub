@@ -74,13 +74,20 @@ object OfficeHtml {
         return Xml.newPullParser().also { it.setInput(z.getInputStream(e), "UTF-8") }
     }
 
+    /** Tên thẻ / thuộc tính bỏ tiền tố (x:sheet -> sheet): một số phần mềm xuất Excel ghi thẻ có tiền tố riêng. */
+    private fun ln(p: XmlPullParser) = (p.name ?: "").substringAfterLast(':')
+    private fun at(p: XmlPullParser, local: String): String? {
+        for (i in 0 until p.attributeCount) if (p.getAttributeName(i).substringAfterLast(':') == local) return p.getAttributeValue(i)
+        return null
+    }
+
     private fun rels(z: ZipFile, path: String): Map<String, String> {
         val m = HashMap<String, String>()
         val p = parser(z, path) ?: return m
         while (p.next() != XmlPullParser.END_DOCUMENT) {
-            if (p.eventType == XmlPullParser.START_TAG && p.name == "Relationship") {
-                val id = p.getAttributeValue(null, "Id") ?: continue
-                m[id] = p.getAttributeValue(null, "Target") ?: continue
+            if (p.eventType == XmlPullParser.START_TAG && ln(p) == "Relationship") {
+                val id = at(p, "Id") ?: continue
+                m[id] = at(p, "Target") ?: continue
             }
         }
         return m
@@ -207,9 +214,9 @@ object OfficeHtml {
             val sb = StringBuilder(); var inSi = false; var inT = false; var inPh = 0
             while (p.next() != XmlPullParser.END_DOCUMENT) {
                 when (p.eventType) {
-                    XmlPullParser.START_TAG -> when (p.name) { "si" -> { inSi = true; sb.setLength(0) }; "rPh" -> inPh++; "t" -> inT = true }
+                    XmlPullParser.START_TAG -> when (ln(p)) { "si" -> { inSi = true; sb.setLength(0) }; "rPh" -> inPh++; "t" -> inT = true }
                     XmlPullParser.TEXT -> if (inSi && inT && inPh == 0) sb.append(p.text)
-                    XmlPullParser.END_TAG -> when (p.name) { "t" -> inT = false; "rPh" -> inPh--; "si" -> { inSi = false; shared.add(sb.toString()) } }
+                    XmlPullParser.END_TAG -> when (ln(p)) { "t" -> inT = false; "rPh" -> inPh--; "si" -> { inSi = false; shared.add(sb.toString()) } }
                 }
             }
         }
@@ -218,29 +225,36 @@ object OfficeHtml {
         parser(z, "xl/styles.xml")?.let { p ->
             val custom = HashMap<Int, String>(); var inXfs = false
             while (p.next() != XmlPullParser.END_DOCUMENT) {
-                if (p.eventType == XmlPullParser.START_TAG) when (p.name) {
-                    "numFmt" -> custom[p.getAttributeValue(null, "numFmtId")?.toIntOrNull() ?: -1] = p.getAttributeValue(null, "formatCode").orEmpty()
+                if (p.eventType == XmlPullParser.START_TAG) when (ln(p)) {
+                    "numFmt" -> custom[at(p, "numFmtId")?.toIntOrNull() ?: -1] = at(p, "formatCode").orEmpty()
                     "cellXfs" -> inXfs = true
                     "xf" -> if (inXfs) {
-                        val id = p.getAttributeValue(null, "numFmtId")?.toIntOrNull() ?: 0
+                        val id = at(p, "numFmtId")?.toIntOrNull() ?: 0
                         val code = custom[id]?.lowercase()?.replace(Regex("\"[^\"]*\"|\\[[^\\]]*\\]"), "")
                         dateXf.add(id in 14..22 || id in 45..47 || (code != null && Regex("[dmyh]").containsMatchIn(code) && !code.contains("0") && !code.contains("#")))
                     }
-                } else if (p.eventType == XmlPullParser.END_TAG && p.name == "cellXfs") inXfs = false
+                } else if (p.eventType == XmlPullParser.END_TAG && ln(p) == "cellXfs") inXfs = false
             }
         }
         // danh sách trang tính
         val wrel = rels(z, "xl/_rels/workbook.xml.rels")
         val sheets = ArrayList<Pair<String, String>>()
         parser(z, "xl/workbook.xml")?.let { p ->
-            while (p.next() != XmlPullParser.END_DOCUMENT) if (p.eventType == XmlPullParser.START_TAG && p.name == "sheet") {
-                val t = wrel[p.getAttributeValue(null, "r:id") ?: ""] ?: continue
-                sheets.add((p.getAttributeValue(null, "name") ?: "Sheet") to resolve("xl", t))
+            while (p.next() != XmlPullParser.END_DOCUMENT) if (p.eventType == XmlPullParser.START_TAG && ln(p) == "sheet") {
+                val t = wrel[at(p, "id") ?: ""] ?: continue
+                sheets.add((at(p, "name") ?: "Sheet") to resolve("xl", t))
             }
+        }
+        if (sheets.isEmpty()) {
+            // không đọc được danh sách trang tính: lấy thẳng các tệp trang tính trong gói
+            z.entries().asSequence().map { it.name }.filter { Regex("xl/worksheets/sheet\\d+\\.xml").matches(it) }
+                .sortedBy { it.filter { c -> c.isDigit() }.toInt() }.forEachIndexed { i, n -> sheets.add("Trang " + (i + 1) to n) }
         }
         val out = StringBuilder()
         var shown = 0
-        for ((sname, path) in sheets) {
+        for ((idx, sh) in sheets.withIndex()) {
+            val sname = sh.first
+            val path = if (z.getEntry(sh.second) != null) sh.second else "xl/worksheets/sheet" + (idx + 1) + ".xml"
             if (shown >= 20) { out.append("<p class=\"note\">… còn thêm trang tính, chỉ hiện 20 trang đầu.</p>"); break }
             val p = parser(z, path) ?: continue
             shown++
@@ -249,15 +263,15 @@ object OfficeHtml {
             var ref = ""; var t = ""; var s = -1; var v = ""; var inV = false; var inIs = false; var inIsT = false; val isTxt = StringBuilder()
             while (p.next() != XmlPullParser.END_DOCUMENT) {
                 when (p.eventType) {
-                    XmlPullParser.START_TAG -> when (p.name) {
-                        "row" -> { rowIdx = (p.getAttributeValue(null, "r")?.toIntOrNull() ?: (rowAuto + 1)) - 1; rowAuto = rowIdx + 1 }
-                        "c" -> { ref = p.getAttributeValue(null, "r").orEmpty(); t = p.getAttributeValue(null, "t").orEmpty(); s = p.getAttributeValue(null, "s")?.toIntOrNull() ?: -1; v = ""; isTxt.setLength(0) }
+                    XmlPullParser.START_TAG -> when (ln(p)) {
+                        "row" -> { rowIdx = (at(p, "r")?.toIntOrNull() ?: (rowAuto + 1)) - 1; rowAuto = rowIdx + 1 }
+                        "c" -> { ref = at(p, "r").orEmpty(); t = at(p, "t").orEmpty(); s = at(p, "s")?.toIntOrNull() ?: -1; v = ""; isTxt.setLength(0) }
                         "v" -> inV = true
                         "is" -> inIs = true
                         "t" -> if (inIs) inIsT = true
                     }
                     XmlPullParser.TEXT -> if (inV) v += p.text else if (inIsT) isTxt.append(p.text)
-                    XmlPullParser.END_TAG -> when (p.name) {
+                    XmlPullParser.END_TAG -> when (ln(p)) {
                         "v" -> inV = false
                         "t" -> inIsT = false
                         "is" -> inIs = false
@@ -278,6 +292,7 @@ object OfficeHtml {
             }
             renderGrid(out, sname, grid)
         }
+        if (shown == 0) out.append("<p>(Không đọc được trang tính nào trong tệp)</p>")
         out.append("<p class=\"note\">Bản xem nhanh: hiện giá trị ô, không có công thức, định dạng màu hay biểu đồ.</p>")
         return out.toString()
     }
