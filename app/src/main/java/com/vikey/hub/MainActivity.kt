@@ -1563,9 +1563,9 @@ class MainActivity : Activity() {
             }
             val at = maxOf(0, top.childCount - 1)
             pctV = tv(prefs.getInt("paneText", 100).toString() + "%", 12.5f, ui.gray, true).apply { setPadding(px(2), px(4), px(2), px(4)); minWidth = px(42); gravity = Gravity.CENTER }
-            top.addView(sz("A−", -10), at)
+            top.addView(sz("A−", -5), at)
             top.addView(pctV, at + 1)
-            top.addView(sz("A+", 10), at + 2)
+            top.addView(sz("A+", 5), at + 2)
         }
         val scroll = ScrollView(this)
         card.chat = scroll   // khung chat co giãn theo chỗ còn trống (bàn phím mở thì thu nhỏ), ô nhập và nút luôn hiện
