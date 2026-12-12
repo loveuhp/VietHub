@@ -671,6 +671,7 @@ object Mail {
                 if (!out.exists() || out.length() != p.bytes.size.toLong()) out.writeBytes(p.bytes)
                 files.add(MailFile(p.name, p.type, p.bytes.size.toLong(), out, p.inline, p.cid))
             }
+            if (files.any { !it.inline } && !File(dir, "attach1.idx").exists()) Thread { AttachIndex.build(app, uid, files) }.start()   // lập chỉ mục chữ trong tệp đính kèm để tìm theo nội dung
             return FullMail(f.html, f.text, files, hd.to, hd.cc) to null
         } catch (e: Exception) { return null to explain(e) }
     }

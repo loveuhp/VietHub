@@ -27,7 +27,7 @@ object AttachPreview {
 
     fun supported(f: Mail.MailFile) = (isImage(f) && f.size <= 25_000_000L) || isPdf(f) || OfficeHtml.supported(f.name, f.type, f.size) || (isText(f) && f.size <= 3_000_000L)
 
-    fun show(act: Activity, f: Mail.MailFile, onOpen: () -> Unit = {}, onSave: () -> Unit = {}) {
+    fun show(act: Activity, f: Mail.MailFile, onOpen: () -> Unit = {}, onSave: () -> Unit = {}, onShare: (() -> Unit)? = null) {
         val ui = Ui(act)
         val dlg = Dialog(act, android.R.style.Theme_DeviceDefault_NoActionBar)
         dlg.requestWindowFeature(Window.FEATURE_NO_TITLE)
@@ -37,7 +37,7 @@ object AttachPreview {
             text = f.name; textSize = 15f; setTextColor(ui.tx); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.MIDDLE
             setTypeface(null, android.graphics.Typeface.BOLD)
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        for ((label, fn) in listOf<Pair<String, () -> Unit>>("Mở" to onOpen, "Lưu" to onSave)) bar.addView(TextView(act).apply {
+        for ((label, fn) in listOfNotNull<Pair<String, () -> Unit>>("Mở" to onOpen, "Lưu" to onSave, onShare?.let { "Gửi" to it })) bar.addView(TextView(act).apply {
             text = label; textSize = 15f; setTextColor(ui.tabBlue); setTypeface(null, android.graphics.Typeface.BOLD)
             setPadding(ui.px(10), ui.px(6), ui.px(10), ui.px(6)); setOnClickListener { fn() }
         })

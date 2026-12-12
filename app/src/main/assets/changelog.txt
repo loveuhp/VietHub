@@ -1,3 +1,8 @@
+## Mới trong 1.153
+- Tìm theo nội dung tệp đính kèm: ở tab Mail gõ tên khách hoặc mã xe là ra thư có tệp xlsx, pptx, docx (và xls, ppt, doc, txt, csv) chứa chữ đó. Không phân biệt hoa thường và dấu tiếng Việt. Chỉ tìm trong thư đã tải đầy đủ về máy (đã mở xem hoặc bật tự tải thư đầy đủ); chỉ mục nằm trên máy, mỗi thư tối đa 150 KB chữ. Cài đặt > Tin nhắn > "Tìm theo nội dung tệp đính kèm" để lập lại chỉ mục.
+- Chia sẻ nhanh tệp đính kèm: giữ tệp trong thư, chọn "Gửi qua Zalo", "Gửi qua Messenger" hoặc "Chia sẻ…" để gửi thẳng, khỏi lưu về máy rồi mở lại. Khung xem trước tệp cũng có nút Gửi.
+- Tóm tắt bằng AI (tuỳ chọn, MẶC ĐỊNH TẮT): bật trong Cài đặt > Tin nhắn > "Tóm tắt bằng AI" và nhập khoá API của bạn. Khi bấm "✦ Tóm tắt" ở màn xem thư hoặc cuộc trò chuyện, nội dung đó mới được gửi tới dịch vụ AI (api.anthropic.com); có hộp hỏi đồng ý lần đầu. Khoá mã hoá bằng Keystore, không nằm trong file sao lưu. Không bật thì VietHub vẫn không gửi gì ra ngoài.
+
 ## Mới trong 1.152
 - Hộp thoại hội thoại trên điện thoại: lề 10dp như mức chung (trước là 12dp).
 - Thanh Tab (màn chính và Cài đặt) cách đáy 12dp như thanh Huỷ · Gửi và Quay lại · Trả lời; mọi thanh nổi cùng một mức.

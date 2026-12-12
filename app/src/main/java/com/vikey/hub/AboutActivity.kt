@@ -161,7 +161,7 @@ class AboutActivity : Activity() {
         info(R.drawable.ic_tab_apps, "Ứng dụng được gom", AppFilter.GROUPS.joinToString(" · ") { it.first })
         val on = Perm.enabled(this)
         info(R.drawable.ic_set_perm, "Quyền đọc thông báo", if (on) "Đã bật" else "Chưa bật: bật ở Cài đặt > Quyền", if (on) green else ui.orange)
-        info(R.drawable.ic_ab_lock, "Bảo mật dữ liệu", "Thông báo chỉ lưu trên máy, không gửi đi đâu. Mạng chỉ dùng để tải thư và kiểm tra cập nhật")
+        info(R.drawable.ic_ab_lock, "Bảo mật dữ liệu", "Thông báo chỉ lưu trên máy, không gửi đi đâu. Mạng chỉ dùng để tải thư và kiểm tra cập nhật; riêng Tóm tắt bằng AI (mặc định tắt, tự bật trong Cài đặt) chỉ gửi nội dung bạn bấm Tóm tắt")
         val maker = Build.MANUFACTURER.replaceFirstChar { it.uppercase() }
         val model = Build.MODEL.removePrefix(Build.MANUFACTURER).trim().ifEmpty { Build.MODEL }
         info(R.drawable.ic_ab_phone, "Thiết bị nhận diện", "$maker $model — Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")

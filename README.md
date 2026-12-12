@@ -1,8 +1,10 @@
-# VietHub by HuyArs 1.152 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
+# VietHub by HuyArs 1.153 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
 
 Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đẩy lên GitHub để Actions tự build APK.
 
-- Gom mọi thông báo (Zalo, Messenger, Telegram, SMS, email...) vào một danh sách duy nhất, lưu trên máy, không gửi đi đâu.
+- Gom mọi thông báo (Zalo, Messenger, Telegram, SMS, email...) vào một danh sách duy nhất, lưu trên máy, không gửi đi đâu (trừ Tóm tắt bằng AI: mặc định tắt, chỉ gửi nội dung bạn bấm Tóm tắt khi đã tự bật và nhập khoá API).
+- Tìm Mail theo cả chữ trong tệp đính kèm (Excel, PowerPoint, Word, văn bản): gõ tên khách hay mã xe là ra thư.
+- Chia sẻ nhanh tệp đính kèm: giữ tệp, chọn Gửi qua Zalo / Messenger / Chia sẻ…
 - Chỉ gom các ứng dụng cơ bản: Cuộc gọi, Tin nhắn, Facebook, TikTok, Zalo, Messenger, Telegram và các ứng dụng email (tạm thời chưa cho bật thêm ứng dụng khác).
 - Cập nhật OTA ngay trong app (Cài đặt > Cập nhật), lấy bản mới từ GitHub Releases của loveuhp/VietHub.
 - Gom theo ứng dụng: tên ứng dụng nổi bật, thông báo bên dưới, mới nhất ở trên cùng; đọc toàn bộ nội dung và trả lời nhanh.
@@ -18,6 +20,11 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 
 Lần đầu: mở VietHub -> chạm khung cam -> bật "VietHub" trong "Truy cập thông báo". Nếu Android 13+ chặn
 (cài ngoài CH Play): Cài đặt > Ứng dụng > VietHub > ⋮ > Cho phép cài đặt bị hạn chế.
+
+## Mới trong 1.153
+- Tìm theo nội dung tệp đính kèm: ở tab Mail gõ tên khách hoặc mã xe là ra thư có tệp xlsx, pptx, docx (và xls, ppt, doc, txt, csv) chứa chữ đó. Không phân biệt hoa thường và dấu tiếng Việt. Chỉ tìm trong thư đã tải đầy đủ về máy (đã mở xem hoặc bật tự tải thư đầy đủ); chỉ mục nằm trên máy, mỗi thư tối đa 150 KB chữ. Cài đặt > Tin nhắn > "Tìm theo nội dung tệp đính kèm" để lập lại chỉ mục.
+- Chia sẻ nhanh tệp đính kèm: giữ tệp trong thư, chọn "Gửi qua Zalo", "Gửi qua Messenger" hoặc "Chia sẻ…" để gửi thẳng, khỏi lưu về máy rồi mở lại. Khung xem trước tệp cũng có nút Gửi.
+- Tóm tắt bằng AI (tuỳ chọn, MẶC ĐỊNH TẮT): bật trong Cài đặt > Tin nhắn > "Tóm tắt bằng AI" và nhập khoá API của bạn. Khi bấm "✦ Tóm tắt" ở màn xem thư hoặc cuộc trò chuyện, nội dung đó mới được gửi tới dịch vụ AI (api.anthropic.com); có hộp hỏi đồng ý lần đầu. Khoá mã hoá bằng Keystore, không nằm trong file sao lưu. Không bật thì VietHub vẫn không gửi gì ra ngoài.
 
 ## Mới trong 1.152
 - Hộp thoại hội thoại trên điện thoại: lề 10dp như mức chung (trước là 12dp).

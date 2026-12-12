@@ -439,6 +439,7 @@ class MainActivity : Activity() {
         Mail.schedule(this)
         Mail.applyPush(this)
         Mail.syncAsync(this)
+        AttachIndex.backfill(this) { runOnUiThread { if (query.isNotEmpty()) refresh() } }   // lập chỉ mục chữ trong tệp đính kèm của thư đã tải về (nền, chạy một lần cho thư mới)
         if (Perm.enabled(this)) try {
             NotificationListenerService.requestRebind(ComponentName(this, HubListener::class.java))
         } catch (e: Exception) { }
@@ -1109,7 +1110,7 @@ class MainActivity : Activity() {
                 filter.startsWith("pkg:") -> n.pkg == filter.substring(4)
                 else -> n.pkg != Mail.PKG      // Tất cả và Ứng dụng: thư đã có tab Mail riêng nên không đẩy sang đây
             }
-            okFilter && (q.isEmpty() || Fmt.fold(n.title + " " + n.text + " " + n.app).contains(q))
+            okFilter && (q.isEmpty() || Fmt.fold(n.title + " " + n.text + " " + n.app).contains(q) || AttachIndex.matches(this, n, q))   // thư: tìm cả trong chữ của tệp đính kèm
         }.sortedByDescending { it.pinned }
         buildRows()
         actionBar?.visibility = if (filter == "mail" && Folders.current > 0) View.GONE else View.VISIBLE   // tránh "Xoá tất cả" nhầm thư Hộp thư đến
@@ -1248,7 +1249,7 @@ class MainActivity : Activity() {
             .filter { c -> c.items.any { it.id in ids } }
         if (filter == "mail" && Folders.current > 0 && Mail.isEws(this)) {
             val q = Fmt.fold(query)
-            val found = Folders.items.filter { q.isEmpty() || Fmt.fold(it.title + " " + it.text).contains(q) }
+            val found = Folders.items.filter { q.isEmpty() || Fmt.fold(it.title + " " + it.text).contains(q) || AttachIndex.matches(this, it, q) }
             rows = listOf<Row>(Row.Head(Mail.PKG, Mail.APP, found.size, 0, false, false)) + found.map { Row.Conv(Conversation(listOf(it)), true) }
             return
         }
@@ -1539,6 +1540,16 @@ class MainActivity : Activity() {
         top.addView(ImageView(this).apply { setImageDrawable(Icons.get(this@MainActivity, c.pkg)) }, LinearLayout.LayoutParams(px(32), px(32)))
         top.addView(tv(c.app, 13f, ui.gray, true).apply { setPadding(px(10), 0, 0, 0) }, LinearLayout.LayoutParams(0, WRAP, 1f))
         if (c.pinned) top.addView(tv("📌", 13f, ui.gray, false))
+        // Tóm tắt bằng AI (tuỳ chọn, mặc định tắt): bấm mới gửi nội dung cuộc trò chuyện này ra ngoài
+        if (AiSummary.enabled(this)) top.addView(tv("✦ Tóm tắt", 13f, ui.blue, true).apply {
+            setPadding(px(10), px(4), px(6), px(4))
+            setOnClickListener {
+                val txt = c.items.sortedBy { it.time }.joinToString("\n") { m ->
+                    (if (m.out) "Tôi" else m.title.ifBlank { m.app }) + ": " + (if (c.pkg == Mail.PKG && m.full.isNotBlank()) m.full else m.text.ifBlank { m.full })
+                }
+                AiSummary.run(this@MainActivity, ui, if (c.pkg == Mail.PKG) "chuỗi thư" else "cuộc trò chuyện " + c.app, txt)
+            }
+        })
         if (inPane) top.addView(tv("✕", 18f, ui.gray, true).apply {
             setPadding(px(14), px(4), px(4), px(4)); contentDescription = "Đóng"; setOnClickListener { dlg.dismiss() }
         })

@@ -480,7 +480,18 @@ class SettingsActivity : Activity() {
         val sigRow = row("Chữ ký", "Chữ ký HTML hoặc Plain, chèn được ảnh. Dùng cho thư mới, trả lời và chuyển tiếp.", tv("›", 22f, ui.gray, false)) {
             startActivity(android.content.Intent(this, MailComposeActivity::class.java).putExtra("mode", "sign"))
         }
-        addCard(popRow, exRow, optRow, syncRow, sigRow)
+        val idxRow = row("Tìm theo nội dung tệp đính kèm",
+            "Gõ tên khách hay mã xe ở ô tìm Mail là ra thư có tệp Excel, PowerPoint, Word chứa chữ đó. Chỉ tìm trong thư đã tải đầy đủ về máy. Chạm để lập lại chỉ mục.",
+            tv("Đã bật", 15f, ui.green, true)) {
+            AttachIndex.clear(this)
+            AttachIndex.backfill(this)
+            toast("Đang lập lại chỉ mục ở nền. Thư mới mở xem sẽ tự được thêm vào.")
+        }
+        addCard(popRow, exRow, optRow, syncRow, sigRow, idxRow)
+        content.addView(header("Tóm tắt bằng AI (tuỳ chọn)"))
+        addCard(row("Tóm tắt thư và chuỗi chat",
+            "Mặc định TẮT. Khi bật và bấm Tóm tắt, nội dung thư hoặc đoạn chat đó được gửi tới dịch vụ AI (Anthropic) bằng khoá API của bạn; khác với phần còn lại của VietHub là lưu trên máy.",
+            tv(if (AiSummary.enabled(this)) "Đang bật" else "Tắt", 15f, if (AiSummary.enabled(this)) ui.orange else ui.gray, true)) { showAiSetup() })
         content.addView(header("Tin nhắn"))
         addCard(
             sw("Gạt thông báo gốc = đã đọc", "Khi bạn gạt thông báo khỏi thanh trạng thái, bản trong VietHub cũng thành đã đọc.", "swipeRead", true),
@@ -1024,6 +1035,33 @@ class SettingsActivity : Activity() {
     }
 
     private fun theme() = if (ui.dark) AlertDialog.THEME_DEVICE_DEFAULT_DARK else AlertDialog.THEME_DEVICE_DEFAULT_LIGHT
+
+    /** Cài đặt Tóm tắt bằng AI: khoá API + công tắc. Tắt công tắc hoặc xoá khoá thì VietHub không gửi gì ra ngoài. */
+    private fun showAiSetup() {
+        val form = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(20), px(8), px(20), px(8)) }
+        form.addView(tv("Khi bật, nút “Tóm tắt” hiện ở màn xem thư và cuộc trò chuyện. Chỉ nội dung bạn bấm Tóm tắt mới được gửi tới api.anthropic.com, mỗi lần một thư hoặc một đoạn chat; tệp đính kèm không gửi. VietHub không tự gửi gì khi bạn không bấm.", 12.5f, ui.gray, false).apply { setPadding(0, px(6), 0, px(6)) })
+        form.addView(tv("Khoá API (tạo ở console.anthropic.com)", 12.5f, ui.gray, false).apply { setPadding(0, px(10), 0, px(3)) })
+        val et = android.widget.EditText(this).apply {
+            hint = if (AiSummary.hasKey(this@SettingsActivity)) "Đã lưu khoá. Nhập khoá mới để thay, để trống để giữ" else "sk-ant-..."
+            textSize = 15f; setTextColor(ui.tx); setHintTextColor(ui.gray)
+            background = ui.round(ui.segBg, 12); setPadding(px(12), px(9), px(12), px(9)); setSingleLine()
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        form.addView(et, LinearLayout.LayoutParams(MATCH, WRAP))
+        val on = android.widget.Switch(this).apply { text = "Bật Tóm tắt bằng AI"; isChecked = AiSummary.isOn(this@SettingsActivity); setTextColor(ui.tx); textSize = 15f; setPadding(0, px(14), 0, px(6)) }
+        form.addView(on)
+        form.addView(tv("Khoá được mã hoá bằng Android Keystore trên máy này và không nằm trong file sao lưu.", 12f, ui.gray, false).apply { setPadding(0, px(4), 0, px(2)) })
+        val dlg = AlertDialog.Builder(this, theme()).setTitle("Tóm tắt bằng AI").setView(ScrollView(this).apply { addView(form) })
+            .setPositiveButton("Lưu", null).setNeutralButton("Xoá khoá", null).setNegativeButton("Đóng", null).show()
+        dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val k = et.text.toString().trim()
+            if (k.isNotEmpty()) AiSummary.saveKey(this, k)
+            if (on.isChecked && !AiSummary.hasKey(this)) { toast("Hãy nhập khoá API trước khi bật."); return@setOnClickListener }
+            AiSummary.setEnabled(this, on.isChecked)
+            dlg.dismiss(); render()
+        }
+        dlg.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener { AiSummary.saveKey(this, ""); dlg.dismiss(); render(); toast("Đã xoá khoá API và tắt Tóm tắt bằng AI.") }
+    }
 
     private fun showChangelog() {
         val text = try { assets.open("changelog.txt").bufferedReader().use { it.readText() } } catch (e: Exception) { "" }

@@ -96,6 +96,7 @@ class MailReader(private val act: Activity, private val id: Long, private val em
     private lateinit var attRow: LinearLayout
     private lateinit var fmtBtn: TextView
     private lateinit var layBtn: TextView
+    private lateinit var aiBtn: TextView
     private lateinit var toLine: TextView
     private lateinit var ccLine: TextView
     private lateinit var toRow: LinearLayout
@@ -199,7 +200,17 @@ class MailReader(private val act: Activity, private val id: Long, private val em
         fmtBtn = pill().apply { setOnClickListener { full?.let { plainMode = !plainMode; render(it) } } }
         layBtn = pill().apply { setOnClickListener { full?.let { pcMode = !pcMode; render(it) } } }
         pills.addView(fmtBtn, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = px(8) })
-        pills.addView(layBtn)
+        pills.addView(layBtn, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = px(8) })
+        // Tóm tắt bằng AI: chỉ hiện khi bạn đã bật và nhập khoá API trong Cài đặt (nội dung thư được gửi ra ngoài khi bấm)
+        aiBtn = pill().apply {
+            text = "✦ Tóm tắt"
+            setOnClickListener {
+                val m = full ?: return@setOnClickListener
+                val body = m.text.ifBlank { android.text.Html.fromHtml(m.html, android.text.Html.FROM_HTML_MODE_LEGACY).toString() }
+                AiSummary.run(act, ui, "thư", "Từ: " + item.title + "\nTiêu đề: " + subject + "\n\n" + body)
+            }
+        }
+        pills.addView(aiBtn)
         if (embedded) {
             // chỉnh cỡ chữ (chỉ ở khung phải của máy gập)
             fun sizeBtn(t: String, d: Int) = tv(t, 12.5f, ui.blue, true).apply {
@@ -407,6 +418,7 @@ class MailReader(private val act: Activity, private val id: Long, private val em
         fmtBtn.visibility = if (m.html.isNotBlank()) View.VISIBLE else View.GONE
         fmtBtn.text = "Dạng: " + (if (asHtml) "HTML" else "Plain") + "  ⇄"
         layBtn.visibility = View.VISIBLE
+        aiBtn.visibility = if (AiSummary.enabled(this)) View.VISIBLE else View.GONE
         layBtn.text = "Bố cục: " + (if (pcMode) "Máy tính" else "Điện thoại") + "  ⇄"
     }
 
@@ -429,14 +441,19 @@ class MailReader(private val act: Activity, private val id: Long, private val em
                 setCompoundDrawablesRelativeWithIntrinsicBounds(FileIcons.drawable(f.name, f.type, px(22)), null, null, null)
                 compoundDrawablePadding = px(8)
                 // chạm = xem trước (không xem trước được thì mở bằng ứng dụng ngoài); giữ = menu Mở / Lưu
-                setOnClickListener { if (AttachPreview.supported(f)) AttachPreview.show(act, f, { open(f) }, { save(f) }) else open(f) }
+                setOnClickListener { if (AttachPreview.supported(f)) AttachPreview.show(act, f, { open(f) }, { save(f) }, { shareMenu(f) }) else open(f) }
                 setOnLongClickListener {
+                    // giữ = menu: Xem trước · Gửi Zalo · Gửi Messenger · Chia sẻ… · Mở bằng ứng dụng khác · Lưu vào máy (gửi thẳng, khỏi lưu về máy rồi mở lại)
                     val canPrev = AttachPreview.supported(f)
+                    val acts = ArrayList<Pair<String, () -> Unit>>()
+                    if (canPrev) acts.add("Xem trước" to { AttachPreview.show(act, f, { open(f) }, { save(f) }, { shareMenu(f) }) })
+                    acts.add("Gửi qua Zalo" to { share(f, "com.zing.zalo") })
+                    acts.add("Gửi qua Messenger" to { share(f, "com.facebook.orca") })
+                    acts.add("Chia sẻ…" to { share(f, null) })
+                    acts.add("Mở bằng ứng dụng khác" to { open(f) })
+                    acts.add("Lưu vào máy…" to { save(f) })
                     AlertDialog.Builder(act, theme()).setTitle(f.name)
-                        .setItems(if (canPrev) arrayOf("Xem trước", "Mở bằng ứng dụng khác", "Lưu vào máy…") else arrayOf("Mở bằng ứng dụng khác", "Lưu vào máy…")) { _, which ->
-                            val w = if (canPrev) which else which + 1
-                            when (w) { 0 -> AttachPreview.show(act, f, { open(f) }, { save(f) }); 1 -> open(f); else -> save(f) }
-                        }.show()
+                        .setItems(acts.map { it.first }.toTypedArray()) { _, which -> acts[which].second() }.show()
                     true
                 }
             }
@@ -482,6 +499,26 @@ class MailReader(private val act: Activity, private val id: Long, private val em
         try {
             startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(MailFiles.uri(this, f.file), mime(f)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
         } catch (e: Exception) { Toast.makeText(this, "Không có ứng dụng nào mở được tệp này. Hãy bấm Lưu.", Toast.LENGTH_LONG).show() }
+    }
+
+    /** Gửi thẳng tệp đính kèm sang ứng dụng khác (Zalo, Messenger...) qua nút chia sẻ của Android; không cần lưu về máy rồi mở lại. */
+    private fun share(f: Mail.MailFile, pkg: String?) {
+        val send = Intent(Intent.ACTION_SEND).setType(mime(f)).putExtra(Intent.EXTRA_STREAM, MailFiles.uri(this, f.file))
+            .putExtra(Intent.EXTRA_SUBJECT, f.name).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        if (pkg != null) {
+            try { startActivity(Intent(send).setPackage(pkg)); return } catch (e: Exception) {
+                Toast.makeText(this, "Không mở được ứng dụng này (chưa cài?). Hãy chọn ứng dụng khác.", Toast.LENGTH_SHORT).show()
+            }
+        }
+        try { startActivity(Intent.createChooser(send, "Gửi tệp qua").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
+        catch (e: Exception) { Toast.makeText(this, "Không có ứng dụng nào nhận được tệp này", Toast.LENGTH_SHORT).show() }
+    }
+
+    /** Hộp chọn nơi gửi, dùng cho nút Gửi trong khung xem trước. */
+    private fun shareMenu(f: Mail.MailFile) {
+        val names = arrayOf("Zalo", "Messenger", "Ứng dụng khác…")
+        AlertDialog.Builder(act, theme()).setTitle("Gửi " + f.name)
+            .setItems(names) { _, w -> share(f, when (w) { 0 -> "com.zing.zalo"; 1 -> "com.facebook.orca"; else -> null }) }.show()
     }
 
     private fun save(f: Mail.MailFile) {
