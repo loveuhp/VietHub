@@ -128,7 +128,7 @@ class MailComposeActivity : Activity() {
         ui = Ui(this)
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         val id = intent.getLongExtra("id", -1L)
-        val item = NotifStore.snapshot(this).firstOrNull { it.id == id }
+        val item = NotifStore.snapshot(this).firstOrNull { it.id == id } ?: Folders.find(id)
         sign = intent.getStringExtra("mode") == "sign"
         isNew = intent.getStringExtra("mode") == "new"
         if (!sign && !isNew && (item == null || !item.key.startsWith("mail:"))) { finish(); return }

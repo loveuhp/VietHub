@@ -1,5 +1,8 @@
+## Mới trong 1.139
+- Cập nhật mã nguồn từ VietHub-v1_138.zip.
+
 ## Mới trong 1.138
-- Cập nhật mã nguồn từ VietHub-v1_137.zip.
+- Menu thư mục bo góc nổi khối có biểu tượng; thư của mọi thư mục hiện ngay trên màn hình chính như Hộp thư đến.
 
 ## Mới trong 1.137
 - Exchange: chạm tiêu đề Mail để chọn Hộp thư đến, Nháp, Đang gửi, Đã gửi, Lưu trữ, Thùng rác; nhấn giữ thư để chuyển thư mục.

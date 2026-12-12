@@ -1112,6 +1112,7 @@ class MainActivity : Activity() {
             okFilter && (q.isEmpty() || Fmt.fold(n.title + " " + n.text + " " + n.app).contains(q))
         }.sortedByDescending { it.pinned }
         buildRows()
+        actionBar?.visibility = if (filter == "mail" && Folders.current > 0) View.GONE else View.VISIBLE   // tránh "Xoá tất cả" nhầm thư Hộp thư đến
 
         lastUnread = unread
         styleTabs(unread)
@@ -1245,6 +1246,12 @@ class MainActivity : Activity() {
         val convs = snap.groupBy { it.conv }.values
             .map { Conversation(it.sortedByDescending { n -> n.time }) }
             .filter { c -> c.items.any { it.id in ids } }
+        if (filter == "mail" && Folders.current > 0 && Mail.isEws(this)) {
+            val q = Fmt.fold(query)
+            val found = Folders.items.filter { q.isEmpty() || Fmt.fold(it.title + " " + it.text).contains(q) }
+            rows = listOf<Row>(Row.Head(Mail.PKG, Mail.APP, found.size, 0, false, false)) + found.map { Row.Conv(Conversation(listOf(it)), true) }
+            return
+        }
         val byPin = compareByDescending<Conversation> { it.pinned }.thenByDescending { it.time }
         if (filter == "apps") {
             val pinnedA = prefs.getStringSet("pinnedApps", null) ?: emptySet()
@@ -1284,6 +1291,8 @@ class MainActivity : Activity() {
         when (r) {
             is Row.Conv -> {
                 // thư: mở thẳng màn hình đọc thư đầy đủ, không qua hộp thoại trung gian
+                val first = r.c.items[0]
+                if (first.key.startsWith("outbox:")) { Folders.outboxDialog(this, first) { refresh() }; return }
                 val mail = if (r.c.pkg == Mail.PKG) r.c.items.filter { !it.out && it.key.startsWith("mail:") }.maxWithOrNull(compareBy<NotifStore.Item>({ !it.read }, { it.time })) else null
                 if (mail != null && wide && detail != null) showMail(mail, r.c)
                 else if (mail != null) startActivity(Intent(this, MailViewActivity::class.java).putExtra("id", mail.id)) else showConversation(r.c)
@@ -1291,8 +1300,13 @@ class MainActivity : Activity() {
             is Row.More -> { if (!expanded.remove(r.pkg)) expanded.add(r.pkg); refresh() }
             is Row.App -> changeTab("pkg:" + r.pkg, 1)
             is Row.Head -> if (r.pkg == Mail.PKG && Mail.isEws(this)) {
-                AlertDialog.Builder(this).setTitle("Thư mục")
-                    .setItems(Folders.names) { _, i -> if (i > 0) startActivity(Intent(this, FolderActivity::class.java).putExtra("i", i)) }.show()
+                val anchor: View = list.getChildAt(rows.indexOf(r) + list.headerViewsCount - list.firstVisiblePosition) ?: list
+                Folders.menu(this, ui, anchor, Folders.names.indices.toList()) { i ->
+                    Folders.current = i
+                    if (filter != "mail") { filter = "mail"; refresh() }
+                    Folders.load(this) { refresh() }
+                    list.setSelection(0)
+                }
             } else {
                 val set = HashSet(prefs.getStringSet("collapsed", emptySet()) ?: emptySet())
                 if (!set.remove(r.pkg)) set.add(r.pkg)
@@ -1304,7 +1318,11 @@ class MainActivity : Activity() {
 
     private fun onRowLong(r: Row) {
         when (r) {
-            is Row.Conv -> showConvMenu(r.c)
+            is Row.Conv -> {
+                val first = r.c.items[0]
+                if (first.id > -1000L) showConvMenu(r.c)
+                else if (first.key.startsWith("mail:")) Folders.move(this, ui, list.getChildAt(rows.indexOf(r) + list.headerViewsCount - list.firstVisiblePosition) ?: list, first) { refresh() }
+            }
             is Row.Head -> showGroupMenu(r)
             is Row.More -> {}
             is Row.App -> showGroupMenu(Row.Head(r.pkg, r.app, r.total, r.unread, false, r.pinned))
@@ -2081,11 +2099,11 @@ class MainActivity : Activity() {
                     val h = (cv?.tag as? HeadHolder) ?: HeadHolder()
                     placeCard(i, h.gap, h.root, null)
                     h.icon.setImageDrawable(Icons.get(this@MainActivity, r.pkg))
-                    h.name.text = (if (r.pinned) "📌 ${r.app}" else r.app) + (if (r.pkg == Mail.PKG && Mail.isEws(this@MainActivity)) " - " + Folders.names[0] else "")
+                    h.name.text = (if (r.pinned) "📌 ${r.app}" else r.app) + (if (r.pkg == Mail.PKG && Mail.isEws(this@MainActivity)) " - " + Folders.names[if (filter == "mail") Folders.current else 0] else "")
                     if (r.pkg == Mail.PKG) {
                         val l1 = mailSub1()
                         h.sub.text = l1; h.sub.visibility = if (l1.isBlank()) View.GONE else View.VISIBLE
-                        h.sub2.text = mailSub2("${r.total} mục"); h.sub2.visibility = View.VISIBLE
+                        h.sub2.text = mailSub2(if (filter == "mail" && Folders.loading) "đang tải…" else "${r.total} mục"); h.sub2.visibility = View.VISIBLE
                     } else {
                         h.sub.text = "${r.total} mục"; h.sub.visibility = View.VISIBLE; h.sub2.visibility = View.GONE
                     }

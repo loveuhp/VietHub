@@ -1,2 +1,2 @@
-## Mới trong 1.138
-- Cập nhật mã nguồn từ VietHub-v1_137.zip.
+## Mới trong 1.139
+- Cập nhật mã nguồn từ VietHub-v1_138.zip.

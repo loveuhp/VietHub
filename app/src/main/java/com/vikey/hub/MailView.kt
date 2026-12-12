@@ -49,7 +49,7 @@ class MailViewActivity : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         val id = intent.getLongExtra("id", -1L)
-        val item = NotifStore.snapshot(this).firstOrNull { it.id == id }
+        val item = NotifStore.snapshot(this).firstOrNull { it.id == id } ?: Folders.find(id)
         if (item == null || !item.key.startsWith("mail:")) { finish(); return }
         val r = MailReader(this, id, false) { finish() }
         reader = r
@@ -117,7 +117,7 @@ class MailReader(private val act: Activity, private val id: Long, private val em
     private fun pill() = tv("", if (embedded) 12.5f else 13.5f, ui.blue, true).apply { setPadding(px(if (embedded) 10 else 12), px(if (embedded) 5 else 7), px(if (embedded) 10 else 12), px(if (embedded) 5 else 7)); background = ui.round(ui.segBg, 14); visibility = View.GONE }
 
     private fun build(): View {
-        val item = NotifStore.snapshot(this).firstOrNull { it.id == id }
+        val item = NotifStore.snapshot(this).firstOrNull { it.id == id } ?: Folders.find(id)
         if (item == null || !item.key.startsWith("mail:")) { act.runOnUiThread { onBack() }; return View(this) }
         NotifStore.markRead(this, listOf(id))
         val uid = item.key.removePrefix("mail:")
