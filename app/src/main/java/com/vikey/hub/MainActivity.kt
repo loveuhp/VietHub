@@ -647,7 +647,7 @@ class MainActivity : Activity() {
             tabBgs.add(cell); tabIcons.add(ic); tabLabels.add(lb)
             tabBar.addView(cell, LinearLayout.LayoutParams(0, WRAP, 1f))
         }
-        outer.addView(tabBox, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM).apply { setMargins(ui.barSide, 0, ui.barSide, px(14)) })
+        outer.addView(tabBox, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM).apply { setMargins(ui.barSide, 0, ui.barSide, px(12)) })
 
         // Nút nổi "New Mail" (chỉ ở tab Mail), nằm ngay trên thanh Tab
         val fabColor = if (ui.dark) ui.tabGray else 0xFF0A58CA.toInt()   // nền tối: giống thanh Tab
@@ -741,7 +741,7 @@ class MainActivity : Activity() {
         }
         split.addView(grip, LinearLayout.LayoutParams(px(14), MATCH).apply { leftMargin = -px(10) })   // chồng lên lề phải của danh sách: khe giữa hai khung chỉ còn ~14dp
         val right = FrameLayout(this)
-        right.addView(det, FrameLayout.LayoutParams(MATCH, MATCH).apply { setMargins(0, px(12), ui.edge, ui.edge) })   // lề phải và đáy bằng đúng mức lề chung
+        right.addView(det, FrameLayout.LayoutParams(MATCH, MATCH).apply { setMargins(0, px(6), ui.edge, ui.edge) })   // lề phải và đáy bằng mức lề chung; đỉnh 6dp để thẻ đầu thư (cách thêm 6dp) ngang hàng biểu tượng VietHub bên trái (12dp)
         split.addView(right, LinearLayout.LayoutParams(0, MATCH, 1f))
         return split
     }
@@ -1721,7 +1721,7 @@ class MainActivity : Activity() {
         } else {
             // Cửa sổ phủ kín màn hình, thẻ nằm sát đáy. Khi bàn phím mở, đẩy cả thẻ lên trên bàn phím
             // (khung chat tự thu nhỏ) để không có gì bị bàn phím đè; chạm vùng trống để đóng.
-            val basePad = px(12)
+            val basePad = ui.edge
             val root = FrameLayout(this).apply {
                 setPadding(basePad, basePad, basePad, basePad)
                 setOnClickListener { dlg.dismiss() }

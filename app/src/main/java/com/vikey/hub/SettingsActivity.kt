@@ -88,7 +88,7 @@ class SettingsActivity : Activity() {
         root.addView(pagesBox, LinearLayout.LayoutParams(MATCH, 0, 1f))
         val outer = FrameLayout(this).apply { setBackgroundColor(ui.bg) }
         outer.addView(root, FrameLayout.LayoutParams(MATCH, MATCH))
-        outer.addView(buildTabs(), FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM).apply { setMargins(ui.barSide, 0, ui.barSide, px(14)) })
+        outer.addView(buildTabs(), FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM).apply { setMargins(ui.barSide, 0, ui.barSide, px(12)) })
         setContentView(ui.centered(outer, 640))
 
         pos = (b?.getInt("tab", 0) ?: 0).coerceIn(0, tabNames.size - 1).toFloat()

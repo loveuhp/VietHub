@@ -331,16 +331,16 @@ class MailReader(private val act: Activity, private val id: Long, private val em
     private fun emailMenu(addr: String) {
         if (addr.isBlank()) return
         val card = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(0, px(6), 0, px(6))
-            // giống thanh Tab: thẻ bo tròn, viền sáng khi nền tối, đổ bóng 10
-            background = ui.round(ui.cardBg, 18).apply { if (ui.dark) setStroke(Math.max(1, px(1)), 0x55FFFFFF) }
+            orientation = LinearLayout.VERTICAL; setPadding(px(8), px(8), px(8), px(8))
+            // cùng kiểu menu thư mục / nhấn giữ: bo 24, đệm 8, viền sáng khi nền tối, đổ bóng 10
+            background = ui.round(ui.cardBg, 24).apply { if (ui.dark) setStroke(Math.max(1, px(1)), 0x55FFFFFF) }
             elevation = px(10).toFloat()
         }
         val pad = px(16)   // chừa chỗ cho bóng đổ nằm trong cửa sổ popup
         val holder = android.widget.FrameLayout(this).apply { clipChildren = false; clipToPadding = false; setPadding(pad, pad, pad, pad); addView(card) }
         var pop: android.widget.PopupWindow? = null
-        fun row(label: String, f: () -> Unit) = tv(label, 15f, ui.tx, false).apply {
-            setPadding(px(18), px(11), px(24), px(11)); minWidth = px(170)
+        fun row(label: String, f: () -> Unit) = tv(label, 16f, ui.tx, false).apply {
+            setPadding(px(14), px(12), px(14), px(12)); minWidth = px(200)
             setOnClickListener { pop?.dismiss(); f() }
         }
         card.addView(row("Sao chép email") {
@@ -360,7 +360,7 @@ class MailReader(private val act: Activity, private val id: Long, private val em
         val dm = resources.displayMetrics
         val w = holder.measuredWidth
         val h = holder.measuredHeight
-        val m = px(8)
+        val m = ui.edge
         val x = (touchX - w / 2f).toInt().coerceIn(0, maxOf(0, dm.widthPixels - w))
         var y = touchY.toInt() + px(6)
         if (y + h > dm.heightPixels - m) y = (touchY - h - px(6)).toInt().coerceAtLeast(0)
