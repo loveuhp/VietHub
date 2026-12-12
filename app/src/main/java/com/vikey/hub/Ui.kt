@@ -16,10 +16,13 @@ class Ui(private val ctx: Context) {
     private val d = ctx.resources.displayMetrics.density
     fun px(v: Int) = (v * d).toInt()
 
-    companion object { const val CARD_R = 24; const val EDGE = 10 }
+    companion object { const val CARD_R = 24; const val EDGE = 10; const val R_SM = 12; const val R_MD = 18; const val R_LG = 24; const val BAR_SIDE = 16 }
 
     /** MỘT mức lề ngang duy nhất (10dp) cho mọi khối nội dung: danh sách, đầu thư, thanh công cụ, tệp đính kèm, khung thư, khung phải của máy gập. */
     val edge: Int get() = px(EDGE)
+
+    /** Lề ngang của các thanh nổi (Tab, Huỷ·Gửi, Quay lại·Trả lời): 16dp. Bo góc chỉ dùng 3 mức: R_SM 12 (nút, ô nhỏ), R_MD 18 (khối nội dung), R_LG 24 (khung lớn). */
+    val barSide: Int get() = px(BAR_SIDE)
 
     /** 0 theo hệ thống, 1 luôn sáng, 2 luôn tối. */
     val dark: Boolean get() = when (prefs.getInt("appTheme", 0)) {

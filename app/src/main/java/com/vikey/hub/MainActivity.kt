@@ -551,7 +551,7 @@ class MainActivity : Activity() {
 
         val search = EditText(this).apply {
             searchBox = this; hint = "Tìm thông báo"; textSize = 15f; setTextColor(ui.tx); setHintTextColor(ui.gray)
-            background = ui.round(ui.cardBg, 22); elevation = px(2).toFloat(); setPadding(px(18), px(10), px(18), px(10)); setSingleLine(true)
+            background = ui.round(ui.cardBg, 24); elevation = px(2).toFloat(); setPadding(px(18), px(10), px(18), px(10)); setSingleLine(true)
             addTextChangedListener(object : TextWatcher {
                 override fun afterTextChanged(s: Editable?) { query = s?.toString().orEmpty().trim(); refresh() }
                 override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
@@ -606,7 +606,7 @@ class MainActivity : Activity() {
         frame.addView(pullHint, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.TOP))
         frame.addView(list, FrameLayout.LayoutParams(MATCH, MATCH))
         frame.addView(empty, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.CENTER))
-        root.addView(frame, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { setMargins(ui.edge, px(6), ui.edge, px(0)) })
+        root.addView(frame, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { setMargins(ui.edge, px(6), ui.edge, if (wide) ui.edge else 0) })
         outer.addView(root, FrameLayout.LayoutParams(MATCH, MATCH))
 
         // Thanh tab nổi ở đáy: Tất cả / Chưa đọc / Ghim / Ứng dụng
@@ -628,14 +628,14 @@ class MainActivity : Activity() {
             iconBox.addView(ic, FrameLayout.LayoutParams(px(26), px(26), Gravity.CENTER))
             if (i == 1) {
                 unreadBadge = tv("", 10f, Color.WHITE, true).apply {
-                    gravity = Gravity.CENTER; background = ui.round(ui.red, 9); setPadding(px(5), 0, px(5), 0)
+                    gravity = Gravity.CENTER; background = ui.round(ui.red, 12); setPadding(px(5), 0, px(5), 0)
                     minWidth = px(18); maxLines = 1; visibility = View.GONE
                 }
                 iconBox.addView(unreadBadge, FrameLayout.LayoutParams(WRAP, px(18), Gravity.TOP or Gravity.END).apply { rightMargin = px(2) })
             }
             if (i == 2) {
                 mailBadge = tv("", 10f, Color.WHITE, true).apply {
-                    gravity = Gravity.CENTER; background = ui.round(ui.red, 9); setPadding(px(5), 0, px(5), 0)
+                    gravity = Gravity.CENTER; background = ui.round(ui.red, 12); setPadding(px(5), 0, px(5), 0)
                     minWidth = px(18); maxLines = 1; visibility = View.GONE
                 }
                 iconBox.addView(mailBadge, FrameLayout.LayoutParams(WRAP, px(18), Gravity.TOP or Gravity.END).apply { rightMargin = px(2) })
@@ -647,13 +647,13 @@ class MainActivity : Activity() {
             tabBgs.add(cell); tabIcons.add(ic); tabLabels.add(lb)
             tabBar.addView(cell, LinearLayout.LayoutParams(0, WRAP, 1f))
         }
-        outer.addView(tabBox, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM).apply { setMargins(px(22), 0, px(22), px(14)) })
+        outer.addView(tabBox, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM).apply { setMargins(ui.barSide, 0, ui.barSide, px(14)) })
 
         // Nút nổi "New Mail" (chỉ ở tab Mail), nằm ngay trên thanh Tab
         val fabColor = if (ui.dark) ui.tabGray else 0xFF0A58CA.toInt()   // nền tối: giống thanh Tab
         newMailBtn = LinearLayout(this).apply {
             gravity = Gravity.CENTER; setPadding(px(16), 0, px(18), 0); elevation = px(10).toFloat()
-            background = if (ui.dark) ui.tabBarBg() else ui.round(0xFFD6EBFF.toInt(), 23); visibility = View.GONE; contentDescription = "New Mail"
+            background = if (ui.dark) ui.tabBarBg() else ui.round(0xFFD6EBFF.toInt(), 24); visibility = View.GONE; contentDescription = "New Mail"
             addView(android.widget.ImageView(context).apply { setImageResource(R.drawable.ic_btn_new_mail); setColorFilter(fabColor) }, LinearLayout.LayoutParams(px(22), px(22)))
             addView(android.widget.TextView(context).apply { text = "New Mail"; textSize = 14f; setTextColor(fabColor); setTypeface(null, android.graphics.Typeface.BOLD) },
                 LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = px(7) })
@@ -662,7 +662,7 @@ class MainActivity : Activity() {
                 else android.widget.Toast.makeText(context, "Chưa cài đặt gửi thư. Vào Cài đặt > Hộp thư.", android.widget.Toast.LENGTH_LONG).show()
             }
         }
-        val fabLp = FrameLayout.LayoutParams(WRAP, px(46), Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, px(22), px(86)) }
+        val fabLp = FrameLayout.LayoutParams(WRAP, px(46), Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, ui.barSide, px(86)) }
         outer.addView(newMailBtn, fabLp)
         // Nút nổi "Mail chưa đọc": đối xứng bên trái, bấm để lọc / bấm lại để xem tất cả
         unreadMailBtn = LinearLayout(this).apply {
@@ -671,7 +671,7 @@ class MainActivity : Activity() {
             addView(tv("Chưa đọc", 14f, fabColor, true), LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = px(7) })
             setOnClickListener { mailUnreadOnly = !mailUnreadOnly; refresh(); list.setSelection(0) }
         }
-        val leftLp = FrameLayout.LayoutParams(WRAP, px(46), Gravity.BOTTOM or Gravity.START).apply { setMargins(px(22), 0, 0, px(86)) }
+        val leftLp = FrameLayout.LayoutParams(WRAP, px(46), Gravity.BOTTOM or Gravity.START).apply { setMargins(ui.barSide, 0, 0, px(86)) }
         outer.addView(unreadMailBtn, leftLp)
         tabBox.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
             val m = bottom - top + px(24)
@@ -996,7 +996,7 @@ class MainActivity : Activity() {
         if (cell.width == 0) return
         val lp = indicator.layoutParams as FrameLayout.LayoutParams
         if (lp.width != cell.width || lp.height != cell.height) { lp.width = cell.width; lp.height = cell.height; indicator.layoutParams = lp }
-        indicator.background = ui.round((((if (ui.dark) 0x33 else 0x1F) shl 24) or (ui.blue and 0xFFFFFF)), 22)
+        indicator.background = ui.round((((if (ui.dark) 0x33 else 0x1F) shl 24) or (ui.blue and 0xFFFFFF)), 24)
         val x = cell.left.toFloat()
         indicator.animate().cancel()
         if (animate) indicator.animate().translationX(x).setDuration(420).setInterpolator(OvershootInterpolator(2.2f)).start()
@@ -1095,7 +1095,7 @@ class MainActivity : Activity() {
         list.setPadding(0, 0, 0, px(if (filter == "mail") 164 else 100))   // chừa chỗ để hai nút nổi không che thư cuối
         val fg = if (ui.dark) (if (mailUnreadOnly) ui.tabBlue else ui.tabGray) else if (mailUnreadOnly) Color.WHITE else 0xFF0A58CA.toInt()
         unreadMailBtn.background = if (ui.dark) ui.tabBarBg().apply { if (mailUnreadOnly) setColor(0xFF1B2C48.toInt()) }
-            else ui.round(if (mailUnreadOnly) 0xFF0A58CA.toInt() else 0xFFD6EBFF.toInt(), 23)
+            else ui.round(if (mailUnreadOnly) 0xFF0A58CA.toInt() else 0xFFD6EBFF.toInt(), 24)
         (unreadMailBtn.getChildAt(0) as ImageView).setColorFilter(fg)
         (unreadMailBtn.getChildAt(1) as android.widget.TextView).setTextColor(fg)
         if (filter.startsWith("pkg:") && !byApp.containsKey(filter.substring(4))) filter = "apps"
@@ -1378,7 +1378,7 @@ class MainActivity : Activity() {
         }
         val maxW = ((if (wide && paneW > 0) paneW else resources.displayMetrics.widthPixels) * 0.74f).toInt()
         val t = tv(text, 15f * paneScale(), if (out) Color.WHITE else ui.tx, false).apply {
-            background = ui.round(if (out) ui.blue else ui.segBg, 16)
+            background = ui.round(if (out) ui.blue else ui.segBg, 18)
             setPadding(px(12), px(8), px(12), px(8)); maxWidth = maxW; setTextIsSelectable(true)
         }
         val bmp = if (img.isNotEmpty()) Images.load(this, img, maxW) else null
@@ -1423,7 +1423,7 @@ class MainActivity : Activity() {
 
     /** Nút nhỏ dưới tin: chạm để gọi / mở link / soạn email / chép mã / mở bản đồ; giữ lâu để chép. */
     private fun chip(h: Extract.Hit): View = tv(Extract.icon(h.kind) + " " + h.label, 13f, ui.blue, true).apply {
-        background = ui.round(ui.segBg, 14)
+        background = ui.round(ui.segBg, 12)
         setPadding(px(10), px(5), px(10), px(5)); maxLines = 1
         setOnClickListener { runHit(h) }
         setOnLongClickListener { copyText(h.value); toast("Đã chép"); true }
@@ -1557,13 +1557,13 @@ class MainActivity : Activity() {
                 val tap: (() -> Unit)? = if (m.pkg == Mail.PKG && !m.out) ({ dlg.dismiss(); startActivity(Intent(this, MailViewActivity::class.java).putExtra("id", m.id)) }) else if (!m.out && !m.call && (ReplyHub.hasItem(m.id) || ZaloDiary.isDiaryTitle(m.title) || (m.pkg.startsWith("com.zing.zalo") && Fmt.fold(m.title.trim()) == "zalo"))) ({ dlg.dismiss(); openItem(c, m) }) else null
                 chat.addView(bubble(body, m.out, m.time, m.img, m.call, m.recalled, tap), LinearLayout.LayoutParams(MATCH, WRAP))
                 if (m.pkg == Mail.PKG && !m.out) chat.addView(tv("📎 Mở thư đầy đủ (HTML, ảnh, tệp đính kèm)", 14f, ui.blue, true).apply {
-                    background = ui.round(ui.segBg, 14); setPadding(px(12), px(8), px(12), px(8))
+                    background = ui.round(ui.segBg, 12); setPadding(px(12), px(8), px(12), px(8))
                     setOnClickListener { dlg.dismiss(); startActivity(Intent(this@MainActivity, MailViewActivity::class.java).putExtra("id", m.id)) }
                 }, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = px(2); bottomMargin = px(4); leftMargin = px(2) })
                 // bài nhật ký Zalo có ảnh nhưng thông báo không kèm ảnh: hiện thẻ số ảnh, chạm để mở bài trong Zalo
                 val card0 = if (!m.out && m.img.isEmpty() && ZaloDiary.personOf(m.title) != null) ZaloDiary.mediaCard(m.text.ifBlank { m.full }) else null
                 if (card0 != null) chat.addView(tv(card0, 14f, ui.blue, true).apply {
-                    background = ui.round(ui.segBg, 14); setPadding(px(12), px(8), px(12), px(8))
+                    background = ui.round(ui.segBg, 12); setPadding(px(12), px(8), px(12), px(8))
                     setOnClickListener { dlg.dismiss(); openItem(c, m) }
                 }, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = px(2); bottomMargin = px(4); leftMargin = px(2) })
             }
@@ -1914,7 +1914,7 @@ class MainActivity : Activity() {
             // chỉ 1 dòng nội dung; muốn đọc đầy đủ thì chạm để mở cuộc trò chuyện
             body.maxLines = 1; body.ellipsize = TextUtils.TruncateAt.END; body.setSingleLine(true)
             subject.maxLines = 1; subject.ellipsize = TextUtils.TruncateAt.END; subject.visibility = View.GONE
-            cnt.background = ui.round(ui.blue, 9); cnt.setPadding(px(6), px(1), px(6), px(1)); cnt.visibility = View.GONE
+            cnt.background = ui.round(ui.blue, 12); cnt.setPadding(px(6), px(1), px(6), px(1)); cnt.visibility = View.GONE
             val titleRow = LinearLayout(this@MainActivity).apply { gravity = Gravity.CENTER_VERTICAL }
             titleRow.addView(title, LinearLayout.LayoutParams(0, WRAP, 1f))
             titleRow.addView(cnt, LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = px(6); rightMargin = px(6) })
@@ -1997,7 +1997,7 @@ class MainActivity : Activity() {
             sub.maxLines = 1; sub.ellipsize = TextUtils.TruncateAt.END; sub2.maxLines = 1; sub2.ellipsize = TextUtils.TruncateAt.END
             col.addView(name); col.addView(sub); col.addView(sub2)
             row.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
-            badge.background = ui.round(ui.blue, 10); badge.setPadding(px(8), px(2), px(8), px(2))
+            badge.background = ui.round(ui.blue, 12); badge.setPadding(px(8), px(2), px(8), px(2))
             row.addView(badge, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = px(10) })
             row.addView(arrow)
             root.addView(row, LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(px(6), px(6), px(6), px(6)) })
@@ -2031,7 +2031,7 @@ class MainActivity : Activity() {
             col.addView(name); col.addView(sub); col.addView(sub2)
             row.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
             stats.setImageResource(R.drawable.ic_stats); stats.setColorFilter(ui.tabBlue)
-            stats.background = ui.round((((if (ui.dark) 0x33 else 0x1F) shl 24) or (ui.blue and 0xFFFFFF)), 17)
+            stats.background = ui.round((((if (ui.dark) 0x33 else 0x1F) shl 24) or (ui.blue and 0xFFFFFF)), 18)
             stats.setPadding(px(8), px(8), px(8), px(8)); stats.isFocusable = false
             stats.contentDescription = "Phân tích tần suất hoạt động"
             badge.gravity = Gravity.CENTER; badge.background = ui.round(ui.red, 12)

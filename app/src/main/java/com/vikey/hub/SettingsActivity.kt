@@ -76,7 +76,7 @@ class SettingsActivity : Activity() {
             View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
 
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(ui.bg) }
-        root.addView(buildAbout(), LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(px(16), px(12), px(16), 0) })
+        root.addView(buildAbout(), LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(ui.edge, px(12), ui.edge, 0) })
 
         pagesBox = FrameLayout(this)
         for (i in tabNames.indices) {
@@ -88,7 +88,7 @@ class SettingsActivity : Activity() {
         root.addView(pagesBox, LinearLayout.LayoutParams(MATCH, 0, 1f))
         val outer = FrameLayout(this).apply { setBackgroundColor(ui.bg) }
         outer.addView(root, FrameLayout.LayoutParams(MATCH, MATCH))
-        outer.addView(buildTabs(), FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM).apply { setMargins(px(22), 0, px(22), px(14)) })
+        outer.addView(buildTabs(), FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM).apply { setMargins(ui.barSide, 0, ui.barSide, px(14)) })
         setContentView(ui.centered(outer, 640))
 
         pos = (b?.getInt("tab", 0) ?: 0).coerceIn(0, tabNames.size - 1).toFloat()
@@ -133,7 +133,7 @@ class SettingsActivity : Activity() {
             setPadding(px(6), px(6), px(6), px(6)); background = ui.tabBarBg(); elevation = px(10).toFloat()
         }
         tabBox = box
-        indicator = View(this).apply { background = ui.round((((if (ui.dark) 0x33 else 0x1F) shl 24) or (ui.blue and 0xFFFFFF)), 22) }
+        indicator = View(this).apply { background = ui.round((((if (ui.dark) 0x33 else 0x1F) shl 24) or (ui.blue and 0xFFFFFF)), 24) }
         tabBar = LinearLayout(this)
         box.addView(indicator, FrameLayout.LayoutParams(px(10), px(10)))
         box.addView(tabBar, FrameLayout.LayoutParams(MATCH, WRAP))
@@ -283,7 +283,7 @@ class SettingsActivity : Activity() {
                 LinearLayout.LayoutParams(MATCH, 1).apply { leftMargin = px(18); rightMargin = px(18) })
             c.addView(r)
         }
-        content.addView(c, LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(px(16), 0, px(16), 0) })
+        content.addView(c, LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(ui.edge, 0, ui.edge, 0) })
     }
 
     private fun row(title: String, sub: String? = null, right: View? = null, titleColor: Int = ui.tx, click: (() -> Unit)? = null): View {
@@ -316,7 +316,7 @@ class SettingsActivity : Activity() {
     }
 
     private fun seg(opts: List<String>, cur: Int, pick: (Int) -> Unit): View {
-        val box = LinearLayout(this).apply { background = ui.round(ui.segBg, 14); setPadding(px(3), px(3), px(3), px(3)) }
+        val box = LinearLayout(this).apply { background = ui.round(ui.segBg, 12); setPadding(px(3), px(3), px(3), px(3)) }
         opts.forEachIndexed { i, t ->
             box.addView(tv(t, 13.5f, ui.tx, i == cur).apply {
                 gravity = Gravity.CENTER; setPadding(0, px(8), 0, px(8))
@@ -587,7 +587,7 @@ class SettingsActivity : Activity() {
             return F(box, e)
         }
         fun segment(opts: List<String>, start: Int, pick: (Int) -> Unit): LinearLayout {
-            val box = LinearLayout(this).apply { background = ui.round(ui.segBg, 14); setPadding(px(3), px(3), px(3), px(3)) }
+            val box = LinearLayout(this).apply { background = ui.round(ui.segBg, 12); setPadding(px(3), px(3), px(3), px(3)) }
             val cells = ArrayList<TextView>()
             fun paint(cur: Int) { cells.forEachIndexed { i, t -> t.background = if (i == cur) ui.round(ui.segSel, 12) else null; t.setTypeface(null, if (i == cur) Typeface.BOLD else Typeface.NORMAL) } }
             opts.forEachIndexed { i, t ->
@@ -719,7 +719,7 @@ class SettingsActivity : Activity() {
             setPadding(px(14), px(11), px(14), px(11)); background = ui.round(ui.segBg, 12); gravity = Gravity.CENTER; setOnClickListener { c() }
         }
         fun segment(opts: List<String>, start: Int, pick: (Int) -> Unit): LinearLayout {
-            val box = LinearLayout(this).apply { background = ui.round(ui.segBg, 14); setPadding(px(3), px(3), px(3), px(3)) }
+            val box = LinearLayout(this).apply { background = ui.round(ui.segBg, 12); setPadding(px(3), px(3), px(3), px(3)) }
             val cells = ArrayList<TextView>()
             fun paint(cur: Int) { cells.forEachIndexed { i, t -> t.background = if (i == cur) ui.round(ui.segSel, 12) else null; t.setTypeface(null, if (i == cur) Typeface.BOLD else Typeface.NORMAL) } }
             opts.forEachIndexed { i, t ->
@@ -811,7 +811,7 @@ class SettingsActivity : Activity() {
             return F(box, e)
         }
         fun segment(opts: List<String>, start: Int, pick: (Int) -> Unit): LinearLayout {
-            val box = LinearLayout(this).apply { background = ui.round(ui.segBg, 14); setPadding(px(3), px(3), px(3), px(3)) }
+            val box = LinearLayout(this).apply { background = ui.round(ui.segBg, 12); setPadding(px(3), px(3), px(3), px(3)) }
             val cells = ArrayList<TextView>()
             fun paint(cur: Int) { cells.forEachIndexed { i, t -> t.background = if (i == cur) ui.round(ui.segSel, 12) else null; t.setTypeface(null, if (i == cur) Typeface.BOLD else Typeface.NORMAL) } }
             opts.forEachIndexed { i, t ->
@@ -915,7 +915,7 @@ class SettingsActivity : Activity() {
             return F(box, e)
         }
         fun segment(opts: List<String>, start: Int, pick: (Int) -> Unit): LinearLayout {
-            val box = LinearLayout(this).apply { background = ui.round(ui.segBg, 14); setPadding(px(3), px(3), px(3), px(3)) }
+            val box = LinearLayout(this).apply { background = ui.round(ui.segBg, 12); setPadding(px(3), px(3), px(3), px(3)) }
             val cells = ArrayList<TextView>()
             fun paint(cur: Int) { cells.forEachIndexed { i, t -> t.background = if (i == cur) ui.round(ui.segSel, 12) else null; t.setTypeface(null, if (i == cur) Typeface.BOLD else Typeface.NORMAL) } }
             opts.forEachIndexed { i, t ->

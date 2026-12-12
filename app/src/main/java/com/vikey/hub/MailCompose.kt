@@ -115,7 +115,7 @@ class MailComposeActivity : Activity() {
         this.text = text; textSize = sp; setTextColor(color); if (bold) setTypeface(null, Typeface.BOLD)
     }
     private fun theme() = if (ui.dark) AlertDialog.THEME_DEVICE_DEFAULT_DARK else AlertDialog.THEME_DEVICE_DEFAULT_LIGHT
-    private fun pill(t: String) = tv(t, 13.5f, ui.blue, true).apply { setPadding(px(12), px(7), px(12), px(7)); background = ui.round(ui.segBg, 14) }
+    private fun pill(t: String) = tv(t, 13.5f, ui.blue, true).apply { setPadding(px(12), px(7), px(12), px(7)); background = ui.round(ui.segBg, 12) }
 
     private fun field(label: String, hint: String, type: Int, suggest: Boolean = false): Pair<LinearLayout, EditText> {
         val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, px(2), 0, px(2)) }
@@ -166,7 +166,7 @@ class MailComposeActivity : Activity() {
         (prog as LinearLayout).addView(progTrack, LinearLayout.LayoutParams(MATCH, MATCH))
 
         // đầu thư giống màn hình đọc: tiêu đề, người nhận (ảnh chữ cái), các ô Từ / Tới / Cc
-        val head = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = ui.round(ui.cardBg, 18); setPadding(px(16), px(12), px(16), px(8)) }
+        val head = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = ui.round(ui.cardBg, 18); setPadding(px(16), px(12), px(16), px(10)) }
         val subjRow = field("", "Tiêu đề", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
         subjEt = subjRow.second
         subjEt.textSize = 18f; subjEt.setTypeface(null, Typeface.BOLD)
@@ -257,7 +257,7 @@ class MailComposeActivity : Activity() {
             root.addView(opts)
             plainEt = EditText(this).apply {
                 setText(plain0); hint = "Nhập chữ ký"; gravity = Gravity.TOP; textSize = 16f; setTextColor(ui.tx); setHintTextColor(ui.gray)
-                background = ui.round(ui.cardBg, 14); setPadding(px(12), px(12), px(12), px(12))
+                background = ui.round(ui.cardBg, 12); setPadding(px(12), px(12), px(12), px(12))
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
             }
             root.addView(toolScroll)
@@ -266,7 +266,7 @@ class MailComposeActivity : Activity() {
         } else root.addView(toolScroll)
 
         // thanh tệp đính kèm
-        attRow = LinearLayout(this).apply { setPadding(ui.edge, px(2), ui.edge, px(6)) }
+        attRow = LinearLayout(this).apply { setPadding(ui.edge, 0, ui.edge, px(6)) }
         attScroll = HorizontalScrollView(this).apply { addView(attRow); visibility = View.GONE; isHorizontalScrollBarEnabled = false }
         root.addView(attScroll)
 
@@ -292,7 +292,7 @@ class MailComposeActivity : Activity() {
         // khung soạn: bo góc 18 như thẻ đầu thư; gần hết mép dưới, thanh nổi đè lên trên
         val webBottom = if (sign) px(72) else ui.edge
         val webSide = ui.edge   // cùng một mức lề với đầu thư, thanh công cụ, tệp đính kèm
-        val webLp = LinearLayout.LayoutParams(MATCH, 0, 1f).apply { setMargins(webSide, px(2), webSide, webBottom) }
+        val webLp = LinearLayout.LayoutParams(MATCH, 0, 1f).apply { setMargins(webSide, 0, webSide, webBottom) }
         web.outlineProvider = object : android.view.ViewOutlineProvider() {
             override fun getOutline(v: View, o: android.graphics.Outline) {
                 val r = px(18)
@@ -304,7 +304,7 @@ class MailComposeActivity : Activity() {
         val outer = android.widget.FrameLayout(this).apply { setBackgroundColor(ui.bg); fitsSystemWindows = true }
         outer.addView(root, android.widget.FrameLayout.LayoutParams(MATCH, MATCH))
         val barBottom = px(12)
-        val barLp = android.widget.FrameLayout.LayoutParams(MATCH, ui.floatBarH, Gravity.BOTTOM).apply { setMargins(px(22), 0, px(22), barBottom) }
+        val barLp = android.widget.FrameLayout.LayoutParams(MATCH, ui.floatBarH, Gravity.BOTTOM).apply { setMargins(ui.barSide, 0, ui.barSide, barBottom) }
         // đặt thẳng vào outer (không bọc thêm lớp nào) để bóng đổ không bị cắt thành khối xám vuông ở hai góc dưới
         outer.addView(bar, barLp)
         outer.addView(prog, android.widget.FrameLayout.LayoutParams(barLp))

@@ -39,7 +39,7 @@ object Folders {
         for (c in choices) box.addView(TextView(a).apply {
             text = c.label; textSize = 17f; setTextColor(if (c.on) ui.blue else ui.tx)
             gravity = Gravity.CENTER_VERTICAL; setPadding(px(14), px(12), px(14), px(12))
-            if (c.on) background = ui.round(ui.press, 16)
+            if (c.on) background = ui.round(ui.press, 12)
             val icon = a.getDrawable(c.icon)!!.mutate()
             icon.setTint(ui.blue); icon.setBounds(0, 0, px(24), px(24))
             setCompoundDrawablesRelative(icon, null, null, null); compoundDrawablePadding = px(14)

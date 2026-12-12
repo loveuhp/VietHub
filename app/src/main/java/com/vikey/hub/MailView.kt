@@ -114,7 +114,7 @@ class MailReader(private val act: Activity, private val id: Long, private val em
         this.text = text; textSize = sp; setTextColor(color); if (bold) setTypeface(null, Typeface.BOLD)
     }
     private fun theme() = if (ui.dark) AlertDialog.THEME_DEVICE_DEFAULT_DARK else AlertDialog.THEME_DEVICE_DEFAULT_LIGHT
-    private fun pill() = tv("", if (embedded) 12.5f else 13.5f, ui.blue, true).apply { setPadding(px(if (embedded) 10 else 12), px(if (embedded) 5 else 7), px(if (embedded) 10 else 12), px(if (embedded) 5 else 7)); background = ui.round(ui.segBg, 14); visibility = View.GONE }
+    private fun pill() = tv("", if (embedded) 12.5f else 13.5f, ui.blue, true).apply { setPadding(px(if (embedded) 10 else 12), px(if (embedded) 5 else 7), px(if (embedded) 10 else 12), px(if (embedded) 5 else 7)); background = ui.round(ui.segBg, 12); visibility = View.GONE }
 
     private fun build(): View {
         val item = NotifStore.snapshot(this).firstOrNull { it.id == id } ?: Folders.find(id)
@@ -138,7 +138,7 @@ class MailReader(private val act: Activity, private val id: Long, private val em
         bar.addView(ui.floatCell(R.drawable.ic_btn_forward, "Chuyển tiếp", ui.green) { compose("fwd") }, lp())
 
         // đầu thư: tiêu đề, người gửi (ảnh chữ cái), ngày giờ, Tới / Cc
-        val head = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = ui.round(ui.cardBg, 18); if (embedded) setPadding(px(14), px(8), px(14), px(6)) else setPadding(px(16), px(14), px(16), px(12)) }
+        val head = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = ui.round(ui.cardBg, 18); setPadding(px(16), px(12), px(16), px(10)) }
         head.addView(tv(subject.ifBlank { "(Không có tiêu đề)" }, if (embedded) 16f else 19f, ui.tx, true).also { subjV = it; if (embedded) { it.maxLines = 2; it.ellipsize = TextUtils.TruncateAt.END } })
         val who = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, px(if (embedded) 6 else 12), 0, 0) }
         val avaView = ImageView(this).apply {
@@ -192,10 +192,10 @@ class MailReader(private val act: Activity, private val id: Long, private val em
         listRow(if (embedded) 4 else 8).let { toRow = it.first; toLine = it.second }
         listRow(if (embedded) 1 else 3).let { ccRow = it.first; ccLine = it.second }
         head.addView(toRow); head.addView(ccRow)
-        root.addView(head, LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(hm, px(2), hm, px(if (embedded) 4 else 6)) })
+        root.addView(head, LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(hm, px(2), hm, px(6)) })
 
         // nút đổi dạng (HTML / Plain) và bố cục (Máy tính / Điện thoại)
-        val pills = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(hm, 0, hm, px(if (embedded) 4 else 6)) }
+        val pills = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(hm, 0, hm, px(6)) }
         fmtBtn = pill().apply { setOnClickListener { full?.let { plainMode = !plainMode; render(it) } } }
         layBtn = pill().apply { setOnClickListener { full?.let { pcMode = !pcMode; render(it) } } }
         pills.addView(fmtBtn, LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = px(8) })
@@ -203,7 +203,7 @@ class MailReader(private val act: Activity, private val id: Long, private val em
         if (embedded) {
             // chỉnh cỡ chữ (chỉ ở khung phải của máy gập)
             fun sizeBtn(t: String, d: Int) = tv(t, 12.5f, ui.blue, true).apply {
-                gravity = Gravity.CENTER; minWidth = px(34); setPadding(px(8), px(5), px(8), px(5)); background = ui.round(ui.segBg, 14)
+                gravity = Gravity.CENTER; minWidth = px(34); setPadding(px(8), px(5), px(8), px(5)); background = ui.round(ui.segBg, 12)
                 contentDescription = if (d > 0) "Tăng cỡ chữ" else "Giảm cỡ chữ"; setOnClickListener { stepText(d) }
             }
             pills.addView(sizeBtn("A−", -5), LinearLayout.LayoutParams(WRAP, WRAP).apply { leftMargin = px(6) })
@@ -216,7 +216,7 @@ class MailReader(private val act: Activity, private val id: Long, private val em
         if (embedded) root.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(pills) }) else root.addView(pills)
 
         // thanh tệp đính kèm (dưới đầu thư, như Outlook)
-        attRow = LinearLayout(this).apply { setPadding(hm, px(if (embedded) 0 else 2), hm, px(if (embedded) 4 else 6)) }
+        attRow = LinearLayout(this).apply { setPadding(hm, 0, hm, px(6)) }
         attScroll = HorizontalScrollView(this).apply { addView(attRow); visibility = View.GONE; isHorizontalScrollBarEnabled = false }
         root.addView(attScroll)
 
@@ -225,7 +225,7 @@ class MailReader(private val act: Activity, private val id: Long, private val em
 
         // thanh vàng báo đã chặn ảnh từ web
         remoteBar = LinearLayout(this).apply {
-            gravity = Gravity.CENTER_VERTICAL; background = ui.round(0xFFFFF4CE.toInt(), 10); setPadding(px(12), px(8), px(12), px(8)); visibility = View.GONE
+            gravity = Gravity.CENTER_VERTICAL; background = ui.round(0xFFFFF4CE.toInt(), 12); setPadding(px(12), px(8), px(12), px(8)); visibility = View.GONE
         }
         remoteBar.addView(tv("Ảnh trong thư đã bị chặn để bảo vệ quyền riêng tư.", 12.5f, 0xFF3B3300.toInt(), false), LinearLayout.LayoutParams(0, WRAP, 1f))
         remoteBar.addView(tv("Tải ảnh", 13.5f, ui.blue, true).apply { setPadding(px(10), px(4), px(2), px(4)); setOnClickListener { allowRemote = true; full?.let { render(it) } } })
@@ -260,10 +260,10 @@ class MailReader(private val act: Activity, private val id: Long, private val em
             clipToOutline = true
             addView(web, android.widget.FrameLayout.LayoutParams(MATCH, MATCH))
         }
-        root.addView(webFrame, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { setMargins(hm, px(2), hm, if (embedded) 0 else ui.edge) })   // khung bo đủ 4 góc, cùng lề với đầu thư; thanh nút nổi đè lên, cuối thư chừa dải trống, thanh nút nổi đè lên; cuối thư chừa chỗ bằng dải trống
+        root.addView(webFrame, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { setMargins(hm, 0, hm, if (embedded) 0 else ui.edge) })   // khung bo đủ 4 góc, cùng lề với đầu thư; thanh nút nổi đè lên, cuối thư chừa dải trống, thanh nút nổi đè lên; cuối thư chừa chỗ bằng dải trống
         val outer = android.widget.FrameLayout(this).apply { if (embedded) background = ui.round(ui.bg, 24) else setBackgroundColor(ui.bg); fitsSystemWindows = !embedded }
         outer.addView(root, android.widget.FrameLayout.LayoutParams(MATCH, MATCH))
-        outer.addView(bar, android.widget.FrameLayout.LayoutParams(MATCH, ui.floatBarH, Gravity.BOTTOM).apply { setMargins(px(22), 0, px(22), px(12)) })
+        outer.addView(bar, android.widget.FrameLayout.LayoutParams(MATCH, ui.floatBarH, Gravity.BOTTOM).apply { setMargins(ui.barSide, 0, ui.barSide, px(12)) })
 
         applyText()
         Thread {

@@ -64,7 +64,7 @@ object AppStats {
             val boxes = LinearLayout(a).apply { gravity = Gravity.CENTER }
             fun box(big: String, small: String) = LinearLayout(a).apply {
                 orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-                background = ui.round(ui.segBg, 14); setPadding(ui.px(6), ui.px(10), ui.px(6), ui.px(10))
+                background = ui.round(ui.segBg, 12); setPadding(ui.px(6), ui.px(10), ui.px(6), ui.px(10))
                 addView(tv(big, 20f, ui.blue, true).apply { gravity = Gravity.CENTER })
                 addView(tv(small, 12f, ui.gray).apply { gravity = Gravity.CENTER })
             }

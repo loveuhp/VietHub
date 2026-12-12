@@ -119,7 +119,7 @@ class AboutActivity : Activity() {
 
         val chips = LinearLayout(this).apply { gravity = Gravity.CENTER }
         fun chip(t: String, fg: Int, bg: Int) = tv(t, 12f, fg, true).apply {
-            background = ui.round(bg, 13); setPadding(px(11), px(4), px(11), px(4))
+            background = ui.round(bg, 12); setPadding(px(11), px(4), px(11), px(4))
         }
         chips.addView(chip(shortVer, 0xFF2E7D4F.toInt().let { if (ui.dark) 0xFF7BE0A4.toInt() else it }, tint(ui.green, if (ui.dark) 0x33 else 0x2E)))
         chips.addView(chip("Android ${Build.VERSION.RELEASE} · API ${Build.VERSION.SDK_INT}", ui.tabBlue, tint(ui.blue, if (ui.dark) 0x33 else 0x24)),
