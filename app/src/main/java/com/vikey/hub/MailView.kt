@@ -126,7 +126,7 @@ class MailReader(private val act: Activity, private val id: Long, private val em
         plainMode = Mail.viewPlain(this)
         pcMode = Mail.viewPc(this)
 
-        val hm = ui.edge   // một mức lề ngang chung, cả điện thoại lẫn khung phải của máy gập
+        val hm = if (embedded) 0 else ui.edge   // một mức lề chung: ở khung phải của máy gập, khung ngoài (MainActivity) đã lo đúng mức lề này nên bên trong để 0, tránh cộng đôi
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, px(if (embedded) 4 else 10), 0, 0) }
 
         // thanh nút nổi ở đáy như thanh Tab: Quay lại · Trả lời · Chuyển tiếp
@@ -260,7 +260,7 @@ class MailReader(private val act: Activity, private val id: Long, private val em
             clipToOutline = true
             addView(web, android.widget.FrameLayout.LayoutParams(MATCH, MATCH))
         }
-        root.addView(webFrame, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { setMargins(hm, px(2), hm, hm) })   // khung bo đủ 4 góc, cùng lề với đầu thư; thanh nút nổi đè lên, cuối thư chừa dải trống, thanh nút nổi đè lên; cuối thư chừa chỗ bằng dải trống
+        root.addView(webFrame, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { setMargins(hm, px(2), hm, if (embedded) 0 else ui.edge) })   // khung bo đủ 4 góc, cùng lề với đầu thư; thanh nút nổi đè lên, cuối thư chừa dải trống, thanh nút nổi đè lên; cuối thư chừa chỗ bằng dải trống
         val outer = android.widget.FrameLayout(this).apply { if (embedded) background = ui.round(ui.bg, 24) else setBackgroundColor(ui.bg); fitsSystemWindows = !embedded }
         outer.addView(root, android.widget.FrameLayout.LayoutParams(MATCH, MATCH))
         outer.addView(bar, android.widget.FrameLayout.LayoutParams(MATCH, ui.floatBarH, Gravity.BOTTOM).apply { setMargins(px(22), 0, px(22), px(12)) })

@@ -739,7 +739,7 @@ class MainActivity : Activity() {
             }
             true
         }
-        split.addView(grip, LinearLayout.LayoutParams(px(22), MATCH).apply { leftMargin = -px(12) })   // chồng lên lề phải của danh sách: hai khung sát nhau hơn
+        split.addView(grip, LinearLayout.LayoutParams(px(14), MATCH).apply { leftMargin = -px(10) })   // chồng lên lề phải của danh sách: khe giữa hai khung chỉ còn ~14dp
         val right = FrameLayout(this)
         right.addView(det, FrameLayout.LayoutParams(MATCH, MATCH).apply { setMargins(0, px(12), ui.edge, ui.edge) })   // lề phải và đáy bằng đúng mức lề chung
         split.addView(right, LinearLayout.LayoutParams(0, MATCH, 1f))
