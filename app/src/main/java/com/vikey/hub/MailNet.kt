@@ -167,14 +167,21 @@ class Smtp(host: String, port: Int, sec: String) : MailConn(host, port, sec) {
     fun send(from: String, to: String, data: String) = send(from, listOf(to), data)
 
     /** Gửi cho nhiều người nhận (Tới + Cc + Bcc đều là RCPT TO; Bcc không xuất hiện trong tiêu đề thư). */
-    fun send(from: String, rcpts: List<String>, data: String) {
+    fun send(from: String, rcpts: List<String>, data: String, onProgress: ((Int) -> Unit)? = null) {
         cmd("MAIL FROM:<$from>", 250)
         for (r in rcpts) cmd("RCPT TO:<$r>", 250, 251)
         cmd("DATA", 354)
         val sb = StringBuilder()
         for (l in data.replace("\r\n", "\n").split("\n")) { if (l.startsWith(".")) sb.append('.'); sb.append(l).append("\r\n") }
         sb.append(".\r\n")
-        sendRaw(sb.toString().toByteArray(Charsets.ISO_8859_1))
+        // gửi từng khúc 16 KB để báo được phần trăm đã gửi (thư có tệp đính kèm lớn thì thanh tiến độ chạy dần)
+        val bytes = sb.toString().toByteArray(Charsets.ISO_8859_1)
+        var off = 0
+        while (off < bytes.size) {
+            val n = minOf(16384, bytes.size - off)
+            sendRaw(bytes.copyOfRange(off, off + n)); off += n
+            onProgress?.invoke(off * 100 / bytes.size)
+        }
         val (code, ls) = reply()
         if (code != 250) throw IOException("-ERR " + ls.last())
     }

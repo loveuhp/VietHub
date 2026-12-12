@@ -586,24 +586,36 @@ object Mail {
     fun outbox(ctx: Context) = File(ctx.filesDir, "hub/outbox").apply { mkdirs() }
 
     /** Lưu vào "Đang gửi" trước, gửi xong mới xoá: gửi lỗi thì thư còn đó để gửi lại. */
-    fun sendQueued(ctx: Context, cfg: EwsClient.Cfg, mime: ByteArray, file: File = File(outbox(ctx), "${System.currentTimeMillis()}.eml")) {
+    fun sendQueued(ctx: Context, cfg: EwsClient.Cfg, mime: ByteArray, file: File = File(outbox(ctx), "${System.currentTimeMillis()}.eml"),
+                   progress: ((Int, String) -> Unit)? = null) {
+        progress?.invoke(30, "Đang lưu vào Đang gửi…")
         file.writeBytes(mime)
+        progress?.invoke(50, "Đang gửi lên Exchange…")
         EwsClient(cfg).use { it.sendMail(mime) }
+        progress?.invoke(95, "Đang hoàn tất…")
         file.delete()
     }
 
     fun sendRich(ctx: Context, to: List<String>, cc: List<String>, subject: String, text: String, html: String,
-                 inlines: List<MailSend.Part>, atts: List<MailSend.Part>, inReplyTo: String): String? {
+                 inlines: List<MailSend.Part>, atts: List<MailSend.Part>, inReplyTo: String,
+                 progress: ((Int, String) -> Unit)? = null): String? {
         val ews = ewsCfg(ctx)
         val c = smtpCfg(ctx)
         if (ews == null && c == null) return "Chưa cài đặt gửi thư (SMTP). Vào Cài đặt > Hộp thư."
         return try {
             if (ews != null) {
                 val data = MailSend.buildMime(ews.email, to, cc, subject, text, html, inlines, atts, inReplyTo)
-                sendQueued(ctx, ews, data.toByteArray(Charsets.ISO_8859_1))
+                progress?.invoke(20, "Đang đóng gói thư…")
+                sendQueued(ctx, ews, data.toByteArray(Charsets.ISO_8859_1), progress = progress)
             } else if (c != null) {
+                progress?.invoke(15, "Đang đóng gói thư…")
                 val data = MailSend.buildMime(c.from, to, cc, subject, text, html, inlines, atts, inReplyTo)
-                Smtp(c.host, c.port, c.sec).use { s -> s.login(c.user, c.pass); s.send(c.from, to + cc, data) }
+                progress?.invoke(22, "Đang kết nối máy chủ…")
+                Smtp(c.host, c.port, c.sec).use { s ->
+                    s.login(c.user, c.pass)
+                    progress?.invoke(35, "Đang gửi…")
+                    s.send(c.from, to + cc, data) { pc -> progress?.invoke(35 + pc * 60 / 100, "Đang gửi…") }   // 35% → 95% theo số byte đã gửi
+                }
             }
             null
         } catch (e: Exception) { explain(e) }

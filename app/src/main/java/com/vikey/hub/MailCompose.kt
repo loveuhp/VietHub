@@ -55,6 +55,11 @@ class MailComposeActivity : Activity() {
     private lateinit var attScroll: HorizontalScrollView
     private lateinit var attRow: LinearLayout
     private lateinit var sendBtn: View
+    private lateinit var bar: View
+    private lateinit var prog: View
+    private lateinit var progTrack: android.widget.FrameLayout
+    private lateinit var progFill: View
+    private lateinit var progText: TextView
     private val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
     private val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
 
@@ -145,10 +150,20 @@ class MailComposeActivity : Activity() {
 
         // thanh nút nổi ở đáy như thanh Tab: Huỷ · Gửi (Gửi đặc màu như tab đang chọn)
         val bar = ui.floatBar()
+        this.bar = bar
         val cancel = ui.floatCell(R.drawable.ic_btn_cancel, "Huỷ", ui.tabGray) { onBackPressed() }
         sendBtn = ui.floatCell(R.drawable.ic_btn_send, if (sign) "Lưu" else "Gửi", ui.blue, true) { if (sign) saveSign() else send() }
         bar.addView(cancel, LinearLayout.LayoutParams(0, MATCH, 1f))
         bar.addView(sendBtn, LinearLayout.LayoutParams(0, MATCH, 1f))
+
+        // thanh tiến độ gửi: thế chỗ thanh Huỷ · Gửi trong lúc gửi (cùng khung nổi, cùng chiều cao)
+        prog = ui.floatBar().apply { visibility = View.GONE }
+        progTrack = android.widget.FrameLayout(this).apply { background = ui.round(ui.segBg, 18); clipToOutline = true }
+        progFill = View(this).apply { setBackgroundColor((ui.blue and 0x00FFFFFF) or (0x70 shl 24)) }
+        progTrack.addView(progFill, android.widget.FrameLayout.LayoutParams(0, MATCH))
+        progText = tv("", 14f, ui.tx, true).apply { gravity = Gravity.CENTER; maxLines = 1 }
+        progTrack.addView(progText, android.widget.FrameLayout.LayoutParams(MATCH, MATCH))
+        (prog as LinearLayout).addView(progTrack, LinearLayout.LayoutParams(MATCH, MATCH))
 
         // đầu thư giống màn hình đọc: tiêu đề, người nhận (ảnh chữ cái), các ô Từ / Tới / Cc
         val head = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = ui.round(ui.cardBg, 18); setPadding(px(16), px(12), px(16), px(8)) }
@@ -189,11 +204,11 @@ class MailComposeActivity : Activity() {
         if (!sign) root.addView(head, LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(px(12), px(2), px(12), px(6)) })
 
         // thanh công cụ: định dạng, chèn ảnh, đính kèm, bật/tắt trích thư gốc
-        // 2 hàng để thấy đủ nút: hàng 1 = chữ (font, B I U, màu, highlight), hàng 2 = đoạn văn và chèn
-        val tools = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(12), 0, px(12), px(2)) }
+        // MỘT hàng duy nhất, vuốt ngang để xem hết nút (toolScroll bên dưới) cho đỡ tốn chỗ soạn thư
+        val tools = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(12), 0, px(12), 0) }
         val row1 = LinearLayout(this)
-        val row2 = LinearLayout(this)
-        tools.addView(row1); tools.addView(row2)
+        val row2 = row1
+        tools.addView(row1)
         fun tool(icon: Int, label: String, act: () -> Unit) = ImageView(this).apply {
             setImageResource(icon); setColorFilter(ui.blue); contentDescription = label
             setPadding(px(10), px(8), px(10), px(8)); background = ui.round(ui.segBg, 12)
@@ -253,7 +268,7 @@ class MailComposeActivity : Activity() {
 
         if (!sign && !isNew) {
             val qRow = LinearLayout(this).apply {
-                gravity = Gravity.CENTER_VERTICAL; setPadding(px(14), px(6), px(8), px(6)); background = ui.round(ui.cardBg, 14)
+                gravity = Gravity.CENTER_VERTICAL; setPadding(px(14), px(6), px(8), px(6)); background = ui.round(ui.cardBg, 18)
                 setOnClickListener { bounce(it); toggleQuote() }
             }
             qRow.addView(ImageView(this).apply { setImageResource(if (fwd) R.drawable.ic_btn_forward else R.drawable.ic_btn_reply); setColorFilter(ui.blue) },
@@ -282,12 +297,24 @@ class MailComposeActivity : Activity() {
                 }
             }
         }
-        val webLp = LinearLayout.LayoutParams(MATCH, 0, 1f).apply { setMargins(px(12), px(2), px(12), px(72)) }
+        // khung soạn: bo góc 18 như thẻ đầu thư; thư (không phải chữ ký) tràn xuống hết mép dưới, thanh nổi đè lên trên
+        val webBottom = if (sign) px(72) else 0
+        val webLp = LinearLayout.LayoutParams(MATCH, 0, 1f).apply { setMargins(px(12), px(2), px(12), webBottom) }
+        web.outlineProvider = object : android.view.ViewOutlineProvider() {
+            override fun getOutline(v: View, o: android.graphics.Outline) {
+                val r = px(18)
+                o.setRoundRect(0, 0, v.width, v.height + (if (sign) 0 else r), r.toFloat())   // chỉ bo 2 góc trên khi tràn đáy
+            }
+        }
+        web.clipToOutline = true
         root.addView(web, webLp)
         val outer = android.widget.FrameLayout(this).apply { setBackgroundColor(ui.bg); fitsSystemWindows = true }
         outer.addView(root, android.widget.FrameLayout.LayoutParams(MATCH, MATCH))
         val barLp = android.widget.FrameLayout.LayoutParams(MATCH, ui.floatBarH, Gravity.BOTTOM).apply { setMargins(px(22), 0, px(22), px(12)) }
-        outer.addView(bar, barLp)
+        val barBox = android.widget.FrameLayout(this)
+        barBox.addView(bar, android.widget.FrameLayout.LayoutParams(MATCH, MATCH))
+        barBox.addView(prog, android.widget.FrameLayout.LayoutParams(MATCH, MATCH))
+        outer.addView(barBox, barLp)
         setContentView(ui.centered(outer, 760))
         // khi bàn phím mở: thanh nổi sát đáy hơn để nhường chỗ soạn thư
         var compact = false
@@ -296,8 +323,8 @@ class MailComposeActivity : Activity() {
             val kb = outer.rootView.height - r.bottom > px(160)
             if (kb != compact) {
                 compact = kb
-                barLp.bottomMargin = if (kb) px(6) else px(12); bar.layoutParams = barLp
-                webLp.bottomMargin = if (kb) px(60) else px(72); web.layoutParams = webLp
+                barLp.bottomMargin = if (kb) px(6) else px(12); barBox.layoutParams = barLp
+                webLp.bottomMargin = if (sign) (if (kb) px(60) else px(72)) else 0; web.layoutParams = webLp
             }
         }
 
@@ -585,7 +612,7 @@ class MailComposeActivity : Activity() {
             if ((text0.isEmpty() || o.optBoolean("empty")) && !(html0.contains("<img") && !o.optBoolean("empty")) && atts.isEmpty()) {
                 sending = false; sendBtn.alpha = 1f; Toast.makeText(this, "Thư chưa có nội dung", Toast.LENGTH_SHORT).show(); return@evaluateJavascript
             }
-            Toast.makeText(this, "Đang gửi…", Toast.LENGTH_SHORT).show()
+            showProg(true); setProg(6, "Đang chuẩn bị thư…")
             val app = applicationContext
             Thread {
                 // ảnh data: trong thân thư → ảnh nhúng cid
@@ -603,18 +630,42 @@ class MailComposeActivity : Activity() {
                 }
                 val full = "<html><head><meta charset=\"utf-8\"></head><body style=\"font-family:'Segoe UI',Calibri,Arial,sans-serif;font-size:15px;color:#1b1b1b\">$html</body></html>"
                 val parts = atts.map { MailSend.Part(it.name, it.type, it.file.readBytes()) }
-                val err = Mail.sendRich(app, to, cc, subject, text0, full, inl, parts, inReplyTo)
+                val err = Mail.sendRich(app, to, cc, subject, text0, full, inl, parts, inReplyTo) { pc, label -> runOnUiThread { if (sending) setProg(pc, label) } }
                 runOnUiThread {
-                    sending = false; sendBtn.alpha = 1f
+                    if (err != null) { sending = false; sendBtn.alpha = 1f; showProg(false) }
                     if (err == null) {
+                        setProg(100, "Đã gửi ✓")
                         MailContacts.remember(app, to + cc)
                         val now = System.currentTimeMillis()
                         NotifStore.addOutgoing(this, "mail:out:$now|$uid", Mail.PKG, Mail.APP, itemTitle.ifBlank { to.first() }, text0.take(400), now)
                         Toast.makeText(this, if (isNew) "Đã gửi thư" else if (fwd) "Đã chuyển tiếp thư" else "Đã gửi thư trả lời", Toast.LENGTH_SHORT).show()
-                        cleanup(); finish()
+                        cleanup()
+                        progTrack.postDelayed({ if (!isFinishing) finish() }, 450)    // cho thấy thanh đầy 100% rồi mới đóng
                     } else Toast.makeText(this, err, Toast.LENGTH_LONG).show()
                 }
             }.start()
+        }
+    }
+
+    /** Bật / tắt thanh tiến độ gửi (thế chỗ thanh Huỷ · Gửi). */
+    private fun showProg(on: Boolean) {
+        bar.visibility = if (on) View.GONE else View.VISIBLE
+        prog.visibility = if (on) View.VISIBLE else View.GONE
+        if (on) { progFill.layoutParams = progFill.layoutParams.apply { width = 0 }; progText.text = "" }
+    }
+
+    /** Đặt tiến độ 0..100 và nhãn; thanh chạy mượt tới mức mới (không bao giờ lùi). */
+    private fun setProg(pct: Int, label: String) {
+        val w = progTrack.width
+        if (w == 0) { progTrack.post { if (sending) setProg(pct, label) }; return }
+        val p = pct.coerceIn(0, 100)
+        progText.text = if (p in 1..99) "$label  $p%" else label
+        val from = progFill.layoutParams.width
+        val to = maxOf(from, (w * p / 100f).toInt())
+        android.animation.ValueAnimator.ofInt(from, to).apply {
+            duration = 260
+            addUpdateListener { progFill.layoutParams = progFill.layoutParams.apply { width = it.animatedValue as Int } }
+            start()
         }
     }
 
