@@ -20,6 +20,8 @@ object XlsxView {
     private val BUILTIN = mapOf(1 to "0", 2 to "0.00", 3 to "#,##0", 4 to "#,##0.00", 9 to "0%", 10 to "0.00%", 37 to "#,##0;-#,##0", 38 to "#,##0;-#,##0", 39 to "#,##0.00;-#,##0.00", 40 to "#,##0.00;-#,##0.00",
         41 to "#,##0", 42 to "#,##0", 43 to "#,##0.00", 44 to "#,##0.00")
 
+    internal fun tintHex(hex: String, t: Double): String = tint(hex, t) ?: hex
+
     private fun tint(hex: String?, t: Double): String? {
         if (hex == null || t == 0.0) return hex
         val r = hex.substring(1, 3).toInt(16) / 255.0; val g = hex.substring(3, 5).toInt(16) / 255.0; val b = hex.substring(5, 7).toInt(16) / 255.0

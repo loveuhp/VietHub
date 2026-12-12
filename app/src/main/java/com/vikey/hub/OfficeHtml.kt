@@ -58,7 +58,7 @@ object OfficeHtml {
                     else -> throw IllegalArgumentException("không phải Word / Excel / PowerPoint")
                 }
             } else ZipFile(file).use { z -> when (k) { "docx" -> docx(z); "xlsx" -> xlsx(z); else -> pptx(z) } }
-            return "<html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><style>" +
+            return "<html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"" + (if (k == "pptx") "width=1000" else "width=device-width, initial-scale=1") + "\"><style>" +
                 "body{font-family:'Segoe UI',Calibri,Roboto,Arial,sans-serif;font-size:15px;margin:12px;color:#1b1b1b;background:#fff;word-wrap:break-word}" +
                 "table{border-collapse:collapse;margin:8px 0}td,th{border:1px solid #c8c8cc;padding:3px 7px;vertical-align:top;font-size:13.5px}" +
                 "th{background:#f0f0f3;color:#555;font-weight:600}td.n{text-align:right}p{margin:0 0 6px}img{max-width:100%;height:auto}" +
@@ -210,41 +210,5 @@ object OfficeHtml {
     private fun xlsx(z: ZipFile): String = XlsxView.render(z)
 
     // ---------------- PowerPoint ----------------
-    private fun pptx(z: ZipFile): String {
-        val names = z.entries().asSequence().map { it.name }.filter { Regex("ppt/slides/slide\\d+\\.xml").matches(it) }
-            .sortedBy { it.filter { c -> c.isDigit() }.toInt() }.toList()
-        val out = StringBuilder()
-        for ((i, path) in names.withIndex()) {
-            if (i >= 100) { out.append("<p class=\"note\">… chỉ hiện 100 slide đầu.</p>"); break }
-            val p = parser(z, path) ?: continue
-            out.append("<div class=\"slide\"><div class=\"sn\">Slide ").append(i + 1).append("</div>")
-            val para = StringBuilder(); var title = false; var inT = false
-            while (p.next() != XmlPullParser.END_DOCUMENT) {
-                when (p.eventType) {
-                    XmlPullParser.START_TAG -> when (p.name) {
-                        "p:sp" -> title = false
-                        "p:ph" -> { val ty = p.getAttributeValue(null, "type").orEmpty(); if (ty.contains("title", true)) title = true }
-                        "a:p" -> para.setLength(0)
-                        "a:t" -> inT = true
-                        "a:br" -> para.append("<br>")
-                        "a:tbl" -> out.append("<table>")
-                        "a:tr" -> out.append("<tr>")
-                        "a:tc" -> out.append("<td>")
-                    }
-                    XmlPullParser.TEXT -> if (inT) para.append(esc(p.text))
-                    XmlPullParser.END_TAG -> when (p.name) {
-                        "a:t" -> inT = false
-                        "a:p" -> if (para.isNotEmpty()) out.append(if (title) "<div class=\"st\">" else "<p>").append(para).append(if (title) "</div>" else "</p>")
-                        "a:tc" -> out.append("</td>")
-                        "a:tr" -> out.append("</tr>")
-                        "a:tbl" -> out.append("</table>")
-                    }
-                }
-            }
-            out.append("</div>")
-        }
-        if (names.isEmpty()) out.append("<p>(Không có slide)</p>")
-        out.append("<p class=\"note\">Bản xem nhanh: chỉ hiện chữ và bảng của từng slide, không có hình, biểu đồ hay hiệu ứng.</p>")
-        return out.toString()
-    }
+    private fun pptx(z: ZipFile): String = PptxView.render(z)
 }
