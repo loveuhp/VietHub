@@ -1,4 +1,4 @@
-# VietHub by HuyArs 1.136 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
+# VietHub by HuyArs 1.137 – Hộp thư thông báo hợp nhất (kiểu BlackBerry Hub)
 
 Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đẩy lên GitHub để Actions tự build APK.
 
@@ -19,8 +19,11 @@ Mở bằng Android Studio (Koala trở lên, JDK 17) -> Sync -> Run, hoặc đ�
 Lần đầu: mở VietHub -> chạm khung cam -> bật "VietHub" trong "Truy cập thông báo". Nếu Android 13+ chặn
 (cài ngoài CH Play): Cài đặt > Ứng dụng > VietHub > ⋮ > Cho phép cài đặt bị hạn chế.
 
-## Mới trong 1.136
-- Cập nhật mã nguồn từ VietHub-v1_134.zip.
+## Mới trong 1.137
+- Cập nhật mã nguồn từ VietHub-v1_135.zip.
+
+## Mới trong 1.135
+- Xem trước PowerPoint: hiện biểu đồ cột, thanh, đường, tròn, sơ đồ SmartArt và ảnh đại diện của đối tượng nhúng.
 
 ## Mới trong 1.134
 - Xem nhanh PowerPoint (.pptx) dựng lại từng slide đúng bố cục: khung chữ đặt đúng vị trí và cỡ (kể cả chữ kế thừa từ bản cái), chữ đậm / nghiêng / màu / căn lề, hình ảnh (có cắt), bảng, hình khối có màu nền và viền, nhóm đối tượng, màu hoặc ảnh nền. Sửa lỗi tệp slide toàn hình ảnh chỉ hiện khung trống "Slide 1…12".

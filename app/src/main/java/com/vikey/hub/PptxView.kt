@@ -6,7 +6,7 @@ import java.util.zip.ZipFile
 
 /**
  * Xem nhanh PowerPoint (.pptx) dựng lại bố cục từng slide: khung chữ đặt đúng vị trí / cỡ, chữ đậm nghiêng màu, hình ảnh,
- * bảng, màu nền và viền. Không có hiệu ứng, biểu đồ, SmartArt hay phông chữ riêng của tệp.
+ * bảng, màu nền và viền. Có biểu đồ cột / đường / tròn và SmartArt; không có hiệu ứng hay phông chữ riêng của tệp.
  */
 object PptxView {
     private class N(val name: String, val a: Map<String, String>) {
@@ -171,6 +171,89 @@ object PptxView {
                 return sb.toString()
             }
             fun xfrmOf(x: N?): N? = x?.c("xfrm") ?: x?.c("xfrm")
+            fun deep(n: N?, name: String): N? {
+                if (n == null || n.name == name) return n
+                for (c in n.k) deep(c, name)?.let { return it }
+                return null
+            }
+            /** Biểu đồ cột / thanh / đường / tròn dựng bằng SVG từ số liệu lưu sẵn trong tệp. Loại khác trả về null. */
+            fun chartSvg(c: N, w: Double, h: Double): String? {
+                val chart = c.c("chart") ?: return null
+                val groups = chart.c("plotArea")?.k?.filter { it.name in setOf("barChart", "bar3DChart", "lineChart", "line3DChart", "areaChart", "pieChart", "pie3DChart", "doughnutChart") }.orEmpty()
+                if (groups.isEmpty()) return null
+                fun pts(n: N?): Map<Int, String> {
+                    val cache = deep(n, "strCache") ?: deep(n, "numCache") ?: deep(n, "strLit") ?: deep(n, "numLit") ?: deep(n, "lvl")
+                    return cache?.all("pt").orEmpty().associate { (it.a["idx"]?.toIntOrNull() ?: 0) to (it.c("v")?.text?.toString() ?: "") }
+                }
+                class Ser(val kind: String, val hor: Boolean, val stacked: Boolean, val name: String, val cat: Map<Int, String>, val v: Map<Int, String>, val color: String)
+                val pal = (1..6).map { "#" + (theme["accent$it"] ?: "4472C4") }
+                val sers = ArrayList<Ser>()
+                for (g in groups) for (se in g.all("ser")) sers.add(Ser(g.name, g.c("barDir")?.a?.get("val") == "bar", g.c("grouping")?.a?.get("val")?.contains("tacked") == true,
+                    pts(se.c("tx"))[0] ?: "", pts(se.c("cat")), pts(se.c("val")), fillOf(se.c("spPr")) ?: fillOf(se.d("spPr", "ln")) ?: pal[sers.size % 6]))
+                val count = sers.maxOfOrNull { (it.v.keys.maxOrNull() ?: -1) + 1 } ?: 0
+                if (count <= 0 || count > 200) return null
+                fun num(se: Ser, i: Int) = se.v[i]?.toDoubleOrNull() ?: 0.0
+                fun show(d: Double) = if (d == Math.rint(d)) d.toLong().toString() else "%.2f".format(java.util.Locale.US, d)
+                val g = StringBuilder()
+                fun tx(x: Double, y: Double, t: String, anchor: String = "middle") { g.append("<text x=\"$x\" y=\"$y\" font-size=\"11\" fill=\"#333\" text-anchor=\"$anchor\">" + OfficeHtml.esc(t) + "</text>") }
+                fun rect(x: Double, y: Double, rw: Double, rh: Double, color: String) { g.append("<rect x=\"$x\" y=\"$y\" width=\"$rw\" height=\"$rh\" fill=\"$color\"/>") }
+                tx(w / 2, 13.0, chart.c("title")?.let { title -> val t = StringBuilder(); fun walk(n: N) { if (n.name == "t") t.append(n.text); n.k.forEach { walk(it) } }; walk(title); t.toString() } ?: "")
+                val first = sers.firstOrNull() ?: return null
+                val legend: List<Pair<String, String>>
+                if (first.kind.startsWith("pie") || first.kind == "doughnutChart") {
+                    val sum = (0 until count).sumOf { num(first, it) }.takeIf { it > 0 } ?: return null
+                    val cx0 = w / 2; val cy0 = h / 2; val r = minOf(w, h) * 0.34
+                    var a = -Math.PI / 2
+                    for (i in 0 until count) {
+                        val e = a + minOf(num(first, i) / sum, 0.9999) * 2 * Math.PI
+                        g.append("<path fill=\"" + pal[i % 6] + "\" d=\"M$cx0 $cy0 L${cx0 + r * Math.cos(a)} ${cy0 + r * Math.sin(a)} A$r $r 0 ${if (e - a > Math.PI) 1 else 0} 1 ${cx0 + r * Math.cos(e)} ${cy0 + r * Math.sin(e)} Z\"/>")
+                        tx(cx0 + r * 1.2 * Math.cos((a + e) / 2), cy0 + r * 1.2 * Math.sin((a + e) / 2), show(num(first, i)))
+                        a = e
+                    }
+                    legend = (0 until count).map { (first.cat[it] ?: "") to pal[it % 6] }
+                } else {
+                    val bars = sers.filter { it.kind.startsWith("bar") }
+                    val stacked = bars.firstOrNull()?.stacked == true
+                    val totals = if (stacked) (0 until count).map { i -> bars.sumOf { maxOf(0.0, num(it, i)) } } else emptyList()
+                    val all = sers.flatMap { se -> (0 until count).map { num(se, it) } } + totals
+                    val max = maxOf(all.maxOrNull() ?: 0.0, 0.0); val min = minOf(all.minOrNull() ?: 0.0, 0.0)
+                    val range = (max - min).takeIf { it > 0 } ?: 1.0
+                    val hor = first.hor; val left = if (hor) 90.0 else 10.0; val top = 28.0
+                    val pw = w - left - 30; val ph = h - top - 40
+                    val slot = (if (hor) ph else pw) / count
+                    val bw = slot * 0.7 / (if (stacked) 1 else maxOf(1, bars.size))
+                    val base = DoubleArray(count)
+                    for (se in sers) {
+                        val bi = bars.indexOf(se); val line = StringBuilder()
+                        for (i in 0 until count) {
+                            val v = num(se, i)
+                            if (bi >= 0) {
+                                val from = if (stacked) base[i] else 0.0
+                                val lo = (minOf(from, from + v) - min) / range; val len = Math.abs(v) / range
+                                val off = i * slot + slot * 0.15 + (if (stacked) 0.0 else bi * bw)
+                                if (hor) rect(left + lo * pw, top + off, len * pw, bw, se.color) else rect(left + off, top + ph * (1 - lo - len), bw, len * ph, se.color)
+                                if (v != 0.0) {
+                                    if (hor) tx(left + (lo + len) * pw + 3, top + off + bw / 2 + 4, show(v), "start")
+                                    else tx(left + off + bw / 2, top + ph * (1 - lo - len) - 3, show(v))
+                                }
+                                if (stacked) base[i] += v
+                            } else {
+                                val x = left + (i + 0.5) * pw / count; val y = top + ph * (1 - (v - min) / range)
+                                line.append("$x,$y "); tx(x, y - 5, show(v))
+                            }
+                        }
+                        if (line.isNotEmpty()) g.append("<polyline fill=\"none\" stroke=\"" + se.color + "\" stroke-width=\"2\" points=\"$line\"/>")
+                    }
+                    for (i in 0 until count) {
+                        val label = first.cat[i] ?: ""
+                        if (hor) tx(left - 4, top + (i + 0.5) * slot + 4, label, "end") else tx(left + (i + 0.5) * slot, top + ph + 14, label)
+                    }
+                    legend = sers.map { it.name to it.color }
+                }
+                var lx = 8.0
+                for ((name, color) in legend) { rect(lx, h - 13, 9.0, 9.0, color); tx(lx + 13, h - 5, name, "start"); lx += 28 + name.length * 6 }
+                return "<svg width=\"100%\" height=\"100%\" viewBox=\"0 0 $w $h\">$g</svg>"
+            }
             fun draw(nodes: List<N>, tf: Tf, sb: StringBuilder) {
                 for (n in nodes) when (n.name) {
                     "grpSp" -> {
@@ -247,6 +330,11 @@ object PptxView {
                         val x = xf.d("off")?.a?.get("x")?.toDoubleOrNull() ?: 0.0; val y = xf.d("off")?.a?.get("y")?.toDoubleOrNull() ?: 0.0
                         val w = xf.d("ext")?.a?.get("cx")?.toDoubleOrNull() ?: 0.0; val h = xf.d("ext")?.a?.get("cy")?.toDoubleOrNull() ?: 0.0
                         val tbl = n.d("graphic", "graphicData", "tbl")
+                        val dataPath = srel[deep(n, "relIds")?.a?.get("r:dm") ?: ""]?.target
+                        if (dataPath != null) {
+                            val tree = dom(z, dataPath.replace("diagrams/data", "diagrams/drawing"))?.c("spTree")
+                            if (tree != null) { draw(flat(tree), Tf(tf.tx + x * tf.sx, tf.ty + y * tf.sy, tf.sx, tf.sy), sb); continue }
+                        }
                         sb.append("<div class=\"b\" style=\"").append(boxStyle(x, y, w, h, tf, null)).append("overflow:visible\">")
                         if (tbl != null) {
                             val cols = tbl.d("tblGrid")?.all("gridCol").orEmpty().map { (it.a["w"]?.toDoubleOrNull() ?: 914400.0) * tf.sx * k }
@@ -266,7 +354,20 @@ object PptxView {
                                 sb.append("</tr>")
                             }
                             sb.append("</table>")
-                        } else sb.append("<div style=\"width:100%;height:100%;background:#f3f3f5;border:1px dashed #bbb;color:#999;font-size:13px;display:flex;align-items:center;justify-content:center\">(biểu đồ / đối tượng không xem nhanh được)</div>")
+                        } else {
+                            val chartPath = srel[deep(n, "chart")?.a?.get("r:id") ?: ""]?.target
+                            val svg = chartPath?.let { dom(z, it) }?.let { chartSvg(it, maxOf(120.0, w * tf.sx * k), maxOf(80.0, h * tf.sy * k)) }
+                            // đối tượng nhúng (Excel, Visio...): dùng ảnh đại diện lưu kèm
+                            val e = srel[rid(deep(n, "blip")) ?: ""]?.target?.let { z.getEntry(it) }
+                            val ext = e?.name?.substringAfterLast('.')?.lowercase().orEmpty()
+                            if (svg != null) sb.append(svg)
+                            else if (e != null && e.size < 8_000_000 && ext in setOf("png", "jpg", "jpeg", "gif", "bmp", "webp"))
+                                sb.append("<img style=\"width:100%;height:100%\" src=\"data:image/" + ext.replace("jpg", "jpeg") + ";base64," + Base64.encodeToString(z.getInputStream(e).readBytes(), Base64.NO_WRAP) + "\">")
+                            else {
+                                val what = if (ext == "emf" || ext == "wmf") "hình " + ext.uppercase() else if (chartPath != null) "loại biểu đồ này" else "đối tượng này"
+                                sb.append("<div style=\"width:100%;height:100%;background:#f3f3f5;border:1px dashed #bbb;color:#999;font-size:13px;display:flex;align-items:center;justify-content:center\">(" + what + " không xem nhanh được, hãy bấm Mở)</div>")
+                            }
+                        }
                         sb.append("</div>")
                     }
                 }
@@ -277,7 +378,7 @@ object PptxView {
             if (out.length > 40_000_000) { out.append("<p class=\"note\">… tệp lớn, chỉ hiện phần đầu.</p>"); break }
         }
         if (slides.isEmpty()) out.append("<p>(Không có slide)</p>")
-        out.append("<p class=\"note\">Bản xem nhanh: dựng lại vị trí chữ, hình và bảng; không có hiệu ứng, biểu đồ, SmartArt hay phông chữ riêng.</p>")
+        out.append("<p class=\"note\">Bản xem nhanh: dựng lại vị trí chữ, hình và bảng; không có hiệu ứng hay phông chữ riêng.</p>")
         return css + out.toString()
     }
 }
